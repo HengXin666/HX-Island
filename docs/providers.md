@@ -1,0 +1,96 @@
+# Providers (islandcore)
+
+每个 provider 一张表: 数据从哪来, 什么会唤醒它, 空闲时做什么; 空闲 = 岛收起且没有事件进来; 空闲时没有任何周期定时器, 下表「空闲唤醒」一栏就是全部唤醒源
+
+代码在 `src/providers/`, 契约见 `contract.md`, 配置见文末
+
+## 总览
+
+| provider | 卡片 | 空闲唤醒 | 只在展开时 |
+|---|---|---|---|
+| mpris | `mpris/<player>` media | D-Bus PropertiesChanged, Seeked, NameOwnerChanged | - |
+| pxy | `pxy/main` toggle | SSE `state` / `groups` 事件, 服务端 15 s 心跳注释行; 守护进程不在时退避重连 (2 s 翻倍到 5 min) | SSE 加 `traffic` 主题 (每秒一条) |
+| voice | `voice/recording` voice | level socket 数据报 (只在按住说话时有); 最后一个数据报后 600 ms 单次定时器 | - |
+| webx | `webx/services` stat, `webx/reminder/<id>` reminder | 下一个提醒到点的单次定时器; logind PrepareForSleep(false) | 立即读一次, 之后每 15 s 读 `/api/snapshot` (ETag, 多数是 304) 和 `/api/reminders` |
+| hako | `hako/backup` stat | `~/.local/state/hako/` 目录与 state.json / history.json 的 inotify (500 ms 合并) | 展开时跑一次 `hako status --json` |
+| top | `top/system` stat | 无 | 展开时跑一次 `hx-top --json problems` (两次至少隔 10 s) |
+| dbus | `dbus:<name>/<id>`, `dbus:push/<id>` | NameOwnerChanged, 各 APP 的 `Changed`, 方法调用 Register / Push; Push 卡片的 ttl 单次定时器 | - |
+
+启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
+
+## mpris
+
+- 会话总线上所有 `org.mpris.MediaPlayer2.*` (Studio 是 `org.mpris.MediaPlayer2.hxloli_studio`); 只显示 Playing / Paused 的播放器, 播放中 urgency 1, 暂停 0
+- 标题, 艺术家, 封面 (`mpris:artUrl` 原样给 icon), 时长来自 Metadata; Position 不在 PropertiesChanged 里, 所以只在 GetAll, Seeked, 以及播放状态或曲目变化后单独 Get 一次
+- 不推进度: 卡片带 positionMs / positionAt / rate, 界面自己外推 (contract.md)
+- 动作: previous (CanGoPrevious 时), play-pause, next (CanGoNext 时)
+- 打开完整 APP: CanRaise 就调 `Raise` (播放器本来就在跑, 不再冷启动一个 AppImage); 否则 Studio 用最新的 `~/Apps/HXLoLi_Studio*.AppImage`, 其他播放器用 DesktopEntry 对应 .desktop 的 Exec
+
+## pxy
+
+- 发现: 依次试 `127.0.0.1:19090`, `127.0.0.1:19390` 的免鉴权 `GET /api/v1/system/info`, 要求 `features` 含 `client` (老版本没有该字段时也接受)
+- 令牌: `client_token_file` 指的文件; 读不到时 19090 用 `~/.local/share/hx-pxy/client-token`, 19390 用 `~/.local/share/hx-pxy-client/client-token`; 只放内存
+- 状态流用 `GET /api/v1/client/events?topics=state,groups` 而不是任务单写的 `/api/v1/events`: 后者只推 `{revision, kind, id}`, 拿到后还得再 GET `/status`; 前者直接推完整 `/status` 和组, 且不订 traffic 时服务端不起每秒采样 (hx-pxy `internal/api/client_events.go`)
+- 连上后 GET 一次 `/api/v1/client/groups` (流只在变化时推 groups); 节点 = 第一个不隐藏, 非 GLOBAL 的 select 组的 `now`, 与 Qt 客户端 `backend_probe.cpp` 同一挑法, 延迟取该成员的 `delay`
+- 展开: 重连并加 `traffic` 主题, 卡片 value 显示 ↑/↓ 速率; 收起: 重连去掉 traffic, 清掉速率
+- 动作: `system-proxy` → `PUT /system-proxy {"enabled": 取反}`, `tun` → `PUT /tun` (TUN 不可用且未开时不给), `fastest` → `POST /groups/{组}/best {}` (守护进程测整组并选最快); 返回的新 `/status` 或优选结果直接更新卡片
+- 开着代理或 TUN 但数据面没在跑 → urgency 2; 断线后卡片留着显示「未连接」
+- 所有本机请求的 QNetworkAccessManager 都设 NoProxy, 不走 hx-pxy 自己设的桌面代理
+
+## voice
+
+- 数据报格式 (wxv-ime `src/wxime/level.py`): 每个数据报是一块录音的音量, 每字节一格 20 ms, 0..255 对数刻度; 只在按住说话时发; 卡片 level = 数据报里最大的那格 / 255
+- 第一个数据报出卡片 (urgency 2, 岛自动展开), 之后只发 `levelChanged`, 最后一个数据报 600 ms 后单次定时器收卡片
+- 注意: `wxv-level.sock` 是 fcitx5 wxv-addon 自己 bind 的 SOCK_DGRAM 接收端 (`native/fcitx5-addon/src/ui.cpp` 先 unlink 再 bind); 数据报 socket 只有一个接收者, 岛再 bind 同一路径会把浮窗波形抢走 (谁后启动谁赢); 所以岛默认 bind `$XDG_RUNTIME_DIR/wxv-level.island.sock`; wxv-ime 的 `LevelTap.feed` 在这个路径存在时把同一个数据报再 sendto 一份 (非阻塞, 不存在或拒收时至多每秒重看一次); 配置 `voice.socket` 可改, 改了就收不到 wxv-ime 的数据
+
+## webx
+
+- 地址 `http://127.0.0.1:36000`, 令牌 `~/.hxwebx/agent-token` (HX-webx `server/src/index.ts` 的 HOST_TOKEN_PATH), 每次请求时读文件
+- 服务卡: `GET /api/snapshot` 带 If-None-Match; 显示 在线/总数, 未读, 异常数, 下次提醒时刻; failed 或 circuitOpen > 0 → urgency 2, 有未读或异常 → 1. 第一次读到之前没有卡片, 之后断线显示「未连接」
+- 提醒: 启动时和展开时读 `/api/reminders`, 岛自己按 HX-webx `server/src/reminders.ts` 的语义排程 (`reminder_scheduler.cpp`): 到期判据只有 `now - lastFiredAt >= interval` (从没响过用 createdAt), 错过的只补一次并从现在重新计时, 卡片开着时不叠发; 只挂一个单次定时器在最近的到期时刻 (PreciseTimer), 系统睡眠唤醒后按墙钟重算
+- 到点出 urgency 3 reminder 卡片, 动作: done (关卡片, 停声音), snooze (10 分钟后再响, 之后回到间隔), silence (只停声音, 卡片留着); done 和 silence 对 webx 来源且 `deliver` 为 `webx` 的提醒还会 `POST /api/reminders/:id/silence` (`island` 的 webx 不出声, 不发)
+- 声音: 按 paplay → pw-play → aplay → mpv → ffplay 找第一个, QProcess 播放, silence / done 时 TERM, 500 ms 后还在就 KILL
+- 谁来响看每条提醒的 `deliver` (HX-webx `GET /api/reminders` 的字段, 面板「提醒方式」; 没有这个字段按 `webx`):
+  - `webx` (系统通知): webx 自己按同样的时刻 notify-send 并放声音; 为了不响两遍岛默认不出声 (`webx.sound_for_webx: false`), 只出卡片, 不写回
+  - `island` (灵动岛): webx 不弹通知不放声音也不记次; 岛出卡片并自己放声音 (不看 `sound_for_webx`), 卡片出来的同一拍 `POST /api/reminders/:id/fired` `{"at": <本次触发的毫秒时刻>}`, webx 据此记 lastFiredAt 并 fireCount + 1; snooze 后再响也各写回一次
+- 写回失败 (webx 断线) 不重试: 岛在内存里记自己的触发时刻, 与 webx 的取较新者; 岛重启时 webx 还是旧时刻, 过期的那条会马上补响一次
+- 回退: 启动时 webx 读不到提醒且之前也没读到过, 改用本地 `~/.config/hx-island/reminders.json` (与 webx 的 reminders.json 同一格式 `{version: 1, reminders: [...]}`); 文件不存在时写入机主现在那条喝水提醒: 40 分钟, 「该喝水啦～」, 「主人，再不喝水皮肤会变差的哦！现在去接一杯吧～」, `complete.oga`, 和 webx 里一样 `enabled: false`. 本地来源的提醒岛自己出声, 每次触发把 lastFiredAt / fireCount 写回该文件 (0600); 已经读到过 webx 列表后 webx 断线, 继续按最后一份 webx 列表排程
+
+## hako
+
+- `~/.local/bin/hako status --json` (HX-Hako `docs/cli-json.md`), 异步 QProcess; 同时只跑一个, 跑的时候再来的请求合并成跑完后再跑一次
+- 触发: 启动一次, 展开一次, `~/.local/state/hako/` 变化 (500 ms 合并; 自己读完后 2 s 内的变化忽略, 防 status 写缓存引起的回环; 原子改名会丢文件监视, 每次读完重挂)
+- 卡片: value 上次备份 (`last_auto.at`, 没有用 `head.date`), subtitle 最新 good, 暂停原因, 失败; paused 或上次自动备份 failed 或手动备份失败 → urgency 2
+- 「suspect」: status 的 JSON 里没有可疑快照这个字段 (只有 history 里的 state), 这里没算, 只看 paused 与 failed
+- 动作 backup-now: `hako capture --json`, 进行中 active 且隐藏按钮, 结束后再读 status; 打开 `~/Apps/HX-Hako.AppImage`
+
+## top
+
+- 只在展开时跑, 两次至少隔 10 s. CPU 取 `/proc/stat` 两次求差, 内存读 `/proc/meminfo`
+- 问题数只在有原生 `hx-top` 命令 (配置的 `top.command` 或 PATH) 时取: 跑 `--json problems --sample-ms 1000`, 它的 1 s 采样窗口就是 CPU 窗口. 不回退到 AppImage: 每次展开冷启动整个 AppImage 要几百 MB, 不值; 没有命令时窗口 500 ms, 卡片不显示问题数
+- 有问题 urgency 1; 打开最新的 HX-Top AppImage
+
+## dbus
+
+- 见 contract.md 的 D-Bus 一节; Cards() 异步调用, 返回和上次相同就不发 cardsChanged
+- Push 卡片的动作被点后在 `/org/hx/Island1` 上发 `Activated(cardId, actionId)` 让推送方知道
+
+## 配置 `~/.config/hx-island/config.json`
+
+文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面
+
+```json
+{
+  "order": ["webx", "voice", "mpris", "pxy", "hako", "top", "dbus"],
+  "providers": {
+    "mpris": {"enabled": true},
+    "pxy": {"enabled": true, "ports": [19090, 19390], "app": "~/Apps/HX-Pxy.AppImage"},
+    "voice": {"enabled": true, "socket": "$XDG_RUNTIME_DIR/wxv-level.island.sock", "linger_ms": 600},
+    "webx": {"enabled": true, "url": "http://127.0.0.1:36000", "token_file": "~/.hxwebx/agent-token",
+             "poll_ms": 15000, "sound_for_webx": false, "reminders_file": "$XDG_CONFIG_HOME/hx-island/reminders.json"},
+    "hako": {"enabled": true, "command": "~/.local/bin/hako", "state_dir": "$XDG_STATE_HOME/hako", "app": "~/Apps/HX-Hako.AppImage"},
+    "top": {"enabled": true, "command": "", "min_gap_ms": 10000},
+    "dbus": {"enabled": true}
+  }
+}
+```

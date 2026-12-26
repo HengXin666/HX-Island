@@ -1,0 +1,289 @@
+// mpris provider: async D-Bus reads, no position ticking (QML extrapolates from positionMs, positionAt and rate)
+#include "mpris_provider.h"
+
+#include <QDBusArgument>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVariant>
+#include <QFile>
+#include <QRegularExpression>
+#include <QStandardPaths>
+
+#include "../core/config.h"
+
+namespace island {
+
+namespace {
+
+const QString kPrefix = QStringLiteral("org.mpris.MediaPlayer2.");
+const QString kPath = QStringLiteral("/org/mpris/MediaPlayer2");
+const QString kRoot = QStringLiteral("org.mpris.MediaPlayer2");
+const QString kPlayer = QStringLiteral("org.mpris.MediaPlayer2.Player");
+const QString kProps = QStringLiteral("org.freedesktop.DBus.Properties");
+
+QVariant unwrap(const QVariant &v) {
+    if (v.canConvert<QDBusVariant>() && v.userType() == qMetaTypeId<QDBusVariant>())
+        return v.value<QDBusVariant>().variant();
+    return v;
+}
+
+QVariantMap toMap(const QVariant &v) {
+    if (v.userType() == qMetaTypeId<QDBusArgument>())
+        return qdbus_cast<QVariantMap>(v.value<QDBusArgument>());
+    return v.toMap();
+}
+
+QStringList toStringList(const QVariant &v) {
+    if (v.userType() == qMetaTypeId<QDBusArgument>())
+        return qdbus_cast<QStringList>(v.value<QDBusArgument>());
+    if (v.typeId() == QMetaType::QString)
+        return {v.toString()};
+    return v.toStringList();
+}
+
+template <typename T> bool assign(T &field, const T &value) {
+    if (field == value)
+        return false;
+    field = value;
+    return true;
+}
+
+} // namespace
+
+bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) {
+    bool changed = false;
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        const QString &k = it.key();
+        const QVariant v = unwrap(it.value());
+        if (k == QLatin1String("PlaybackStatus")) {
+            changed |= assign(p.status, v.toString());
+        } else if (k == QLatin1String("Metadata")) {
+            const QVariantMap m = toMap(v);
+            changed |= assign(p.title, unwrap(m.value(QStringLiteral("xesam:title"))).toString());
+            changed |= assign(p.artist, toStringList(unwrap(m.value(QStringLiteral("xesam:artist")))).join(QStringLiteral(", ")));
+            changed |= assign(p.artUrl, unwrap(m.value(QStringLiteral("mpris:artUrl"))).toString());
+            const QVariant len = unwrap(m.value(QStringLiteral("mpris:length")));
+            changed |= assign(p.lengthUs, len.isValid() ? len.toLongLong() : qint64(-1));
+        } else if (k == QLatin1String("Position")) {
+            p.positionUs = v.toLongLong();
+            p.positionAt = now;
+            changed = true;
+        } else if (k == QLatin1String("Rate")) {
+            changed |= assign(p.rate, v.toDouble());
+        } else if (k == QLatin1String("CanGoNext")) {
+            changed |= assign(p.canNext, v.toBool());
+        } else if (k == QLatin1String("CanGoPrevious")) {
+            changed |= assign(p.canPrev, v.toBool());
+        } else if (k == QLatin1String("Identity")) {
+            changed |= assign(p.identity, v.toString());
+        } else if (k == QLatin1String("DesktopEntry")) {
+            changed |= assign(p.desktopEntry, v.toString());
+        } else if (k == QLatin1String("CanRaise")) {
+            changed |= assign(p.canRaise, v.toBool());
+        }
+    }
+    if (changed)
+        p.updatedAt = now;
+    return changed;
+}
+
+QString desktopExec(const QString &entry) {
+    if (entry.isEmpty())
+        return {};
+    const QString path = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, entry + QStringLiteral(".desktop"));
+    QFile f(path);
+    if (path.isEmpty() || !f.open(QIODevice::ReadOnly))
+        return {};
+    bool inEntry = false;
+    while (!f.atEnd()) {
+        const QString line = QString::fromUtf8(f.readLine()).trimmed();
+        if (line.startsWith(QLatin1Char('[')))
+            inEntry = line == QLatin1String("[Desktop Entry]");
+        else if (inEntry && line.startsWith(QLatin1String("Exec=")))
+            return line.mid(5).remove(QRegularExpression(QStringLiteral("\\s*%[a-zA-Z]"))).trimmed();
+    }
+    return {};
+}
+
+MprisProvider::MprisProvider(QObject *parent) : MprisProvider(QDBusConnection::sessionBus(), parent) {}
+
+MprisProvider::MprisProvider(QDBusConnection bus, QObject *parent) : Provider(parent), m_bus(std::move(bus)) {
+    if (!m_bus.isConnected())
+        return;
+    m_bus.connect(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+                  QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameOwnerChanged"), this,
+                  SLOT(onNameOwnerChanged(QString, QString, QString)));
+    auto *w = new QDBusPendingCallWatcher(m_bus.interface()->asyncCall(QStringLiteral("ListNames")), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QStringList> reply = *call;
+        if (reply.isError())
+            return;
+        for (const auto &name : reply.value())
+            if (name.startsWith(kPrefix))
+                addPlayer(name);
+    });
+}
+
+void MprisProvider::onNameOwnerChanged(const QString &name, const QString &oldOwner, const QString &newOwner) {
+    if (!name.startsWith(kPrefix))
+        return;
+    if (!oldOwner.isEmpty())
+        removePlayer(name);
+    if (!newOwner.isEmpty())
+        addPlayer(name);
+}
+
+void MprisProvider::addPlayer(const QString &service) {
+    if (m_players.contains(service))
+        return;
+    MprisPlayer p;
+    p.service = service;
+    m_players.insert(service, p);
+    auto *watch = new MprisWatch(this, service);
+    m_watches.insert(service, watch);
+    m_bus.connect(service, kPath, kProps, QStringLiteral("PropertiesChanged"), watch,
+                  SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)));
+    m_bus.connect(service, kPath, kPlayer, QStringLiteral("Seeked"), watch, SLOT(onSeeked(qlonglong)));
+    fetchAll(service, kRoot);
+    fetchAll(service, kPlayer);
+}
+
+void MprisProvider::removePlayer(const QString &service) {
+    if (auto watch = m_watches.take(service)) {
+        m_bus.disconnect(service, kPath, kProps, QStringLiteral("PropertiesChanged"), watch,
+                         SLOT(onPropertiesChanged(QString, QVariantMap, QStringList)));
+        m_bus.disconnect(service, kPath, kPlayer, QStringLiteral("Seeked"), watch, SLOT(onSeeked(qlonglong)));
+        watch->deleteLater();
+    }
+    if (m_players.remove(service))
+        emit cardsChanged();
+}
+
+void MprisProvider::fetchAll(const QString &service, const QString &iface) {
+    QDBusMessage msg = QDBusMessage::createMethodCall(service, kPath, kProps, QStringLiteral("GetAll"));
+    msg << iface;
+    auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(msg), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, service](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QVariantMap> reply = *call;
+        if (!reply.isError())
+            apply(service, reply.value());
+    });
+}
+
+void MprisProvider::fetchPosition(const QString &service) {
+    QDBusMessage msg = QDBusMessage::createMethodCall(service, kPath, kProps, QStringLiteral("Get"));
+    msg << kPlayer << QStringLiteral("Position");
+    auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(msg), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, service](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QDBusVariant> reply = *call;
+        if (!reply.isError())
+            apply(service, {{QStringLiteral("Position"), reply.value().variant()}});
+    });
+}
+
+void MprisProvider::apply(const QString &service, const QVariantMap &props) {
+    auto it = m_players.find(service);
+    if (it == m_players.end())
+        return;
+    const QString before = it->status;
+    if (!applyMprisProperties(*it, props, nowMs()))
+        return;
+    if (props.contains(QStringLiteral("DesktopEntry")) || it->launch.isEmpty())
+        it->launch = openCommand(*it);
+    // Players do not announce Position; re-read it whenever play state or track changes
+    if (!props.contains(QStringLiteral("Position")) &&
+        (it->status != before || props.contains(QStringLiteral("Metadata"))))
+        fetchPosition(service);
+    emit cardsChanged();
+}
+
+void MprisProvider::seeked(const QString &service, qint64 positionUs) {
+    apply(service, {{QStringLiteral("Position"), positionUs}});
+}
+
+void MprisWatch::onPropertiesChanged(const QString &iface, const QVariantMap &changed, const QStringList &invalidated) {
+    if (iface != kPlayer && iface != kRoot)
+        return;
+    m_owner->apply(m_service, changed);
+    if (!invalidated.isEmpty())
+        m_owner->fetchAll(m_service, iface);
+}
+
+void MprisWatch::onSeeked(qlonglong positionUs) { m_owner->seeked(m_service, positionUs); }
+
+QString MprisProvider::serviceFor(const QString &cardId) const {
+    const QString local = cardId.section(QLatin1Char('/'), 1);
+    return local.isEmpty() ? QString() : kPrefix + local;
+}
+
+QString MprisProvider::openCommand(const MprisPlayer &p) const {
+    if (p.service.contains(QLatin1String("hxloli_studio"))) {
+        const QString app = newestMatch(QStringLiteral("~/Apps"), QStringLiteral("HXLoLi_Studio*.AppImage"));
+        if (!app.isEmpty())
+            return app;
+    }
+    return desktopExec(p.desktopEntry);
+}
+
+QList<Card> MprisProvider::cards() const {
+    QList<Card> out;
+    for (const auto &p : m_players) {
+        const bool playing = p.status == QLatin1String("Playing");
+        if (!playing && p.status != QLatin1String("Paused"))
+            continue;
+        Card c;
+        c.id = id() + QLatin1Char('/') + p.service.mid(kPrefix.size());
+        c.provider = id();
+        c.kind = QStringLiteral("media");
+        c.title = p.title.isEmpty() ? p.identity : p.title;
+        c.subtitle = p.artist;
+        c.icon = p.artUrl.isEmpty() ? QStringLiteral("music") : p.artUrl;
+        c.active = playing;
+        c.urgency = playing ? 1 : 0;
+        c.positionMs = p.positionUs / 1000;
+        c.positionAt = p.positionAt;
+        c.durationMs = p.lengthUs >= 0 ? p.lengthUs / 1000 : -1;
+        c.rate = playing ? p.rate : 0.0;
+        c.openApp = p.launch;
+        c.updatedAt = p.updatedAt;
+        if (p.canPrev)
+            c.actions.append({QStringLiteral("previous"), QStringLiteral("上一首"), QStringLiteral("skip-back"), QStringLiteral("plain")});
+        c.actions.append({QStringLiteral("play-pause"), playing ? QStringLiteral("暂停") : QStringLiteral("播放"),
+                          playing ? QStringLiteral("pause") : QStringLiteral("play"), QStringLiteral("primary")});
+        if (p.canNext)
+            c.actions.append({QStringLiteral("next"), QStringLiteral("下一首"), QStringLiteral("skip-forward"), QStringLiteral("plain")});
+        out.append(c);
+    }
+    return out;
+}
+
+void MprisProvider::activate(const QString &cardId, const QString &actionId) {
+    const QString service = serviceFor(cardId);
+    static const QHash<QString, QString> methods{{QStringLiteral("previous"), QStringLiteral("Previous")},
+                                                 {QStringLiteral("play-pause"), QStringLiteral("PlayPause")},
+                                                 {QStringLiteral("next"), QStringLiteral("Next")}};
+    const QString method = methods.value(actionId);
+    if (!m_players.contains(service) || method.isEmpty())
+        return;
+    m_bus.asyncCall(QDBusMessage::createMethodCall(service, kPath, kPlayer, method));
+}
+
+void MprisProvider::openApp(const QString &cardId) {
+    const QString service = serviceFor(cardId);
+    const auto it = m_players.constFind(service);
+    if (it == m_players.constEnd())
+        return;
+    // The player is running by definition, so Raise beats cold-starting another AppImage
+    if (it->canRaise) {
+        m_bus.asyncCall(QDBusMessage::createMethodCall(service, kPath, kRoot, QStringLiteral("Raise")));
+        return;
+    }
+    launchDetached(it->launch);
+}
+
+} // namespace island

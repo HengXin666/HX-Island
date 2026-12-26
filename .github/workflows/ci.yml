@@ -1,0 +1,57 @@
+# Build hx-island with Qt 6.8 (the API floor) and run ctest: islandcore unit tests and the offscreen screenshot pass.
+# Native only: the owner installs with packaging/install.sh against the system Qt, so there is no AppImage here
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          cache: true
+
+      - name: Tools and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev fonts-noto-cjk
+
+      - name: Configure
+        # HX-UI-Qt lives under the same owner as this repo
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DHXUI_GIT=${{ github.server_url }}/${{ github.repository_owner }}/HX-UI-Qt.git
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Version smoke test
+        run: build/hx-island --version
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Memory with fixtures
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: build/hx-island --fixtures fixtures --report-memory 3 | tee memory.txt
+
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: island-shots
+          path: |
+            build/shots/*.png
+            memory.txt
+          if-no-files-found: ignore

@@ -1,0 +1,76 @@
+// dbus provider: the org.hx.Island1 service (Register, Push) and every org.hx.Island1.Provider.* app on the bus
+#pragma once
+
+#include <QDBusConnection>
+#include <QHash>
+#include <QPointer>
+#include <QTimer>
+
+#include "../core/provider.h"
+
+namespace island {
+
+class DbusProvider;
+
+// Object at /org/hx/Island1, interface org.hx.Island1
+class IslandService : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.hx.Island1")
+public:
+    explicit IslandService(DbusProvider *owner);
+public slots:
+    Q_SCRIPTABLE void Register(const QString &busName, const QString &objectPath);
+    Q_SCRIPTABLE QString Push(const QString &cardJson);
+signals:
+    Q_SCRIPTABLE void Activated(const QString &cardId, const QString &actionId);
+
+private:
+    DbusProvider *m_owner;
+};
+
+// Turns one remote Cards() reply into island cards: provider dbus:<name>, id dbus:<name>/<remote id>
+QList<Card> remoteCards(const QString &name, const QByteArray &json);
+// Card for Push(): defaults to urgency 1 and a dismiss action when it brings none
+Card pushedCard(const QByteArray &json, const QString &fallbackId, qint64 now);
+
+class DbusProvider : public Provider {
+    Q_OBJECT
+public:
+    static constexpr const char *kService = "org.hx.Island1";
+    static constexpr const char *kProviderPrefix = "org.hx.Island1.Provider.";
+    static constexpr const char *kProviderPath = "/org/hx/Island1/Provider";
+
+    explicit DbusProvider(QObject *parent = nullptr);
+    DbusProvider(QDBusConnection bus, QObject *parent);
+
+    QString id() const override { return QStringLiteral("dbus"); }
+    QList<Card> cards() const override;
+    void activate(const QString &cardId, const QString &actionId) override;
+
+    void registerRemote(const QString &busName, const QString &objectPath);
+    QString push(const QByteArray &json);
+
+private:
+    friend class RemoteWatch;
+    struct Remote {
+        QString name;
+        QString service;
+        QString path;
+        QList<Card> cards;
+        QObject *watch = nullptr;
+    };
+    Q_SLOT void onNameOwnerChanged(const QString &name, const QString &oldOwner, const QString &newOwner);
+    void addRemote(const QString &service, const QString &path, const QString &name);
+    void removeRemote(const QString &service);
+    void fetchCards(const QString &service);
+    void dropPushed(const QString &cardId);
+
+    QDBusConnection m_bus;
+    IslandService *m_service = nullptr;
+    QHash<QString, Remote> m_remotes; // by bus name
+    QList<Card> m_pushed;
+    QHash<QString, QTimer *> m_expiry;
+    int m_pushSeq = 0;
+};
+
+} // namespace island

@@ -1,0 +1,58 @@
+// Provider construction from config and QML singleton registration
+#include "bootstrap.h"
+
+#include <QQmlEngine>
+
+#include "../providers/dbus_provider.h"
+#include "../providers/hako_provider.h"
+#include "../providers/mpris_provider.h"
+#include "../providers/pxy_provider.h"
+#include "../providers/top_provider.h"
+#include "../providers/voice_provider.h"
+#include "../providers/webx_provider.h"
+
+namespace island {
+
+namespace {
+
+Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
+    if (id == QLatin1String("mpris"))
+        return new MprisProvider(parent);
+    if (id == QLatin1String("pxy"))
+        return new PxyProvider(cfg, parent);
+    if (id == QLatin1String("voice"))
+        return new VoiceProvider(cfg, parent);
+    if (id == QLatin1String("webx"))
+        return new WebxProvider(cfg, parent);
+    if (id == QLatin1String("hako"))
+        return new HakoProvider(cfg, parent);
+    if (id == QLatin1String("top"))
+        return new TopProvider(cfg, parent);
+    if (id == QLatin1String("dbus"))
+        return new DbusProvider(parent);
+    return nullptr;
+}
+
+} // namespace
+
+ProviderHub *createHub(const Config &config, QObject *parent) {
+    auto *hub = new ProviderHub(parent);
+    QStringList ids = config.order;
+    for (const auto &known : Config::defaults().order)
+        if (!ids.contains(known))
+            ids.append(known);
+    for (const auto &id : std::as_const(ids)) {
+        if (!config.enabled(id))
+            continue;
+        if (Provider *p = makeProvider(id, config, hub))
+            hub->addProvider(p, config.orderOf(id));
+    }
+    return hub;
+}
+
+void registerHubSingleton(ProviderHub *hub, const char *uri) {
+    QQmlEngine::setObjectOwnership(hub, QQmlEngine::CppOwnership);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Hub", hub);
+}
+
+} // namespace island

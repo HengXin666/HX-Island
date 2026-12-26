@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=HX-Island
+GenericName=灵动岛
+Comment=屏幕顶部的灵动岛: 正在播放, 网速, 录音, 提醒
+Exec=hx-island
+Icon=preferences-desktop-notification
+Categories=Utility;
+NoDisplay=true
+X-KDE-Wayland-Interfaces=zwlr_layer_shell_v1

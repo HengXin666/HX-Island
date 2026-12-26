@@ -1,0 +1,115 @@
+# hx-island: 灵动岛 for KDE Plasma 6 Wayland. One layer-shell surface per screen, cards from islandcore (docs/contract.md)
+cmake_minimum_required(VERSION 3.21)
+project(hx-island VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+qt_standard_project_setup(REQUIRES 6.8)
+
+# Native install links the system LayerShellQt; without it the island is a plain always-on-top window (dev, CI, shots)
+find_package(LayerShellQt QUIET)
+
+# HX-UI-Qt lives next to HX-Island under the same GitHub owner: derive its URL from this repo's origin, as HX-Hako's
+# gui/CMakeLists.txt does, so no owner name is written here. CI passes -DHXUI_GIT. Local checkout:
+# -DFETCHCONTENT_SOURCE_DIR_HXUIQT=<dir>
+set(_hxui_default "")
+find_package(Git QUIET)
+if(GIT_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} remote get-url origin
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE _origin OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _rc)
+    if(_rc EQUAL 0 AND _origin MATCHES "HX-Island")
+        string(REPLACE "HX-Island" "HX-UI-Qt" _hxui_default "${_origin}")
+    endif()
+endif()
+set(HXUI_GIT "${_hxui_default}" CACHE STRING "git URL of HX-UI-Qt (default: origin with HX-Island -> HX-UI-Qt)")
+if(HXUI_GIT STREQUAL "" AND NOT FETCHCONTENT_SOURCE_DIR_HXUIQT)
+    message(FATAL_ERROR "cannot derive the HX-UI-Qt URL from git origin; pass -DHXUI_GIT=<url>")
+endif()
+
+include(FetchContent)
+FetchContent_Declare(HxUiQt
+    GIT_REPOSITORY ${HXUI_GIT}
+    GIT_TAG        v0.3.4
+    GIT_SHALLOW    TRUE)
+FetchContent_MakeAvailable(HxUiQt)
+
+# islandcore (src/core, owned by the core library) provides ProviderHub = QML singleton `Hub` in module `Island`.
+# ISLAND_FAKE_HUB builds the window side alone: only the fixture hub, no islandcore
+set(_fake_default ON)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/core/CMakeLists.txt)
+    set(_fake_default OFF)
+endif()
+option(ISLAND_FAKE_HUB "build without islandcore, fixture hub only" ${_fake_default})
+if(NOT ISLAND_FAKE_HUB)
+    add_subdirectory(src/core)
+endif()
+
+qt_add_executable(hx-island
+    src/main.cpp
+    src/ui/app_options.cpp src/ui/app_options.h
+    src/ui/island_config.cpp src/ui/island_config.h
+    src/ui/fixture_hub.cpp src/ui/fixture_hub.h
+    src/ui/hub_access.cpp src/ui/hub_access.h
+    src/ui/layer_shell.cpp src/ui/layer_shell.h
+    src/ui/surface_window.cpp src/ui/surface_window.h
+    src/ui/screen_manager.cpp src/ui/screen_manager.h
+    src/ui/reminder_controller.cpp src/ui/reminder_controller.h
+    src/ui/shooter.cpp src/ui/shooter.h
+    src/ui/memory_report.cpp src/ui/memory_report.h)
+target_include_directories(hx-island PRIVATE src)
+target_compile_options(hx-island PRIVATE -Wall -Wextra)
+target_compile_definitions(hx-island PRIVATE HX_ISLAND_VERSION="${PROJECT_VERSION}")
+
+file(GLOB ISLAND_QML CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/cards/*.qml)
+list(SORT ISLAND_QML)
+foreach(f ${ISLAND_QML})
+    get_filename_component(n ${f} NAME)
+    set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
+endforeach()
+set_source_files_properties(assets/shadow.png PROPERTIES QT_RESOURCE_ALIAS shadow.png)
+qt_add_qml_module(hx-island
+    URI IslandUi
+    VERSION 1.0
+    QML_FILES ${ISLAND_QML}
+    RESOURCES assets/shadow.png)
+target_link_libraries(hx-island PRIVATE Qt6::Quick Qt6::QuickControls2)
+hxui_link(hx-island)
+
+if(LayerShellQt_FOUND)
+    target_link_libraries(hx-island PRIVATE LayerShellQt::Interface)
+    target_compile_definitions(hx-island PRIVATE HAS_LAYERSHELL)
+    message(STATUS "hx-island: LayerShellQt found, one layer-shell surface per screen")
+else()
+    message(STATUS "hx-island: no LayerShellQt, plain always-on-top windows")
+endif()
+if(NOT ISLAND_FAKE_HUB)
+    target_link_libraries(hx-island PRIVATE islandcore)
+    target_compile_definitions(hx-island PRIVATE ISLAND_REAL_HUB)
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS hx-island RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES packaging/hx-island.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+configure_file(packaging/hx-island.service.in ${CMAKE_CURRENT_BINARY_DIR}/hx-island.service @ONLY)
+# <prefix>/share/systemd/user is on the user unit path for ~/.local and /usr alike
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/hx-island.service DESTINATION ${CMAKE_INSTALL_DATADIR}/systemd/user)
+
+include(CTest)
+if(BUILD_TESTING AND NOT ISLAND_FAKE_HUB AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt)
+    add_subdirectory(tests)
+endif()
+# window side smoke test: every fixture scene renders in both themes (offscreen)
+if(BUILD_TESTING)
+    add_test(NAME island_shots
+        COMMAND hx-island --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures
+                --screenshot-dir ${CMAKE_CURRENT_BINARY_DIR}/shots --screenshot-all)
+    set_tests_properties(island_shots PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+endif()
