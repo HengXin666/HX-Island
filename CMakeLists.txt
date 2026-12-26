@@ -1,6 +1,6 @@
 # hx-island: 灵动岛 for KDE Plasma 6 Wayland. One layer-shell surface per screen, cards from islandcore (docs/contract.md)
 cmake_minimum_required(VERSION 3.21)
-project(hx-island VERSION 0.1.0 LANGUAGES CXX)
+project(hx-island VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,7 +37,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        v0.3.4
+    GIT_TAG        v0.5.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
@@ -64,22 +64,27 @@ qt_add_executable(hx-island
     src/ui/reminder_controller.cpp src/ui/reminder_controller.h
     src/ui/shooter.cpp src/ui/shooter.h
     src/ui/memory_report.cpp src/ui/memory_report.h)
+if(NOT ISLAND_FAKE_HUB) # the tray drawer needs islandcore's tray host
+    target_sources(hx-island PRIVATE
+        src/ui/tray_icon_provider.cpp src/ui/tray_icon_provider.h
+        src/ui/fixture_tray.cpp src/ui/fixture_tray.h
+        src/ui/tray_cli.cpp src/ui/tray_cli.h)
+endif()
 target_include_directories(hx-island PRIVATE src)
 target_compile_options(hx-island PRIVATE -Wall -Wextra)
 target_compile_definitions(hx-island PRIVATE HX_ISLAND_VERSION="${PROJECT_VERSION}")
 
-file(GLOB ISLAND_QML CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/cards/*.qml)
+file(GLOB ISLAND_QML CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js
+    ${CMAKE_CURRENT_SOURCE_DIR}/qml/pages/*.qml) # pages/ is flattened into the module by the alias below
 list(SORT ISLAND_QML)
 foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
-set_source_files_properties(assets/shadow.png PROPERTIES QT_RESOURCE_ALIAS shadow.png)
 qt_add_qml_module(hx-island
     URI IslandUi
     VERSION 1.0
-    QML_FILES ${ISLAND_QML}
-    RESOURCES assets/shadow.png)
+    QML_FILES ${ISLAND_QML})
 target_link_libraries(hx-island PRIVATE Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-island)
 

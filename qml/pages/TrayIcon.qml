@@ -1,0 +1,93 @@
+// TrayIcon: one tray item in the drawer: its icon (image://tray, or a brand mark / glyph in fixtures), dimmed while
+// Passive, an accent dot while NeedsAttention, a soft white disc under the pointer. Emits clicks in global pixels.
+//   TrayIcon { onActivated: (x, y) => tray.activate(key, x, y) }   (delegate of a TrayModel)
+import QtQuick
+import HxUi
+
+Item {
+    id: root
+    required property string key
+    required property string title
+    required property string tooltip
+    required property string iconSource
+    required property string look
+    required property bool attention
+    required property bool passive
+    readonly property bool hovered: hover.hovered
+    signal activated(int x, int y)
+    signal secondary(int x, int y)
+    signal context(real sceneX, real sceneY) // the pointer in window (scene) coordinates
+    signal scrolled(int delta, string orientation)
+
+    function globalCenter() {
+        const p = mapToGlobal(width / 2, height / 2)
+        return { x: Math.round(p.x), y: Math.round(p.y) }
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: 38; height: 38; radius: 19
+        color: Qt.rgba(1, 1, 1, tap.pressed ? 0.2 : 0.12)
+        visible: root.hovered || tap.pressed
+    }
+    Item {
+        id: glyph
+        anchors.centerIn: parent
+        width: 22; height: 22
+        opacity: root.passive ? 0.45 : 1
+        Image {
+            visible: root.iconSource !== ""
+            anchors.fill: parent
+            source: root.iconSource
+            sourceSize: Qt.size(44, 44)
+            asynchronous: false
+            smooth: true
+        }
+        BrandIcon {
+            visible: root.iconSource === "" && root.look.startsWith("brand:")
+            anchors.centerIn: parent
+            brand: root.look.startsWith("brand:") ? root.look.slice(6) : ""
+            size: 20
+            colored: true
+        }
+        Icon {
+            visible: root.iconSource === "" && !root.look.startsWith("brand:")
+            anchors.centerIn: parent
+            name: root.look.startsWith("glyph:") ? root.look.slice(6) : "circle-dot"
+            size: 20
+            color: "#ffffff"
+        }
+    }
+    Rectangle {
+        visible: root.attention
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: glyph.bottom
+        anchors.topMargin: 5
+        width: 4; height: 4; radius: 2
+        color: Theme.brand
+    }
+    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    TapHandler {
+        id: tap
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        onTapped: (point, button) => {
+            const g = root.globalCenter()
+            if (button === Qt.RightButton) {
+                const s = root.mapToItem(null, point.position.x, point.position.y)
+                root.context(s.x, s.y)
+            }
+            else if (button === Qt.MiddleButton)
+                root.secondary(g.x, g.y)
+            else
+                root.activated(g.x, g.y)
+        }
+    }
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            const horizontal = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y)
+            root.scrolled(horizontal ? event.angleDelta.x : event.angleDelta.y, horizontal ? "horizontal" : "vertical")
+            event.accepted = true
+        }
+    }
+}

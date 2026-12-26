@@ -64,6 +64,16 @@ void SurfaceWindow::unmap() {
     destroy(); // drops the wl_surface, so the next map() creates a fresh layer surface with new properties
 }
 
+void SurfaceWindow::setOverlay(bool on) {
+    if (spec_.layer.overlay == on)
+        return;
+    spec_.layer.overlay = on;
+    if (!isVisible())
+        return;
+    unmap();
+    map();
+}
+
 void SurfaceWindow::syncMask() {
     QQuickItem *root = rootObject();
     if (!root)

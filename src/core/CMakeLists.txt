@@ -1,5 +1,5 @@
-# islandcore: cards, providers and ProviderHub; no QtQuick, linked by the island app and the tests
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Network Qml)
+# islandcore: cards, providers, ProviderHub and the tray host (QtGui only for tray icons); no QtQuick, linked by the island app and the tests
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui DBus Network Qml)
 
 set(ISLAND_PROVIDERS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../providers)
 
@@ -12,6 +12,13 @@ add_library(islandcore STATIC
     sound_player.h sound_player.cpp
     sse_parser.h sse_parser.cpp
     bootstrap.h bootstrap.cpp
+    tray_types.h
+    tray_parse.h tray_parse.cpp
+    tray_dbus_types.h tray_dbus_types.cpp
+    tray_model.h tray_model.cpp
+    tray_menu.h tray_menu.cpp
+    tray_host.h tray_host.cpp
+    tray_plasma.h tray_plasma.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
@@ -27,7 +34,7 @@ add_library(islandcore STATIC
 set_target_properties(islandcore PROPERTIES AUTOMOC ON)
 target_compile_features(islandcore PUBLIC cxx_std_20)
 target_include_directories(islandcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. )
-target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::DBus Qt6::Network Qt6::Qml)
+target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::Qml)
 target_compile_definitions(islandcore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(islandcore PRIVATE -Wall -Wextra)

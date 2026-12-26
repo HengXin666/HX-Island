@@ -1,0 +1,89 @@
+// CompactSlot: one end of the compact island for a card, as the iPhone call and music pills: `leading` is the art
+// or app glyph, `trailing` the live part (song bars, recording level, ↑↓ speed, progress ring, approval shield),
+// `minimal` the glyph alone for the split-off bubble.
+//   CompactSlot { card: activity; role: "trailing"; level: card.level }
+import QtQuick
+import HxUi
+import "island.js" as Island
+
+Item {
+    id: root
+    property var card: null
+    property string role: "leading"
+    property bool lively: false // a playing song's bars step slowly (config [island] livelyBars)
+    readonly property string kind: Island.template(card)
+    readonly property color accent: Theme.brand
+    readonly property color tint: kind === "approval" ? (Island.highRisk(card) ? "#ff5a5a" : Theme.warning)
+                                 : kind === "voice" ? "#ff5a5a" : kind === "reminder" ? accent : "#ffffff"
+    readonly property var speed: card ? Island.speeds(card.value) : null
+    implicitWidth: loader.item ? loader.item.implicitWidth : 0
+    implicitHeight: 22
+
+    Loader {
+        id: loader
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.right: root.role === "trailing" ? parent.right : undefined
+        anchors.horizontalCenter: root.role === "minimal" ? parent.horizontalCenter : undefined
+        sourceComponent: !root.card ? null : root.role !== "trailing" ? icon
+                       : root.kind === "media" ? bars
+                       : root.kind === "voice" ? level
+                       : root.kind === "approval" ? shield
+                       : root.kind === "progress" && root.card.progress >= 0 ? ring
+                       : root.card.value ? value : null
+    }
+    Component {
+        id: icon
+        CardIcon {
+            icon: Island.glyph(root.card)
+            size: picture ? 22 : 19
+            radius: 6
+            tint: root.tint
+        }
+    }
+    Component {
+        id: bars
+        LevelBars {
+            level: 0.95
+            seed: Island.seed(root.card.title)
+            active: !!root.card.active
+            bars: 5; barWidth: 3; maxHeight: 15
+            color: root.accent
+            pulseMs: root.lively && root.card.active ? 300 : 0
+        }
+    }
+    Component {
+        id: level
+        LevelBars {
+            level: root.card.level
+            active: !!root.card.active
+            bars: 9; barWidth: 2; maxHeight: 16
+            color: "#ff5a5a"
+        }
+    }
+    Component {
+        id: shield
+        Text {
+            text: "授权"
+            color: root.tint
+            font.pixelSize: Theme.fontSmall
+            font.weight: Font.DemiBold
+        }
+    }
+    Component {
+        id: ring
+        ProgressRing { value: root.card.progress; size: 18; color: root.accent }
+    }
+    Component {
+        id: value
+        Text {
+            text: root.speed ? "↑" + root.speed.up.replace(" MB/s", "").replace(" KB/s", "K") + " ↓" + root.speed.down
+                             : root.card.value
+            color: root.accent
+            font.pixelSize: Theme.fontSmall
+            font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+            elide: Text.ElideRight
+            width: Math.min(implicitWidth, 130)
+        }
+    }
+}

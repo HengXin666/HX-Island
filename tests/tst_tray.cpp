@@ -1,0 +1,201 @@
+// tray: item addresses, SNI pixmaps, GetAll properties, dbusmenu entries, the model and its backend calls, and the
+// Plasma takeover scripts; no bus (the sandbox and CI have no dbus-daemon), so the bus side is covered by the
+// parsers it feeds
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTest>
+
+#include "core/tray_model.h"
+#include "core/tray_parse.h"
+#include "core/tray_plasma.h"
+
+using namespace island;
+
+namespace {
+
+struct FakeBackend : TrayBackend {
+    QStringList calls;
+    TrayModel *model = nullptr;
+    DbusMenuLayout layout;
+    void click(const TrayItem &i, Click c, int x, int y) override {
+        calls << QStringLiteral("click %1 %2 %3,%4").arg(i.id).arg(int(c)).arg(x).arg(y);
+    }
+    void scroll(const TrayItem &i, int d, const QString &o) override { calls << QStringLiteral("scroll %1 %2 %3").arg(i.id).arg(d).arg(o); }
+    void openMenu(const TrayItem &i) override {
+        calls << QStringLiteral("menu %1").arg(i.id);
+        model->setMenu(i.key, layout);
+    }
+    void menuEvent(const TrayItem &i, int id) override { calls << QStringLiteral("event %1 %2").arg(i.id).arg(id); }
+    void menuAboutToShow(const TrayItem &i, int id) override { calls << QStringLiteral("show %1 %2").arg(i.id).arg(id); }
+    void menuClosed(const TrayItem &i) override { calls << QStringLiteral("closed %1").arg(i.id); }
+};
+
+DbusMenuLayout node(int id, QVariantMap props, QList<DbusMenuLayout> children = {}) {
+    DbusMenuLayout n;
+    n.id = id;
+    n.props = std::move(props);
+    n.children = std::move(children);
+    return n;
+}
+
+TrayItem item(const QString &key, const QString &id) {
+    TrayItem t;
+    t.key = key;
+    t.id = id;
+    t.title = id;
+    return t;
+}
+
+} // namespace
+
+class TstTray : public QObject {
+    Q_OBJECT
+private slots:
+    void splitsAddresses() {
+        QCOMPARE(tray::splitAddress("org.kde.StatusNotifierItem-12-1/StatusNotifierItem"),
+                 qMakePair(QString("org.kde.StatusNotifierItem-12-1"), QString("/StatusNotifierItem")));
+        QCOMPARE(tray::splitAddress(":1.45/org/ayatana/NotificationItem/x"),
+                 qMakePair(QString(":1.45"), QString("/org/ayatana/NotificationItem/x")));
+        QCOMPARE(tray::splitAddress("org.kde.StatusNotifierItem-3-1").second, QString("/StatusNotifierItem"));
+    }
+
+    void convertsPixmapsFromNetworkOrder() {
+        SniPixmap p{2, 1, QByteArray::fromHex("ff102030" "80ffffff")};
+        const QImage img = tray::pixmapToImage(p);
+        QCOMPARE(img.size(), QSize(2, 1));
+        QCOMPARE(img.pixel(0, 0), qRgba(0x10, 0x20, 0x30, 0xff));
+        QCOMPARE(qAlpha(img.pixel(1, 0)), 0x80);
+        QVERIFY(tray::pixmapToImage(SniPixmap{2, 2, QByteArray(4, 0)}).isNull()); // short data
+    }
+
+    void picksTheBestPixmap() {
+        const SniPixmapList list{{16, 16, QByteArray(16 * 16 * 4, 0)}, {48, 48, QByteArray(48 * 48 * 4, 0)},
+                                 {32, 32, QByteArray(32 * 32 * 4, 0)}, {64, 64, QByteArray(3, 0)}};
+        QCOMPARE(tray::bestPixmap(list, 22)->width, 32);
+        QCOMPARE(tray::bestPixmap(list, 44)->width, 48);
+        QCOMPARE(tray::bestPixmap(list, 100)->width, 48); // the broken 64 is skipped
+        QVERIFY(!tray::bestPixmap({}, 22));
+    }
+
+    void appliesItemProperties() {
+        TrayItem t;
+        SniToolTip tip{QString(), {}, "Telegram", "3 条<b>未读</b><br/>消息 &amp; 通知"};
+        tray::applyProperties(t, {{"Id", "TelegramDesktop"}, {"Title", "Telegram"}, {"Status", "NeedsAttention"},
+                                  {"IconName", "telegram-attention"}, {"Menu", "/MenuBar"}, {"ItemIsMenu", false},
+                                  {"ToolTip", QVariant::fromValue(tip)},
+                                  {"IconPixmap", QVariant::fromValue(SniPixmapList{{1, 1, QByteArray(4, 1)}})}});
+        QCOMPARE(t.id, QString("TelegramDesktop"));
+        QVERIFY(t.attention());
+        QCOMPARE(t.menuPath, QString("/MenuBar"));
+        QCOMPARE(t.iconPixmap.size(), 1);
+        QCOMPARE(t.tooltip, QString("Telegram\n3 条未读\n消息 & 通知"));
+        tray::applyProperties(t, {{"Status", "Active"}, {"Menu", "/"}});
+        QVERIFY(!t.attention());
+        QVERIFY(t.menuPath.isEmpty()); // "/" means no menu
+        QCOMPARE(t.title, QString("Telegram")); // untouched keys stay
+    }
+
+    void buildsMenuEntries() {
+        const DbusMenuLayout root = node(0, {}, {
+            node(1, {{"type", "separator"}}), // leading separator dropped
+            node(2, {{"label", "_Open"}, {"icon-name", "document-open"}, {"shortcut", "Control+o"}}),
+            node(3, {{"label", "hidden"}, {"visible", false}}),
+            node(4, {{"type", "separator"}}), node(5, {{"type", "separator"}}), // doubled separator collapses
+            node(6, {{"label", "Mute"}, {"toggle-type", "checkmark"}, {"toggle-state", 1}}),
+            node(7, {{"label", "Status"}, {"children-display", "submenu"}},
+                 {node(71, {{"label", "Online"}, {"toggle-type", "radio"}, {"toggle-state", 0}})}),
+            node(8, {{"label", "Later"}, {"children-display", "submenu"}}), // children arrive on AboutToShow
+            node(9, {{"label", "Quit"}, {"enabled", false}}),
+            node(10, {{"type", "separator"}})}); // trailing separator dropped
+        const QVariantList e = tray::menuEntries(root, [](int id, const QVariantMap &p) {
+            return p.contains("icon-name") ? QString("icon:%1").arg(id) : QString();
+        });
+        QCOMPARE(e.size(), 6);
+        QCOMPARE(e[0].toMap().value("label").toString(), QString("_Open")); // MenuPopup drops the mnemonic
+        QCOMPARE(e[0].toMap().value("shortcut").toString(), QString("Ctrl+O"));
+        QCOMPARE(e[0].toMap().value("iconSource").toString(), QString("icon:2"));
+        QVERIFY(e[1].toMap().value("separator").toBool());
+        QCOMPARE(e[2].toMap().value("toggle").toString(), QString("checkmark"));
+        QVERIFY(e[2].toMap().value("checked").toBool());
+        QCOMPARE(e[3].toMap().value("children").toList().size(), 1);
+        QVERIFY(e[4].toMap().contains("children"));
+        QCOMPARE(e[4].toMap().value("children").toList().size(), 0);
+        QVERIFY(!e[5].toMap().value("enabled").toBool());
+    }
+
+    void modelRowsAndPins() {
+        TrayModel m;
+        QSignalSpy pins(&m, &TrayModel::pinnedChanged);
+        m.setPinnedIds({"steam"});
+        m.upsert(item("t1", "telegram"));
+        m.upsert(item("t2", "steam"));
+        QCOMPARE(m.count(), 2);
+        QCOMPARE(m.pinned().size(), 1);
+        QCOMPARE(m.pinned().first().toMap().value("key").toString(), QString("t2"));
+        TrayItem again = item("t2", "steam");
+        again.iconName = "steam";
+        m.upsert(again);
+        QCOMPARE(m.count(), 2);
+        QCOMPARE(m.find("t2")->revision, 1);
+        QCOMPARE(m.data(m.index(1), TrayModel::IconSourceRole).toString(), QString("image://tray/t2/1"));
+        QVERIFY(m.data(m.index(0), TrayModel::IconSourceRole).toString().isEmpty()); // nothing to draw
+        m.remove("t2");
+        QCOMPARE(m.count(), 1);
+        QVERIFY(m.pinned().isEmpty());
+        QVERIFY(pins.count() >= 3);
+    }
+
+    void routesClicksAndMenus() {
+        TrayModel m;
+        FakeBackend b;
+        b.model = &m;
+        b.layout = node(0, {}, {node(5, {{"label", "Quit"}})});
+        m.setBackend(&b);
+        TrayItem plain = item("t1", "plain");
+        TrayItem withMenu = item("t2", "menu");
+        withMenu.menuPath = "/MenuBar";
+        TrayItem menuOnly = withMenu;
+        menuOnly.key = "t3";
+        menuOnly.id = "menuonly";
+        menuOnly.itemIsMenu = true;
+        m.upsert(plain);
+        m.upsert(withMenu);
+        m.upsert(menuOnly);
+        m.activate("t1", 10, 20);
+        m.secondaryActivate("t1", 1, 2);
+        m.contextMenu("t1", 3, 4);  // no dbusmenu: the app's own ContextMenu
+        m.scroll("t1", -120, "vertical");
+        m.activate("t3", 0, 0);     // ItemIsMenu: left click opens the menu
+        QCOMPARE(m.menuKey(), QString("t3"));
+        m.contextMenu("t2", 0, 0);
+        QCOMPARE(m.menuKey(), QString("t2"));
+        QCOMPARE(m.menu().size(), 1);
+        m.menuAboutToShow(5);
+        m.menuEvent(5);
+        m.closeMenu();
+        QVERIFY(m.menu().isEmpty());
+        QCOMPARE(b.calls, QStringList({"click plain 0 10,20", "click plain 1 1,2", "click plain 2 3,4",
+                                       "scroll plain -120 vertical", "menu menuonly", "menu menu", "show menu 5",
+                                       "event menu 5", "closed menu"}));
+    }
+
+    void plasmaScripts() {
+        const QString hide = plasma::hideScript({"TelegramDesktop", "steam"}, {"steam"});
+        QVERIFY(hide.contains(R"(var ids = ["TelegramDesktop","steam"];)"));
+        QVERIFY(hide.contains(R"(var keep = ["steam"];)"));
+        QVERIFY(hide.contains("org.kde.plasma.systemtray"));
+        QVERIFY(hide.contains("SystrayContainmentId"));
+        QVERIFY(hide.contains(R"(writeConfig("hiddenItems")"));
+        QVERIFY(plasma::backupScript().contains("print(JSON.stringify(out))"));
+        const QByteArray backup = R"([{"containment":42,"hiddenItems":["a"],"shownItems":[],"showAllItems":"false"}])";
+        const QString restore = plasma::restoreScript(backup);
+        QVERIFY(restore.contains(R"("containment":42)"));
+        QVERIFY(plasma::restoreScript("{}").isEmpty());
+        QVERIFY(plasma::restoreScript(R"([{"x":1}])").isEmpty());
+        QVERIFY(plasma::backupPath().endsWith("/hx-island/plasma-tray-backup.json"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TstTray)
+#include "tst_tray.moc"

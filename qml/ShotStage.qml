@@ -1,84 +1,117 @@
-// ShotStage: screenshot script for --screenshot-all. A stand-in desktop top (a 50 px panel) with the island under
-// it and, for the reminder shot, the drop-down card. The C++ Shooter drives shotList / prepareShot / finishShot.
+// ShotStage: screenshot script for --screenshot-all. A desktop strip (wallpaper + a 50 px Plasma-like panel with a
+// clock and tray glyphs) with the island under the panel, in every state. Dark desktop for most shots, a light one
+// for the contrast check. The C++ Shooter drives shotList / prepareShot / finishShot.
 import QtQuick
 import HxUi
 
 Rectangle {
     id: stage
     required property QtObject hub
+    property QtObject tray: null
+    property var settings: ({})
     property int panel: 50
     property int gap: 6
-    property string state_: "collapsed"
-    property bool reminder: false
+    property bool lightDesk: false
     width: 960
-    height: 180
-    color: Theme.muted
+    height: 200
+    gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0; color: stage.lightDesk ? "#dfe7f1" : "#1b2130" }
+        GradientStop { position: 0.55; color: stage.lightDesk ? "#eef0f6" : "#2a2740" }
+        GradientStop { position: 1; color: stage.lightDesk ? "#f4e9ef" : "#3a2b3f" }
+    }
+    // soft wallpaper shapes, so the shadow and edges are judged on something that is not flat
+    Rectangle { x: 90; y: 120; width: 300; height: 300; radius: 150; color: stage.lightDesk ? "#d3def0" : "#283453"; opacity: 0.8 }
+    Rectangle { x: 640; y: 60; width: 380; height: 380; radius: 190; color: stage.lightDesk ? "#f1d9e6" : "#4a2f4f"; opacity: 0.55 }
 
-    // the top panel the island sits under (stand-in for Plasma's)
-    Rectangle {
+    Rectangle { // the top panel the island sits under (stand-in for Plasma's)
         width: parent.width
         height: stage.panel
-        color: Theme.card
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
-        Text {
+        color: stage.lightDesk ? Qt.rgba(0.96, 0.96, 0.97, 0.92) : Qt.rgba(0.09, 0.1, 0.12, 0.92)
+        readonly property color ink: stage.lightDesk ? "#232629" : "#fcfcfc"
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            x: 16
+            spacing: 18
+            Icon { name: "layout-dashboard"; size: 20; color: parent.parent.ink }
+            Icon { name: "folder"; size: 20; color: parent.parent.ink; opacity: 0.8 }
+            Icon { name: "terminal"; size: 20; color: parent.parent.ink; opacity: 0.8 }
+        }
+        Row {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: Theme.space5
-            text: "00:32"
-            color: Theme.mutedForeground
-            font.pixelSize: Theme.fontBody
+            anchors.rightMargin: 18
+            spacing: 14
+            Icon { name: "volume-2"; size: 16; color: parent.parent.ink; anchors.verticalCenter: parent.verticalCenter }
+            Icon { name: "wifi"; size: 16; color: parent.parent.ink; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "00:32"; color: parent.parent.ink; font.pixelSize: Theme.fontBody; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 
+    QtObject {
+        id: shotController
+        property var card: ({})
+        property bool leaving: false
+        function act(id) {}
+    }
     IslandSurface {
         id: island
         anchors.horizontalCenter: parent.horizontalCenter
         y: stage.panel + stage.gap - pad
         hub: stage.hub
-        forcedState: stage.state_
-    }
-
-    QtObject {
-        id: shotController
-        property var card: stage.hub ? stage.hub.top : ({})
-        property bool leaving: false
-        function act(id) {}
-    }
-    Loader {
-        active: stage.reminder
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: stage.panel + stage.gap - 16 + 38 + Theme.space3
-        sourceComponent: ReminderSurface { controller: shotController }
+        tray: stage.tray
+        controller: shotController
+        settings: stage.settings
     }
 
     readonly property var shots: [
-        { scene: "media", state: "collapsed", h: 150, name: "collapsed-media" },
-        { scene: "media", state: "compact", h: 560, name: "compact" },
-        { scene: "media", state: "expanded", h: 760, name: "expanded" },
-        { scene: "voice", state: "collapsed", h: 150, name: "voice-recording" },
-        { scene: "voice", state: "compact", h: 600, name: "voice-compact" },
-        { scene: "speed", state: "collapsed", h: 150, name: "collapsed-speed" },
-        { scene: "approval", state: "expanded", h: 640, name: "approval" },
-        { scene: "reminder", state: "collapsed", h: 420, name: "reminder-overlay", reminder: true },
-        { scene: "backup", state: "compact", h: 360, name: "backup-progress" }
+        { scene: "idle", state: "idle", h: 130, name: "idle" },
+        { scene: "idle", state: "idle", h: 130, name: "idle-pinned", pinned: true },
+        { scene: "media", state: "compact", h: 130, name: "compact-media" },
+        { scene: "voice", state: "compact", h: 130, name: "compact-voice" },
+        { scene: "split", state: "compact", h: 130, name: "split" },
+        { scene: "backup", state: "compact", h: 130, name: "compact-backup" },
+        { scene: "media", state: "expanded", h: 330, name: "expanded-media" },
+        { scene: "media", state: "expanded", page: "pxy/proxy", h: 330, name: "expanded-proxy" },
+        { scene: "backup", state: "expanded", h: 300, name: "expanded-backup" },
+        { scene: "voice", state: "expanded", h: 330, name: "expanded-voice" },
+        { scene: "approval", state: "focus", h: 330, name: "approval" },
+        { scene: "approval-high", state: "focus", h: 330, name: "approval-high", interrupt: true },
+        { scene: "reminder", state: "focus", h: 330, name: "reminder", interrupt: true },
+        { scene: "media", state: "expanded", page: "tray", h: 300, name: "tray" },
+        { scene: "media", state: "expanded", page: "tray", h: 520, name: "tray-menu", menu: "t2" },
+        { scene: "media", state: "expanded", page: "tray", h: 520, name: "tray-submenu", menu: "t2", sub: true },
+        { scene: "media", state: "compact", h: 130, name: "light-compact-media", light: true },
+        { scene: "media", state: "expanded", h: 330, name: "light-expanded-media", light: true },
+        { scene: "approval", state: "focus", h: 330, name: "light-approval", light: true },
+        { scene: "media", state: "expanded", page: "tray", h: 520, name: "light-tray-menu", menu: "t2", light: true }
     ]
 
     function shotList() {
-        const out = []
-        for (const theme of ["dark", "light"])
-            shots.forEach((s, i) => out.push(Object.assign({}, s, {
-                theme: theme, file: theme + "-" + String(i + 1).padStart(2, "0") + "-" + s.name })))
-        return out
+        return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.menu ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
+        lightDesk = !!shot.light
         if (hub.setScene)
             hub.setScene(shot.scene)
-        state_ = shot.state
-        reminder = !!shot.reminder
+        if (tray)
+            tray.setPinnedIds(shot.pinned ? ["TelegramDesktop", "fcitx", "steam"] : [])
+        shotController.card = shot.interrupt ? hub.top : ({})
+        island.forcedState = shot.state
+        island.forcedPage = shot.page || ""
         height = shot.h
+        if (shot.menu)
+            Qt.callLater(() => openMenu(shot))
+    }
+    function openMenu(shot) {
+        // right click on the second tray icon, where a pointer would be
+        island.openTrayMenu(shot.menu, width / 2 - 90, panel + gap + 60)
+        if (shot.sub)
+            Qt.callLater(() => island.trayMenu.activate(3)) // the 状态 submenu of the fixture menu
     }
     function finishShot(shot) {
-        reminder = false
+        island.closeTrayMenu()
     }
 }

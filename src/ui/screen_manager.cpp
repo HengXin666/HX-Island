@@ -9,23 +9,21 @@
 
 namespace island {
 
-ScreenManager::ScreenManager(QQmlEngine *engine, QObject *hub, ReminderController *reminder, IslandConfig config,
+ScreenManager::ScreenManager(QQmlEngine *engine, QVariantMap props, ReminderController *reminder, IslandConfig config,
                              QObject *parent)
-    : QObject(parent), engine_(engine), hub_(hub), reminder_(reminder), config_(std::move(config)) {
+    : QObject(parent), engine_(engine), props_(std::move(props)), hub_(props_.value(QStringLiteral("hub")).value<QObject *>()),
+      reminder_(reminder), config_(std::move(config)) {
     // a scale or mode switch fires several geometry signals in a row: rebuild once they settle
     rebuildTimer_.setSingleShot(true);
     rebuildTimer_.setInterval(250);
     connect(&rebuildTimer_, &QTimer::timeout, this, &ScreenManager::rebuildPending);
-    connect(reminder_, &ReminderController::shown, this, &ScreenManager::showReminders);
-    connect(reminder_, &ReminderController::gone, this, &ScreenManager::hideReminders);
+    connect(reminder_, &ReminderController::shown, this, [this] { setOverlay(true); });
+    connect(reminder_, &ReminderController::gone, this, [this] { setOverlay(config_.islandOverlay); });
     hub::onInterrupt(hub_, this, [this](const QVariantMap &card) { reminder_->show(card); });
 }
 
 ScreenManager::~ScreenManager() {
-    for (const Slot &s : std::as_const(slots_)) {
-        delete s.island;
-        delete s.reminder;
-    }
+    qDeleteAll(slots_);
 }
 
 void ScreenManager::start() {
@@ -38,39 +36,23 @@ void ScreenManager::start() {
 SurfaceWindow *ScreenManager::makeIsland(QScreen *s) {
     SurfaceWindow::Spec spec;
     spec.component = QStringLiteral("IslandSurface");
-    spec.layer.overlay = config_.islandOverlay;
+    spec.layer.overlay = config_.islandOverlay || reminder_->showing();
     spec.layer.exclusiveZone = config_.exclusiveZone;
     spec.layer.topMargin = config_.topMargin(kPad);
     spec.layer.size = QSize(kIslandWidth, kIslandHeight);
     spec.smallSize = QSize(kIslandWidth, kPillHeight + 2 * kPad);
     spec.releaseAfterMs = config_.releaseAfterMs;
-    auto *w = new SurfaceWindow(engine_, s, spec, {{QStringLiteral("hub"), QVariant::fromValue(hub_)}});
+    auto *w = new SurfaceWindow(engine_, s, spec, props_);
     connect(w, &SurfaceWindow::expandedChanged, this, &ScreenManager::syncExpanded);
     return w;
-}
-
-// Drops out of the island: just under the pill, Overlay layer so it is above fullscreen windows too
-SurfaceWindow *ScreenManager::makeReminder(QScreen *s) {
-    SurfaceWindow::Spec spec;
-    spec.component = QStringLiteral("ReminderSurface");
-    spec.layer.overlay = true;
-    spec.layer.exclusiveZone = config_.exclusiveZone;
-    spec.layer.topMargin = config_.topMargin(kPad) + kPillHeight + kReminderDrop;
-    spec.layer.size = QSize(kReminderWidth, kReminderHeight);
-    return new SurfaceWindow(engine_, s, spec, {{QStringLiteral("controller"), QVariant::fromValue<QObject *>(reminder_)}});
 }
 
 void ScreenManager::addScreen(QScreen *s) {
     if (slots_.contains(s))
         return;
-    Slot slot;
-    slot.island = makeIsland(s);
-    slot.island->map();
-    if (reminder_->showing()) {
-        slot.reminder = makeReminder(s);
-        slot.reminder->map();
-    }
-    slots_.insert(s, slot);
+    SurfaceWindow *w = makeIsland(s);
+    w->map();
+    slots_.insert(s, w);
     connect(s, &QScreen::geometryChanged, this, [this, s] { scheduleRebuild(s); });
     connect(s, &QScreen::physicalDotsPerInchChanged, this, [this, s] { scheduleRebuild(s); });
     connect(s, &QScreen::logicalDotsPerInchChanged, this, [this, s] { scheduleRebuild(s); });
@@ -79,10 +61,8 @@ void ScreenManager::addScreen(QScreen *s) {
 }
 
 void ScreenManager::removeScreen(QScreen *s) {
-    const Slot slot = slots_.take(s);
+    delete slots_.take(s);
     disconnect(s, nullptr, this, nullptr);
-    delete slot.island;
-    delete slot.reminder;
     syncExpanded();
     qInfo("[screens] - %s", qPrintable(s->name()));
 }
@@ -103,25 +83,17 @@ void ScreenManager::rebuildPending() {
     }
 }
 
-void ScreenManager::showReminders() {
-    for (auto it = slots_.begin(); it != slots_.end(); ++it) {
-        if (!it->reminder)
-            it->reminder = makeReminder(it.key());
-        it->reminder->map();
-    }
-}
-
-void ScreenManager::hideReminders() {
-    for (Slot &s : slots_) {
-        delete s.reminder; // destroyed, not hidden: nothing of it stays resident between reminders
-        s.reminder = nullptr;
-    }
+// Layer is fixed when a layer surface is created, so the islands are re-mapped on the other layer; the QML scene
+// (and its expanded state) stays
+void ScreenManager::setOverlay(bool on) {
+    for (SurfaceWindow *w : std::as_const(slots_))
+        w->setOverlay(on);
 }
 
 void ScreenManager::syncExpanded() {
     bool any = false;
-    for (const Slot &s : std::as_const(slots_))
-        any = any || (s.island && s.island->expanded());
+    for (const SurfaceWindow *w : std::as_const(slots_))
+        any = any || w->expanded();
     if (any == expanded_)
         return;
     expanded_ = any;
