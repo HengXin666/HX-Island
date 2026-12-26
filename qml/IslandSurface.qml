@@ -250,6 +250,7 @@ Item {
     MenuPopup {
         id: menu
         z: 10
+        fill: "#1c1c1e" // one step above the island's black, like iOS menus over the Dynamic Island
         onTriggered: entry => root.tray.menuEvent(entry.id)
         onSubmenuOpened: entry => root.tray.menuAboutToShow(entry.id)
         onClosed: {
