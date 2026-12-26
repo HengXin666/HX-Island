@@ -1,0 +1,48 @@
+# 卡片契约 (islandcore 与界面之间)
+
+## Card (C++ struct `island::Card`, QML 里是 ProviderHub 的一行)
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | QString | 全局唯一, `<provider>/<本地 id>` |
+| provider | QString | 适配器 id: mpris, pxy, voice, webx, hako, top, dbus:<name> |
+| kind | QString | 模板: media, toggle, approval, progress, reminder, stat, voice |
+| title / subtitle | QString | 主标题, 副标题 |
+| icon | QString | HX-UI-Qt Icon 名或图片地址 (专辑封面: MPRIS 给的 file:// 或 http(s)://) |
+| value | QString | 主数值 (如 "↑1.2 MB/s"), 可空 |
+| progress | double | 0..1, -1 表示没有 |
+| active | bool | 开关态 / 正在播放 / 正在录音 / 提醒正在响 |
+| urgency | int | 0 静默 1 普通 2 需要注意 (岛自动展开) 3 打断 (提醒卡片, 每屏弹出) |
+| level | double | 0..1 实时电平 (录音波形), 只在 voice 卡片 |
+| actions | list<Action{id,label,icon,style}> | style: primary, danger, plain |
+| openApp | QString | 「打开完整 APP」要执行的命令, 可空 |
+| updatedAt | qint64 | ms |
+| positionMs / durationMs | qint64 | 只在 media: 播放位置与总长, -1 表示不知道 |
+| rate | double | 只在 media: 播放速率, 暂停时为 0 |
+| positionAt | qint64 | 只在 media: positionMs 的读取时刻 (epoch ms) |
+
+media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - positionAt) * rate`, 只在播放状态, 曲目或 Seeked 变化时收到新行
+
+## Provider (C++ 抽象类 `island::Provider : QObject`)
+- `QString id() const`, `QList<Card> cards() const`
+- `void activate(const QString &cardId, const QString &actionId)`
+- `virtual void openApp(const QString &cardId)`: 默认把卡片的 openApp 当命令分离启动 (`~` 展开); mpris 先走 MPRIS `Raise`
+- `virtual void setExpanded(bool)`: 岛展开 / 收起, 默认什么都不做; 只在展开时读数据的 provider 覆盖它
+- signal `cardsChanged()`; 只有 voice 的 level 走单独的 `levelChanged(cardId, double)`, 不重建模型
+- 规矩: 空闲时不准有周期定时器; 只靠 D-Bus 信号, SSE, socket, 文件监视, 或到点的单次定时器唤醒; 需要读 CLI 的 (hako, hx-top) 只在岛展开时或收到事件后读一次; 每个 provider 的唤醒源见 `docs/providers.md`
+
+## ProviderHub (QAbstractListModel, QML 单例 `Island.Hub`)
+- 行 = 所有 provider 的卡片, 按 urgency 降序, 再按 updatedAt 降序, 再按 config 里 provider 的顺序
+- 卡片变化按行增删移改 (`rowsInserted` / `rowsRemoved` / `rowsMoved` / 只带变了的 role 的 `dataChanged`), 从不 `modelReset`; level 只发 `dataChanged(level)`
+- roles 与 Card 字段同名, 另有 `cardId` (= id; QML delegate 里 `id` 是保留字, 用 `model.id` 或 `cardId`)
+- `Q_INVOKABLE activate(id, action)`, `Q_INVOKABLE openApp(id)`, `Q_INVOKABLE get(row) -> map`, `Q_INVOKABLE setExpanded(bool)`
+- 属性 `top` (第一行的 map, 岛收起时显示它; level 变化不刷新它), `topLevel` (第一行的 level), `count`, `expanded`
+- signal `interrupt(card)`: 一张卡片进入 urgency 3 时发一次, 界面在每块屏弹自绘提醒
+- 接入: `auto *hub = island::createHub(island::Config::load(), &app); island::registerHubSingleton(hub);` (`src/core/bootstrap.h`, 等于 `qmlRegisterSingletonInstance("Island", 1, 0, "Hub", hub)`)
+
+## D-Bus: org.hx.Island1 (会话总线)
+- 岛自己: 服务名 `org.hx.Island1`, 对象 `/org/hx/Island1`, 接口 `org.hx.Island1`
+  - `Register(s busName, s objectPath)`: 不按前缀命名的 APP 手动登记; objectPath 空时用 `/org/hx/Island1/Provider`; 该名字下线自动移除
+  - `Push(s cardJson) -> s cardId`: 一次性卡片, 字段同 Card, 另可带 `ttlMs`; 不带时 urgency < 3 的 10 秒后消失, urgency 3 留到用户点; 没带 actions 时补一个 `dismiss`; id 变成 `dbus:push/<id 或自动编号>`
+  - 信号 `Activated(s cardId, s actionId)`: 用户点了 Push 卡片的某个动作, 卡片随即移除
+- APP 实现: 服务名 `org.hx.Island1.Provider.<name>`, 对象 `/org/hx/Island1/Provider`, 接口 `org.hx.Island1.Provider`, 方法 `Cards() -> s` (JSON 数组, 字段同 Card, id 是 APP 自己的本地 id), `Activate(s cardId, s actionId)` (收到的是本地 id), 信号 `Changed()`; 岛按前缀自动发现 (启动时 ListNames, 之后 NameOwnerChanged), 卡片在岛里叫 `dbus:<name>/<本地 id>`, APP 退出自动下岛
+- JSON 缺省: kind `stat`, urgency 1 (超出 0..3 截断), progress -1, level 截到 0..1, 没有 id 的卡片和动作丢弃

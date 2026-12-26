@@ -1,0 +1,157 @@
+// hx-island: 灵动岛. Options (see --help):
+//   --fixtures DIR           cards from DIR/cards.json instead of islandcore; --scene NAME picks a scene
+//   --screenshot-dir DIR     with --screenshot-all: render every island state and the reminder in dark and light to
+//   --screenshot-all         DIR/<theme>-<NN>-<name>.png, then quit (run with QT_QPA_PLATFORM=offscreen)
+//   --report-memory [SEC]    print VmRSS/RssAnon after SEC s idle, then quit
+//   --theme MODE             dark | light | system; --no-layer-shell: plain windows on Wayland too
+#include <QQuickWindow>
+#include <QSGRendererInterface>
+#include "ui/app_options.h"
+#include "ui/fixture_hub.h"
+#include "ui/island_config.h"
+#include "ui/layer_shell.h"
+#include "ui/memory_report.h"
+#include "ui/reminder_controller.h"
+#include "ui/screen_manager.h"
+#include "ui/shooter.h"
+
+#ifdef ISLAND_REAL_HUB
+#include "core/bootstrap.h"
+#endif
+
+#include <HxUi/HxUi.h>
+
+#include <QColor>
+#include <QGuiApplication>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickView>
+#include <QTimer>
+
+#include <cstdio>
+
+namespace {
+
+using namespace island;
+
+// Software renderer + basic loop by default. Measured on the owner's machine (NVIDIA 620, Qt 6.12, two screens,
+// 2026-12-27): GL Pss 146 MB (the NVIDIA GL driver alone maps ~300 MB), software Pss 51 MB, both 0 CPU idle.
+// The island is a few small surfaces, so rasterising them is cheap; [render] backend=gl loop=threaded brings the
+// GPU path back. Shots always use basic: one thread, deterministic grabs
+void setupEnvironment(const IslandConfig &cfg, bool shooting) {
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") && cfg.renderBackend == QLatin1String("software"))
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    if (qEnvironmentVariableIsEmpty("QSG_RENDER_LOOP"))
+        qputenv("QSG_RENDER_LOOP", shooting ? "basic" : cfg.renderLoop.toLatin1());
+    // HX-UI-Qt imports QtQuick.Controls.Basic itself; Basic loads no style images or fonts
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
+        qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
+    if (shooting)
+        qputenv("HXUI_REDUCED_MOTION", "1"); // every Behavior lands on its end state at once
+}
+
+void applyTheme(QQmlEngine &engine, const IslandConfig &cfg, const QString &modeOverride) {
+    QObject *theme = engine.singletonInstance<QObject *>("HxUi", "Theme");
+    if (!theme) {
+        qWarning("[theme] HxUi.Theme not found");
+        return;
+    }
+    theme->setProperty("mode", modeOverride.isEmpty() ? cfg.theme : modeOverride);
+    const QColor accent = QColor::fromString(cfg.accent);
+    if (accent.isValid())
+        theme->setProperty("brandOverride", accent);
+}
+
+QObject *makeHub(QQmlEngine &engine, const AppOptions &opt, FixtureHub **fixturesOut) {
+    if (opt.fixtures.isEmpty()) {
+#ifdef ISLAND_REAL_HUB
+        // islandcore: providers from ~/.config/hx-island config; also the QML singleton Island.Hub
+        ProviderHub *hub = createHub(Config::load(), &engine);
+        registerHubSingleton(hub);
+        return hub;
+#else
+        Q_UNUSED(engine);
+        qInfo("[hub] built with ISLAND_FAKE_HUB: no providers, pass --fixtures DIR for cards");
+#endif
+    }
+    auto *fixtures = new FixtureHub(&engine);
+    if (!opt.fixtures.isEmpty()) {
+        fixtures->load(opt.fixtures);
+        if (!opt.scene.isEmpty())
+            fixtures->setScene(opt.scene);
+    }
+    *fixturesOut = fixtures;
+    return fixtures;
+}
+
+int runShots(QGuiApplication &app, QQmlEngine &engine, QObject *hub, const AppOptions &opt) {
+    auto *view = new QQuickView(&engine, nullptr);
+    view->setColor(Qt::transparent);
+    view->setResizeMode(QQuickView::SizeViewToRootObject);
+    view->setInitialProperties({{QStringLiteral("hub"), QVariant::fromValue(hub)}});
+    view->loadFromModule("IslandUi", "ShotStage");
+    if (!view->rootObject())
+        return 1;
+    view->show();
+    auto *shooter = new Shooter(view, view->rootObject(), opt.shotDir, &app);
+    QObject::connect(shooter, &Shooter::finished, &app, [](int failures) {
+        std::printf("[memory] after shots: %s\n", qPrintable(memoryReport()));
+        QCoreApplication::exit(failures ? 2 : 0);
+    });
+    shooter->start();
+    const int rc = app.exec();
+    delete view;
+    return rc;
+}
+
+} // namespace
+
+int main(int argc, char *argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--version") == 0) { // without a display (CI smoke test)
+            std::printf("hx-island %s\n", HX_ISLAND_VERSION);
+            return 0;
+        }
+    }
+    const IslandConfig cfg = IslandConfig::load();
+    bool shooting = false;
+    for (int i = 1; i < argc; ++i)
+        shooting = shooting || qstrcmp(argv[i], "--screenshot-all") == 0;
+    setupEnvironment(cfg, shooting);
+
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName(QStringLiteral("hx-island"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-Island"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(HX_ISLAND_VERSION));
+    QGuiApplication::setOrganizationName(QStringLiteral("HXLoLi"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("hx-island"));
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+    const AppOptions opt = parseOptions(app.arguments());
+    if (opt.noLayerShell)
+        disableLayerShell();
+
+    hxui::init(app);
+    QQmlEngine engine;
+    applyTheme(engine, cfg, opt.theme);
+    FixtureHub *fixtures = nullptr;
+    QObject *hub = makeHub(engine, opt, &fixtures);
+
+    if (opt.shooting())
+        return runShots(app, engine, hub, opt);
+
+    ReminderController reminder(hub);
+    ScreenManager screens(&engine, hub, &reminder, cfg);
+    screens.start();
+    if (fixtures && !opt.fixtures.isEmpty() && opt.reportMemorySec < 0) {
+        fixtures->setLiveLevel(true);
+        QTimer::singleShot(1500, fixtures, &FixtureHub::fireInterrupt); // the scene's urgency-3 card, if any
+    }
+    if (opt.reportMemorySec >= 0) {
+        QTimer::singleShot(opt.reportMemorySec * 1000, &app, [] {
+            std::printf("[memory] idle: %s\n", qPrintable(memoryReport()));
+            std::fflush(stdout);
+            QCoreApplication::quit();
+        });
+    }
+    return app.exec();
+}

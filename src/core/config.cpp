@@ -1,0 +1,127 @@
+// Config loading with defaults, path expansion and AppImage lookup
+#include "config.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QStandardPaths>
+
+namespace island {
+
+namespace {
+
+QJsonObject defaultSections() {
+    auto on = [](QJsonObject extra = {}) {
+        extra.insert(QStringLiteral("enabled"), true);
+        return extra;
+    };
+    return {
+        {QStringLiteral("mpris"), on()},
+        {QStringLiteral("pxy"), on({{QStringLiteral("ports"), QJsonArray{19090, 19390}},
+                                    {QStringLiteral("app"), QStringLiteral("~/Apps/HX-Pxy.AppImage")}})},
+        {QStringLiteral("voice"), on({{QStringLiteral("socket"), QStringLiteral("$XDG_RUNTIME_DIR/wxv-level.island.sock")},
+                                      {QStringLiteral("linger_ms"), 600}})},
+        {QStringLiteral("webx"), on({{QStringLiteral("url"), QStringLiteral("http://127.0.0.1:36000")},
+                                     {QStringLiteral("token_file"), QStringLiteral("~/.hxwebx/agent-token")},
+                                     {QStringLiteral("poll_ms"), 15000},
+                                     {QStringLiteral("sound_for_webx"), false},
+                                     {QStringLiteral("reminders_file"), QStringLiteral("$XDG_CONFIG_HOME/hx-island/reminders.json")}})},
+        {QStringLiteral("hako"), on({{QStringLiteral("command"), QStringLiteral("~/.local/bin/hako")},
+                                     {QStringLiteral("state_dir"), QStringLiteral("$XDG_STATE_HOME/hako")},
+                                     {QStringLiteral("app"), QStringLiteral("~/Apps/HX-Hako.AppImage")}})},
+        {QStringLiteral("top"), on({{QStringLiteral("command"), QString()}, {QStringLiteral("min_gap_ms"), 10000}})},
+        {QStringLiteral("dbus"), on()},
+    };
+}
+
+} // namespace
+
+bool Config::enabled(const QString &id) const { return section(id).value(QLatin1String("enabled")).toBool(true); }
+
+QJsonObject Config::section(const QString &id) const { return providers.value(id).toObject(); }
+
+QString Config::string(const QString &id, const QString &key, const QString &fallback) const {
+    return section(id).value(key).toString(fallback);
+}
+
+int Config::integer(const QString &id, const QString &key, int fallback) const {
+    return section(id).value(key).toInt(fallback);
+}
+
+bool Config::boolean(const QString &id, const QString &key, bool fallback) const {
+    return section(id).value(key).toBool(fallback);
+}
+
+int Config::orderOf(const QString &id) const {
+    const auto i = order.indexOf(id);
+    return i < 0 ? int(order.size()) : int(i);
+}
+
+QString Config::defaultPath() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/hx-island/config.json");
+}
+
+Config Config::defaults() {
+    Config c;
+    c.order = {QStringLiteral("webx"), QStringLiteral("voice"), QStringLiteral("mpris"), QStringLiteral("pxy"),
+               QStringLiteral("hako"), QStringLiteral("top"), QStringLiteral("dbus")};
+    c.providers = defaultSections();
+    return c;
+}
+
+Config Config::fromJson(const QByteArray &json) {
+    Config c = defaults();
+    const auto doc = QJsonDocument::fromJson(json);
+    if (!doc.isObject())
+        return c;
+    const auto root = doc.object();
+    if (root.value(QLatin1String("order")).isArray()) {
+        c.order.clear();
+        for (const auto &v : root.value(QLatin1String("order")).toArray())
+            c.order.append(v.toString());
+    }
+    const auto given = root.value(QLatin1String("providers")).toObject();
+    for (auto it = given.begin(); it != given.end(); ++it) {
+        QJsonObject merged = c.providers.value(it.key()).toObject();
+        const auto over = it.value().toObject();
+        for (auto o = over.begin(); o != over.end(); ++o)
+            merged.insert(o.key(), o.value());
+        c.providers.insert(it.key(), merged);
+    }
+    return c;
+}
+
+Config Config::load(const QString &path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return defaults();
+    return fromJson(f.readAll());
+}
+
+QString expandPath(const QString &path) {
+    QString p = path;
+    if (p == QLatin1String("~") || p.startsWith(QLatin1String("~/")))
+        p.replace(0, 1, QDir::homePath());
+    const auto env = [](const char *name, const QString &fallback) {
+        const QString v = qEnvironmentVariable(name);
+        return v.isEmpty() ? fallback : v;
+    };
+    const QString home = QDir::homePath();
+    if (p.contains(QLatin1String("$XDG_RUNTIME_DIR")))
+        p.replace(QLatin1String("$XDG_RUNTIME_DIR"),
+                  env("XDG_RUNTIME_DIR", QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)));
+    p.replace(QLatin1String("$XDG_CONFIG_HOME"), env("XDG_CONFIG_HOME", home + QStringLiteral("/.config")));
+    p.replace(QLatin1String("$XDG_STATE_HOME"), env("XDG_STATE_HOME", home + QStringLiteral("/.local/state")));
+    p.replace(QLatin1String("$HOME"), home);
+    return p;
+}
+
+QString newestMatch(const QString &dir, const QString &wildcard) {
+    const QDir d(expandPath(dir));
+    const auto list = d.entryInfoList({wildcard}, QDir::Files, QDir::Time);
+    return list.isEmpty() ? QString() : list.first().absoluteFilePath();
+}
+
+} // namespace island

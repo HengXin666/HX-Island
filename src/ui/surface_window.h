@@ -1,0 +1,50 @@
+// SurfaceWindow: one QML surface (IslandSurface or ReminderSurface) on one screen. The root item reports
+//   inputRect  the only part that takes input; the rest of the surface clicks through (QWindow::setMask, which
+//              QtWayland sends as wl_surface.set_input_region; same as Studio's OverlayWindow::applyInputRegion)
+//   wantLarge  (island) the surface must be full size: hovering, open or morphing; false shrinks it to the pill
+//   expanded   (island) the full card list is open
+#pragma once
+
+#include "ui/layer_shell.h"
+
+#include <QPointer>
+#include <QQuickView>
+#include <QTimer>
+#include <QVariantMap>
+
+namespace island {
+
+class SurfaceWindow : public QQuickView {
+    Q_OBJECT
+public:
+    struct Spec {
+        QString component;  // IslandSurface | ReminderSurface (module IslandUi)
+        LayerSpec layer;    // layer.size = the full size
+        QSize smallSize;    // empty: always full size
+        int releaseAfterMs = 1500;
+    };
+    SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, const QVariantMap &props);
+    bool ok() const { return rootObject() != nullptr; }
+    void map();
+    void unmap();
+    QScreen *output() const { return output_; }
+    bool expanded() const { return expanded_; }
+
+signals:
+    void expandedChanged(bool expanded);
+
+private slots:
+    void syncMask();
+    void syncSize();
+    void syncExpanded();
+
+private:
+    LayerSpec currentLayer() const;
+    QPointer<QScreen> output_;
+    Spec spec_;
+    bool large_ = true;
+    bool expanded_ = false;
+    QTimer releaseTimer_;
+};
+
+} // namespace island

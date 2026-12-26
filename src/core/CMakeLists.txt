@@ -1,0 +1,34 @@
+# islandcore: cards, providers and ProviderHub; no QtQuick, linked by the island app and the tests
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Network Qml)
+
+set(ISLAND_PROVIDERS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../providers)
+
+add_library(islandcore STATIC
+    card.h card.cpp
+    config.h config.cpp
+    http.h http.cpp
+    provider.h provider.cpp
+    provider_hub.h provider_hub.cpp
+    sound_player.h sound_player.cpp
+    sse_parser.h sse_parser.cpp
+    bootstrap.h bootstrap.cpp
+    ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/pxy_parse.h ${ISLAND_PROVIDERS_DIR}/pxy_parse.cpp
+    ${ISLAND_PROVIDERS_DIR}/pxy_provider.h ${ISLAND_PROVIDERS_DIR}/pxy_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/reminder_engine.h ${ISLAND_PROVIDERS_DIR}/reminder_engine.cpp
+    ${ISLAND_PROVIDERS_DIR}/reminder_scheduler.h ${ISLAND_PROVIDERS_DIR}/reminder_scheduler.cpp
+    ${ISLAND_PROVIDERS_DIR}/top_provider.h ${ISLAND_PROVIDERS_DIR}/top_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/voice_provider.h ${ISLAND_PROVIDERS_DIR}/voice_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/webx_client.h ${ISLAND_PROVIDERS_DIR}/webx_client.cpp
+    ${ISLAND_PROVIDERS_DIR}/webx_provider.h ${ISLAND_PROVIDERS_DIR}/webx_provider.cpp
+)
+set_target_properties(islandcore PROPERTIES AUTOMOC ON)
+target_compile_features(islandcore PUBLIC cxx_std_20)
+target_include_directories(islandcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. )
+target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::DBus Qt6::Network Qt6::Qml)
+target_compile_definitions(islandcore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(islandcore PRIVATE -Wall -Wextra)
+endif()

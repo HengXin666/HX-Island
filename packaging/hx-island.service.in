@@ -1,0 +1,19 @@
+# HX-Island: 灵动岛 on every screen. cmake --install puts it in <prefix>/share/systemd/user
+[Unit]
+Description=HX-Island (灵动岛)
+PartOf=graphical-session.target
+After=graphical-session.target plasma-plasmashell.service
+Requisite=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/hx-island
+Restart=on-failure
+RestartSec=3
+# Basic style loads no style assets
+Environment=QT_QUICK_CONTROLS_STYLE=Basic
+Slice=app.slice
+MemoryHigh=120M
+
+[Install]
+WantedBy=graphical-session.target

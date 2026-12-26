@@ -1,0 +1,168 @@
+{
+  "cards": [
+    {
+      "id": "mpris/hxloli_studio",
+      "provider": "mpris",
+      "kind": "media",
+      "title": "春日影",
+      "subtitle": "MyGO!!!!! · HXLoLi Studio",
+      "icon": "list-music",
+      "progress": 0.42,
+      "positionMs": 102900,
+      "durationMs": 245000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 3,
+      "actions": [
+        { "id": "prev", "label": "上一首", "icon": "skip-back", "style": "plain" },
+        { "id": "play-pause", "label": "播放 / 暂停", "icon": "play", "style": "primary" },
+        { "id": "next", "label": "下一首", "icon": "skip-forward", "style": "plain" }
+      ],
+      "openApp": "~/Apps/HXLoLi_Studio.AppImage"
+    },
+    {
+      "id": "pxy/proxy",
+      "provider": "pxy",
+      "kind": "toggle",
+      "title": "HX-Pxy 系统代理",
+      "subtitle": "香港 02 · 38 ms · 规则模式",
+      "icon": "globe",
+      "value": "↑1.2 MB/s  ↓8.6 MB/s",
+      "progress": -1,
+      "active": true,
+      "urgency": 0,
+      "ageSec": 1,
+      "actions": [
+        { "id": "toggle", "label": "系统代理", "style": "plain" },
+        { "id": "fastest", "label": "切到最快节点", "icon": "zap", "style": "plain" },
+        { "id": "diagnose", "label": "诊断", "icon": "activity", "style": "plain" }
+      ],
+      "openApp": "~/Apps/HX-Pxy.AppImage"
+    },
+    {
+      "id": "pxy/speed",
+      "provider": "pxy",
+      "kind": "stat",
+      "title": "香港 02",
+      "subtitle": "HX-Pxy · 38 ms",
+      "icon": "network",
+      "value": "↑1.2  ↓8.6 MB/s",
+      "progress": -1,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 0,
+      "openApp": "~/Apps/HX-Pxy.AppImage"
+    },
+    {
+      "id": "webx/services",
+      "provider": "webx",
+      "kind": "stat",
+      "title": "HX-webx",
+      "subtitle": "在线服务 · 2 个降级, 0 个崩溃",
+      "icon": "server",
+      "value": "13/45",
+      "progress": 0.289,
+      "active": true,
+      "urgency": 0,
+      "ageSec": 40,
+      "actions": [
+        { "id": "open-panel", "label": "打开面板", "icon": "external-link", "style": "plain" }
+      ]
+    },
+    {
+      "id": "hako/last",
+      "provider": "hako",
+      "kind": "stat",
+      "title": "HX-Hako",
+      "subtitle": "上次备份 12-26 21:55 · 快照健康",
+      "icon": "hard-drive",
+      "value": "11 小时前",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 120,
+      "actions": [
+        { "id": "capture", "label": "现在备份", "icon": "save", "style": "plain" }
+      ],
+      "openApp": "~/Apps/HX-Hako.AppImage"
+    },
+    {
+      "id": "hako/capture",
+      "provider": "hako",
+      "kind": "progress",
+      "title": "正在备份 home",
+      "subtitle": "HX-Hako · 3.1 GB / 4.9 GB",
+      "icon": "hard-drive",
+      "progress": 0.63,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 2,
+      "actions": [
+        { "id": "cancel", "label": "取消", "icon": "x", "style": "plain" }
+      ],
+      "openApp": "~/Apps/HX-Hako.AppImage"
+    },
+    {
+      "id": "voice/record",
+      "provider": "voice",
+      "kind": "progress",
+      "title": "正在听写",
+      "subtitle": "wxv · 按住说话",
+      "icon": "activity",
+      "value": "明天下午三点提醒我把灵动岛的截图发给",
+      "progress": -1,
+      "active": true,
+      "urgency": 2,
+      "level": 0.72,
+      "ageSec": 0,
+      "actions": [
+        { "id": "stop", "label": "完成", "icon": "check", "style": "primary" },
+        { "id": "cancel", "label": "取消", "icon": "x", "style": "plain" }
+      ]
+    },
+    {
+      "id": "archguard/home-write",
+      "provider": "dbus:org.hx.Island1.Provider.ArchGuard",
+      "kind": "approval",
+      "title": "写入家目录需要批准",
+      "subtitle": "HX-ArchGuard · pacman hook",
+      "icon": "shield",
+      "value": "/usr/bin/systemd-tmpfiles 想写入 ~/.config/systemd/user/hx-island.service",
+      "progress": -1,
+      "active": true,
+      "urgency": 2,
+      "ageSec": 5,
+      "actions": [
+        { "id": "deny", "label": "拒绝", "icon": "x", "style": "danger" },
+        { "id": "approve", "label": "批准", "icon": "check", "style": "primary" }
+      ]
+    },
+    {
+      "id": "webx/reminder/water",
+      "provider": "webx",
+      "kind": "reminder",
+      "title": "该喝水啦～",
+      "subtitle": "主人，再不喝水皮肤会变差的哦！现在去接一杯吧～",
+      "icon": "heart",
+      "value": "喝水提醒 · 每 40 分钟",
+      "progress": -1,
+      "active": true,
+      "urgency": 3,
+      "ageSec": 0,
+      "actions": [
+        { "id": "done", "label": "喝了", "icon": "check", "style": "primary" },
+        { "id": "snooze", "label": "10 分钟后", "icon": "clock", "style": "plain" },
+        { "id": "silence", "label": "静音", "icon": "bell", "style": "plain" }
+      ]
+    }
+  ],
+  "scenes": [
+    { "name": "media", "cards": ["mpris/hxloli_studio", "pxy/proxy", "webx/services", "hako/last"] },
+    { "name": "voice", "cards": ["voice/record", "mpris/hxloli_studio", "pxy/proxy"] },
+    { "name": "speed", "cards": ["pxy/speed", "pxy/proxy", "webx/services"] },
+    { "name": "approval", "cards": ["archguard/home-write", "mpris/hxloli_studio", "pxy/proxy"] },
+    { "name": "reminder", "cards": ["webx/reminder/water", "mpris/hxloli_studio", "pxy/proxy"] },
+    { "name": "backup", "cards": ["hako/capture", "hako/last"] }
+  ]
+}
