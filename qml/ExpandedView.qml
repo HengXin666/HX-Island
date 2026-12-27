@@ -24,8 +24,16 @@ Item {
     property bool focusBusy: false // the interrupt is leaving: actions are off
     readonly property int index: Math.max(0, pageIds.indexOf(pageId))
     readonly property string shownId: focusCard ? "focus" : index < pageIds.length ? pageIds[index] : ""
-    readonly property var card: focusCard ? focusCard : cardById[shownId] || null
-    readonly property string kind: shownId === "" ? "" : shownId === "tray" ? "tray" : Island.template(card)
+    // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
+    // drop to null and back between the card leaving and PageFocus moving to another page
+    readonly property var liveCard: cardById[shownId] || null
+    property var heldCard: null
+    onLiveCardChanged: if (liveCard) heldCard = liveCard
+    readonly property var card: focusCard ? focusCard : liveCard || (heldCard && heldCard.id === shownId ? heldCard : null)
+    readonly property string liveKind: shownId === "" ? "" : shownId === "tray" ? "tray" : Island.template(card)
+    property string heldKind: ""
+    onLiveKindChanged: if (liveKind !== "") heldKind = liveKind
+    readonly property string kind: shownId === "" ? "" : liveKind || heldKind
     readonly property bool multi: !focusCard && pageIds.length > 1
     signal pageRequested(string id)
     signal pinRequested(string id) // toggles: the pinned page unpins
