@@ -33,6 +33,7 @@ QJsonObject defaultSections() {
                                      {QStringLiteral("app"), QStringLiteral("~/Apps/HX-Hako.AppImage")}})},
         {QStringLiteral("top"), on({{QStringLiteral("command"), QString()}, {QStringLiteral("min_gap_ms"), 10000}})},
         {QStringLiteral("dbus"), on()},
+        {QStringLiteral("net"), on()},
     };
 }
 
@@ -74,7 +75,7 @@ Config Config::defaults() {
     Config c;
     // live-activity sources first; order only breaks ties after urgency and updatedAt
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
-               QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top")};
+               QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;

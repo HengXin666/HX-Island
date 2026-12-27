@@ -22,7 +22,7 @@ jobs:
       - name: Tools and fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev fonts-noto-cjk
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev fonts-noto-cjk libpipewire-0.3-dev
 
       - name: Configure
         # HX-UI-Qt lives under the same owner as this repo

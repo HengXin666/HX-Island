@@ -10,7 +10,8 @@ Item {
     id: root
     property var card: null
     property string role: "leading"
-    property bool lively: false // a playing song's bars step slowly (config [island] livelyBars)
+    property QtObject audio: null // AudioLevels: a playing song's bars
+    property bool shown: true     // on screen: the bars ask for levels only then
     readonly property string kind: Island.template(card)
     readonly property color accent: Theme.brand
     readonly property color tint: kind === "approval" ? (Island.highRisk(card) ? "#ff5a5a" : Theme.warning)
@@ -43,13 +44,12 @@ Item {
     }
     Component {
         id: bars
-        LevelBars {
-            level: 0.95
-            seed: Island.seed(root.card.title)
-            active: !!root.card.active
-            bars: 5; barWidth: 3; maxHeight: 15
+        AudioBars {
+            audio: root.audio
+            playing: !!root.card.active
+            shown: root.shown
+            barWidth: 3; maxHeight: 15
             color: root.accent
-            pulseMs: root.lively && root.card.active ? 300 : 0
         }
     }
     Component {

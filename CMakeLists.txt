@@ -58,6 +58,9 @@ qt_add_executable(hx-island
     src/ui/island_config.cpp src/ui/island_config.h
     src/ui/fixture_hub.cpp src/ui/fixture_hub.h
     src/ui/hub_access.cpp src/ui/hub_access.h
+    src/ui/page_focus.cpp src/ui/page_focus.h
+    src/ui/spectrum.cpp src/ui/spectrum.h
+    src/ui/audio_levels.cpp src/ui/audio_levels.h
     src/ui/layer_shell.cpp src/ui/layer_shell.h
     src/ui/surface_window.cpp src/ui/surface_window.h
     src/ui/screen_manager.cpp src/ui/screen_manager.h
@@ -105,6 +108,19 @@ if(LayerShellQt_FOUND)
 else()
     message(STATUS "hx-island: no LayerShellQt, plain always-on-top windows")
 endif()
+# the song bars read the real output level from PipeWire; without it they are not drawn (src/ui/audio_levels.h)
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
+endif()
+if(PIPEWIRE_FOUND)
+    target_link_libraries(hx-island PRIVATE PkgConfig::PIPEWIRE)
+    target_compile_definitions(hx-island PRIVATE HAS_PIPEWIRE)
+    message(STATUS "hx-island: libpipewire ${PIPEWIRE_VERSION} found, song bars follow the real output level")
+else()
+    message(STATUS "hx-island: no libpipewire-0.3, song bars hidden")
+endif()
+
 if(NOT ISLAND_FAKE_HUB)
     target_link_libraries(hx-island PRIVATE islandcore)
     target_compile_definitions(hx-island PRIVATE ISLAND_REAL_HUB)

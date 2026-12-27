@@ -23,6 +23,7 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/net_provider.h ${ISLAND_PROVIDERS_DIR}/net_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/pxy_parse.h ${ISLAND_PROVIDERS_DIR}/pxy_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/pxy_provider.h ${ISLAND_PROVIDERS_DIR}/pxy_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/reminder_engine.h ${ISLAND_PROVIDERS_DIR}/reminder_engine.cpp

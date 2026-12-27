@@ -8,6 +8,7 @@ import HxUi
 Rectangle {
     id: stage
     required property QtObject hub
+    required property QtObject pager
     property QtObject tray: null
     property var settings: ({})
     property int panel: 50
@@ -60,6 +61,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         y: stage.settings.inPanel === false ? stage.panel + stage.gap - pad : 0
         hub: stage.hub
+        pager: stage.pager
         tray: stage.tray
         controller: shotController
         settings: stage.settings
@@ -97,6 +99,7 @@ Rectangle {
         lightDesk = !!shot.light
         if (hub.setScene)
             hub.setScene(shot.scene)
+        pager.reset()
         if (tray)
             tray.setPinnedIds(shot.pinned ? ["TelegramDesktop", "fcitx", "steam"] : [])
         shotController.card = shot.interrupt ? hub.top : ({})

@@ -10,10 +10,12 @@
 #include "ui/app_icon_provider.h"
 #include "ui/art_provider.h"
 #include "ui/app_options.h"
+#include "ui/audio_levels.h"
 #include "ui/fixture_hub.h"
 #include "ui/island_config.h"
 #include "ui/layer_shell.h"
 #include "ui/memory_report.h"
+#include "ui/page_focus.h"
 #include "ui/reminder_controller.h"
 #include "ui/screen_manager.h"
 #include "ui/shooter.h"
@@ -29,6 +31,8 @@
 #include <HxUi/HxUi.h>
 
 #include <QColor>
+#include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlEngine>
@@ -100,7 +104,6 @@ QVariantMap settingsOf(const IslandConfig &cfg) {
             {QStringLiteral("pillTop"), cfg.pillTop(ScreenManager::kPillHeight)},
             {QStringLiteral("inPanel"), cfg.inPanel},
             {QStringLiteral("hoverHoldMs"), cfg.hoverHoldMs},
-            {QStringLiteral("livelyBars"), cfg.livelyBars},
             {QStringLiteral("frameLog"), qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0}};
 }
 
@@ -191,7 +194,13 @@ int main(int argc, char *argv[]) {
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);
     QObject *tray = makeTray(engine, cfg, opt);
+    // screenshots never read or write the user's pin
+    const QString pagerFile = opt.shooting() ? QDir::temp().filePath(QStringLiteral("hx-island-shots-pager.conf")) : QString();
+    if (!pagerFile.isEmpty())
+        QFile::remove(pagerFile);
+    auto *pager = new PageFocus(pagerFile, &engine);
     QVariantMap props{{QStringLiteral("hub"), QVariant::fromValue(hub)},
+                      {QStringLiteral("pager"), QVariant::fromValue<QObject *>(pager)},
                       {QStringLiteral("tray"), QVariant::fromValue(tray)},
                       {QStringLiteral("settings"), settingsOf(cfg)}};
 
@@ -200,6 +209,8 @@ int main(int argc, char *argv[]) {
 
     ReminderController reminder(hub);
     props.insert(QStringLiteral("controller"), QVariant::fromValue<QObject *>(&reminder));
+    AudioLevels audio; // screenshots have no output to listen to: their bars stay hidden
+    props.insert(QStringLiteral("audio"), QVariant::fromValue<QObject *>(&audio));
     ScreenManager screens(&engine, props, &reminder, cfg);
     screens.start();
     if (fixtures && !opt.fixtures.isEmpty() && opt.reportMemorySec < 0) {

@@ -1,5 +1,5 @@
 // MediaPage: now playing, laid out like the iPhone's expanded music island: 56 px art, white title, 60 % artist,
-// still song bars in the accent colour, a thin white progress line with elapsed / remaining, and white transport
+// the song's real level bars in the accent colour (AudioBars), a thin white progress line with elapsed / remaining, and white transport
 // glyphs with nothing behind them.
 //   MediaPage { card: activity; hub: Hub }
 import QtQuick
@@ -12,10 +12,11 @@ ColumnLayout {
     id: root
     property var card
     property QtObject hub
-    property bool lively: false
+    property QtObject audio: null
     readonly property var prev: Island.action(card, "prev")
     readonly property var play: Island.action(card, "play")
     readonly property var next: Island.action(card, "next")
+    readonly property bool seekable: timed && !!Island.action(card, "seek")
     readonly property bool timed: card.durationMs > 0
     property real nowMs: Date.now()
     readonly property real positionMs: !timed ? 0
@@ -58,15 +59,12 @@ ColumnLayout {
                 elide: Text.ElideRight
             }
         }
-        LevelBars {
+        AudioBars {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: 4
-            level: 0.95
-            seed: Island.seed(root.card.title)
-            active: !!root.card.active
-            bars: 5; barWidth: 3; maxHeight: 18
-            color: Theme.brand
-            pulseMs: root.lively && root.card.active ? 300 : 0
+            audio: root.audio
+            playing: !!root.card.active
+            barWidth: 3; maxHeight: 18
         }
     }
     RowLayout {
@@ -81,14 +79,27 @@ ColumnLayout {
             font.features: { "tnum": 1 }
         }
         LiveProgress {
+            id: progress
             Layout.fillWidth: true
-            implicitHeight: 5
+            implicitHeight: seek.containsMouse || seek.pressed ? 7 : 5
             progress: root.card.progress
             position: root.card.positionMs
             duration: root.card.durationMs
             rate: root.card.rate
             updatedAt: root.card.positionAt
             playing: !!root.card.active
+            MouseArea { // click or drag along the line to jump there
+                id: seek
+                enabled: root.seekable
+                anchors.fill: parent
+                anchors.margins: -8
+                hoverEnabled: true
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onReleased: mouse => {
+                    const f = Math.max(0, Math.min(1, (mouse.x - 8) / progress.width))
+                    root.hub.activate(root.card.id, "seek:" + Math.round(f * root.card.durationMs))
+                }
+            }
         }
         Text {
             text: "-" + Island.mmss(Math.max(0, root.card.durationMs - root.positionMs))

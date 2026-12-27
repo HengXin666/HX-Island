@@ -31,7 +31,6 @@ struct IslandConfig {
     bool allScreens = false;
     bool alwaysShowPill = false; // [island] alwaysShowPill: a small black pill stays when nothing is live
     int hoverHoldMs = 300;      // [island] hoverHoldMs: hovering this long expands the island (0: click only)
-    bool livelyBars = false;    // [island] livelyBars: a playing song's bars step every 300 ms (else still)
     bool trayEnabled = true;    // [tray] enabled: host StatusNotifierItems in the island's tray drawer
     QStringList trayPinned;     // [tray] pinned: item Ids (hx-island tray --list) shown in the idle pill, <= 3
 

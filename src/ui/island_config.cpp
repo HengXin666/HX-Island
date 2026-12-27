@@ -20,7 +20,6 @@ IslandConfig IslandConfig::load() {
     c.allScreens = s.value(QStringLiteral("island/allScreens"), c.allScreens).toBool();
     c.alwaysShowPill = s.value(QStringLiteral("island/alwaysShowPill"), c.alwaysShowPill).toBool();
     c.hoverHoldMs = qBound(0, s.value(QStringLiteral("island/hoverHoldMs"), c.hoverHoldMs).toInt(), 5000);
-    c.livelyBars = s.value(QStringLiteral("island/livelyBars"), c.livelyBars).toBool();
     c.trayEnabled = s.value(QStringLiteral("tray/enabled"), c.trayEnabled).toBool();
     // QSettings reads "a,b" as a list and "a" as a string
     const QVariant pinned = s.value(QStringLiteral("tray/pinned"));

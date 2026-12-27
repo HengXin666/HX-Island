@@ -15,6 +15,7 @@
 | hako | `hako/backup` stat | `~/.local/state/hako/` 目录与 state.json / history.json 的 inotify (500 ms 合并) | 展开时跑一次 `hako status --json` |
 | top | `top/system` stat | 无 | 展开时跑一次 `hx-top --json problems` (两次至少隔 10 s) |
 | dbus | `dbus:<name>/<id>`, `dbus:push/<id>` | NameOwnerChanged, 各 APP 的 `Changed`, 方法调用 Register / Push; Push 卡片的 ttl 单次定时器 | - |
+| net | `net/total` stat (物理网卡合计 ↑/↓) | 无 | 每秒读一次 `/proc/net/dev`; 收起即停, 卡片也消失 (不显示过时的速率) |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 
@@ -22,6 +23,7 @@
 
 - 会话总线上所有 `org.mpris.MediaPlayer2.*` (Studio 是 `org.mpris.MediaPlayer2.hxloli_studio`); 只显示 Playing / Paused 的播放器, 播放中 urgency 1, 暂停 0
 - 标题, 艺术家, 封面 (`mpris:artUrl` 原样给 icon), 时长来自 Metadata; Position 不在 PropertiesChanged 里, 所以只在 GetAll, Seeked, 以及播放状态或曲目变化后单独 Get 一次
+- `CanSeek` 且时长已知时多一个 `seek` 动作: `activate("seek:<毫秒>")` 调 `SetPosition(mpris:trackid, 微秒)`, 没有 trackid 时按当前位置换算成相对 `Seek`
 - 不推进度: 卡片带 positionMs / positionAt / rate, 界面自己外推 (contract.md)
 - 动作: previous (CanGoPrevious 时), play-pause, next (CanGoNext 时)
 - 打开完整 APP: CanRaise 就调 `Raise` (播放器本来就在跑, 不再冷启动一个 AppImage); 否则 Studio 用最新的 `~/Apps/HXLoLi_Studio*.AppImage`, 其他播放器用 DesktopEntry 对应 .desktop 的 Exec
