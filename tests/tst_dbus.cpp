@@ -1,7 +1,6 @@
 // dbus: Cards() JSON parsing, remote id prefixing, Push() cards with expiry without a bus; Features() and the
 // approval input's Answer through a private dbus-daemon
-#include <QDBusInterface>
-#include <QDBusReply>
+#include <QDBusPendingReply>
 #include <QDBusUnixFileDescriptor>
 #include <QProcess>
 #include <QSignalSpy>
@@ -104,8 +103,10 @@ private slots:
             QCOMPARE(p.cards()[0].id, QString("dbus:fake/c1"));
             QVERIFY(!p.cards()[0].input.isEmpty());
 
-            QDBusInterface iface("org.hx.Island1", "/org/hx/Island1", "org.hx.Island1", app);
-            const QDBusReply<QStringList> features = iface.call("Features");
+            // both ends live on this thread: call asynchronously so the island side can answer
+            QDBusPendingReply<QStringList> features = app.asyncCall(QDBusMessage::createMethodCall(
+                "org.hx.Island1", "/org/hx/Island1", "org.hx.Island1", "Features"));
+            QTRY_VERIFY_WITH_TIMEOUT(features.isFinished(), 5000);
             QVERIFY(features.isValid());
             QVERIFY(features.value().contains("input"));
 

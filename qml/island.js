@@ -44,6 +44,7 @@ const providerGlyph = {
     "sys": "activity",
     "reminder": "bell",
     "archguard": "shield",
+    "push": "bell",
     "voice": "hx:mic"
 }
 
