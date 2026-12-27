@@ -21,6 +21,7 @@ ScreenManager::ScreenManager(QQmlEngine *engine, QVariantMap props, ReminderCont
     connect(reminder_, &ReminderController::shown, this, [this] { setOverlay(true); });
     connect(reminder_, &ReminderController::gone, this, [this] { setOverlay(config_.islandOverlay); });
     hub::onInterrupt(hub_, this, [this](const QVariantMap &card) { reminder_->show(card); });
+    hub::onInterruptEnded(hub_, this, [this](const QString &id) { reminder_->drop(id); });
     hub::onActiveOutput(hub_, this, [this](const QString &name) {
         reported_ = name;
         syncActive();

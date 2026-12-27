@@ -40,6 +40,7 @@ media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - position
 - 属性 `top` (第一行的 map; level 变化不刷新它), `topLevel` (第一行的 level), `count`, `expanded`, `compact` (收起的岛可以显示的模板, 优先级从高到低, 来自 config 的 `compact`)
 - 收起的岛只显示「正在发生」的卡片 (界面 `qml/island.js` 的 `liveRank`): 模板在 `compact` 里, 且 approval urgency >= 1 (1 是几秒的通知) / voice 正在录音 / reminder 正在响 (urgency 3 或 active) / media 正在播放 (active) / progress 进行中 (active); 用户另加进 `compact` 的模板 (proxy, stat) 要 urgency >= 1. 先按 `compact` 里的位置, 再按行序; 没有就什么都不显示. 统计卡 (pxy 节点, webx 在线/总数, hako, top) 默认只在展开里
 - signal `interrupt(card)`: 一张卡片进入 urgency 3 时发一次, 界面在每块屏弹自绘提醒
+- signal `interruptEnded(cardId)`: 这张 urgency 3 卡片离开 (别处已答复, 被取消, 或不再紧急), 界面收起它的提醒; 可选, fixture hub 没有
 - 接入: `auto *hub = island::createHub(island::Config::load(), &app); island::registerHubSingleton(hub);` (`src/core/bootstrap.h`, 等于 `qmlRegisterSingletonInstance("Island", 1, 0, "Hub", hub)`)
 
 ## D-Bus: org.hx.Island1 (会话总线)

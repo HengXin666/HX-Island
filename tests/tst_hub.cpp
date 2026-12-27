@@ -137,6 +137,22 @@ private slots:
         QCOMPARE(spy.count(), 2);
     }
 
+    void interruptEndsWhenTheCardLeaves() {
+        ProviderHub hub;
+        auto *a = new FakeProvider("a");
+        hub.addProvider(a);
+        QSignalSpy ended(&hub, &ProviderHub::interruptEnded);
+        a->set({makeCard("a/ask", 3, 1), makeCard("a/x", 1, 1)});
+        a->set({makeCard("a/ask", 3, 1, "new title"), makeCard("a/x", 1, 1)});
+        QCOMPARE(ended.count(), 0);
+        a->set({makeCard("a/x", 1, 1)}); // cancelled by polkit: the card is gone
+        QCOMPARE(ended.count(), 1);
+        QCOMPARE(ended.at(0).at(0).toString(), QString("a/ask"));
+        a->set({makeCard("a/ask", 3, 2)});
+        a->set({makeCard("a/ask", 2, 2)}); // no longer urgent
+        QCOMPARE(ended.count(), 2);
+    }
+
     void routesActionsToOwnerAndForwardsExpanded() {
         ProviderHub hub;
         auto *d = new FakeProvider("dbus");

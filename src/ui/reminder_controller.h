@@ -20,6 +20,8 @@ public:
 
     void show(const QVariantMap &card);
     Q_INVOKABLE void act(const QString &actionId);
+    // the card left the hub (answered or cancelled elsewhere): play the exit, or a stale card would hold the island
+    void drop(const QString &cardId);
     void setExitMs(int ms) { exitTimer_.setInterval(ms); }
 
 signals:

@@ -84,6 +84,8 @@ signals:
     void compactChanged();
     void activeOutputChanged();
     void interrupt(const QVariantMap &card);
+    // an urgency-3 card left (answered or cancelled elsewhere, or no longer urgent)
+    void interruptEnded(const QString &cardId);
 
 private:
     void rebuild();
