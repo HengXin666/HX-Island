@@ -10,6 +10,8 @@ Rectangle {
     required property QtObject hub
     required property QtObject pager
     property QtObject tray: null
+    property QtObject audio: null   // a still frame of a song (AudioLevels.showStill), so the light is in the shots
+    property QtObject palette: null
     property var settings: ({})
     property int panel: 50
     property int gap: 6
@@ -63,6 +65,8 @@ Rectangle {
         hub: stage.hub
         pager: stage.pager
         tray: stage.tray
+        audio: stage.audio
+        palette: stage.palette
         controller: shotController
         settings: stage.settings
     }

@@ -48,6 +48,9 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
     QQmlProperty exp(root, QStringLiteral("expanded"));
     if (exp.isValid())
         exp.connectNotifySignal(this, SLOT(syncExpanded()));
+    QQmlProperty warm(root, QStringLiteral("warm"));
+    if (warm.isValid())
+        warm.connectNotifySignal(this, SLOT(syncExpanded()));
     if (root->metaObject()->indexOfSignal("pointerEntered()") >= 0)
         connect(root, SIGNAL(pointerEntered()), this, SIGNAL(pointerEntered()));
     // HX_ISLAND_FRAMELOG=1: one line per presented frame with the island shape's size (the morph's smoothness)
@@ -156,11 +159,14 @@ void SurfaceWindow::release() {
 
 void SurfaceWindow::syncExpanded() {
     const bool e = rootObject() && rootObject()->property("expanded").toBool();
-    if (e == expanded_)
+    const QVariant w = rootObject() ? rootObject()->property("warm") : QVariant();
+    const bool warm = w.isValid() ? w.toBool() : e;
+    if (e == expanded_ && warm == warm_)
         return;
-    expanded_ = e;
-    if (isVisible())
+    if (e != expanded_ && isVisible())
         setKeyboardOnDemand(this, e);
+    expanded_ = e;
+    warm_ = warm;
     emit expandedChanged(e);
 }
 

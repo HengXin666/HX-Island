@@ -1,4 +1,4 @@
-// voice: datagram level, card lifetime (appears on first datagram, leaves 600 ms after the last), real socket
+// voice: the speaking meter, card lifetime (appears on first datagram, leaves 600 ms after the last), real socket
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -14,11 +14,28 @@ using island::VoiceProvider;
 class TstVoice : public QObject {
     Q_OBJECT
 private slots:
-    void datagramLevelIsLoudestFrame() {
-        QCOMPARE(island::levelFromDatagram(QByteArray("\x00\x10\xff\x20", 4)), 1.0);
-        QCOMPARE(island::levelFromDatagram(QByteArray(3, '\0')), 0.0);
-        QCOMPARE(island::levelFromDatagram({}), 0.0);
-        QVERIFY(qAbs(island::levelFromDatagram(QByteArray(1, char(51))) - 0.2) < 1e-9);
+    // speech: rises within a few frames, a single loud click does not count, silence reads as zero
+    void meterSeparatesSpeechFromSilence() {
+        island::SpeechMeter m;
+        m.feed(QByteArray(25, char(8))); // room noise, half a second
+        QVERIFY(!m.speaking);
+        QCOMPARE(m.level(), 0.0);
+        m.feed(QByteArray(1, char(255))); // one click
+        QVERIFY(!m.speaking);
+        m.feed(QByteArray(5, char(180))); // speech, 100 ms
+        QVERIFY(m.speaking);
+        QVERIFY(m.level() > 0.4);
+        double prev = m.level(), maxFall = 0;
+        for (int i = 0; i < 10; ++i) { // a 200 ms pause between words: still speaking, sinking smoothly
+            m.feed(QByteArray(1, char(5)));
+            maxFall = qMax(maxFall, prev - m.level());
+            prev = m.level();
+        }
+        QVERIFY(m.speaking);
+        QVERIFY(maxFall < 0.05);
+        m.feed(QByteArray(50, char(5))); // a second of quiet
+        QVERIFY(!m.speaking);
+        QCOMPARE(m.level(), 0.0);
     }
 
     void cardLivesWhileDatagramsFlow() {
@@ -35,7 +52,7 @@ private slots:
             v.ingest(QByteArray(1, char(200)));
         }
         QCOMPARE(cards.count(), 1);
-        QCOMPARE(levels.count(), 5);
+        QVERIFY(levels.count() >= 1);
         QCOMPARE(levels.last().at(0).toString(), QString("voice/recording"));
         QElapsedTimer t;
         t.start();
@@ -57,13 +74,13 @@ private slots:
         addr.sun_family = AF_UNIX;
         const QByteArray native = QFile::encodeName(path);
         memcpy(addr.sun_path, native.constData(), size_t(native.size()));
-        const char frames[] = {10, 90, 30};
+        const char frames[] = {10, 90, 120, char(200), char(220), char(210)};
         QCOMPARE(::sendto(fd, frames, sizeof(frames), 0, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)),
                  ssize_t(sizeof(frames)));
         ::close(fd);
         QVERIFY(cards.wait(2000));
         QCOMPARE(v.cards().size(), 1);
-        QVERIFY(qAbs(v.cards()[0].level - 90 / 255.0) < 1e-9);
+        QVERIFY(v.cards()[0].level > 0.3); // speech, smoothed
     }
 };
 

@@ -137,7 +137,7 @@ void ScreenManager::syncActive() {
 void ScreenManager::syncExpanded() {
     bool any = false;
     for (const SurfaceWindow *w : std::as_const(slots_))
-        any = any || w->expanded();
+        any = any || w->warm();
     if (any == expanded_)
         return;
     expanded_ = any;

@@ -1,6 +1,6 @@
-// MediaPage: now playing, laid out like the iPhone's expanded music island: 56 px art, white title, 60 % artist,
-// the song's real level bars in the accent colour (AudioBars), a thin white progress line with elapsed / remaining, and white transport
-// glyphs with nothing behind them.
+// MediaPage: now playing, laid out like the iPhone's expanded music island: 56 px art, white title, 60 % artist, a thin
+// white progress line with elapsed / remaining, and white transport glyphs with nothing behind them. The song's level
+// is the ambient light around the island (AmbientGlow), not drawn on the page.
 //   MediaPage { card: activity; hub: Hub }
 import QtQuick
 import QtQuick.Layouts
@@ -12,7 +12,6 @@ ColumnLayout {
     id: root
     property var card
     property QtObject hub
-    property QtObject audio: null
     readonly property var prev: Island.action(card, "prev")
     readonly property var play: Island.action(card, "play")
     readonly property var next: Island.action(card, "next")
@@ -58,14 +57,6 @@ ColumnLayout {
                 font.pixelSize: Theme.fontLarge
                 elide: Text.ElideRight
             }
-        }
-        AudioBars {
-            Layout.alignment: Qt.AlignTop
-            Layout.topMargin: 4
-            audio: root.audio
-            source: root.card.id || ""
-            playing: !!root.card.active
-            barWidth: 3; maxHeight: 18
         }
     }
     RowLayout {

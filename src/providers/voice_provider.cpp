@@ -14,12 +14,28 @@ namespace {
 const QString kCardId = QStringLiteral("voice/recording");
 }
 
-double levelFromDatagram(const QByteArray &datagram) {
-    int peak = 0;
-    for (const char b : datagram)
-        peak = qMax(peak, int(static_cast<unsigned char>(b)));
-    return peak / 255.0;
+namespace {
+constexpr double kAttack = 0.18;  // 1 - exp(-20 ms / 100 ms): a single click never reaches kStart
+constexpr double kRelease = 0.055; // 1 - exp(-20 ms / 350 ms)
+constexpr double kStart = 0.25;
+constexpr double kStop = 0.10;
+constexpr int kStopFrames = 15; // 300 ms
+} // namespace
+
+void SpeechMeter::feed(const QByteArray &frames) {
+    for (const char b : frames) {
+        const double x = static_cast<unsigned char>(b) / 255.0;
+        envelope += (x - envelope) * (x > envelope ? kAttack : kRelease);
+        if (envelope > kStart) {
+            speaking = true;
+            quietFrames = 0;
+        } else if (speaking && envelope < kStop && ++quietFrames >= kStopFrames) {
+            speaking = false;
+        }
+    }
 }
+
+double SpeechMeter::level() const { return speaking ? qBound(0.15, envelope, 1.0) : 0.0; }
 
 VoiceProvider::VoiceProvider(const QString &socketPath, int lingerMs, QObject *parent) : Provider(parent) {
     m_linger.setSingleShot(true);
@@ -64,19 +80,20 @@ bool VoiceProvider::bindSocket(const QString &path) {
 
 void VoiceProvider::readAll() {
     char buf[512];
-    QByteArray last;
+    QByteArray frames; // every frame counts: the envelope steps once per 20 ms
     for (;;) {
         const ssize_t n = ::recv(m_fd, buf, sizeof(buf), 0);
         if (n <= 0)
             break;
-        last = QByteArray(buf, qsizetype(n));
+        frames.append(buf, qsizetype(n));
     }
-    if (!last.isEmpty())
-        ingest(last);
+    if (!frames.isEmpty())
+        ingest(frames);
 }
 
 void VoiceProvider::ingest(const QByteArray &datagram) {
-    m_level = levelFromDatagram(datagram);
+    const double before = m_meter.level();
+    m_meter.feed(datagram);
     m_linger.start();
     if (!m_live) {
         m_live = true;
@@ -84,14 +101,15 @@ void VoiceProvider::ingest(const QByteArray &datagram) {
         emit cardsChanged();
         return;
     }
-    emit levelChanged(kCardId, m_level);
+    if (m_meter.level() != before)
+        emit levelChanged(kCardId, m_meter.level());
 }
 
 void VoiceProvider::stop() {
     if (!m_live)
         return;
     m_live = false;
-    m_level = 0.0;
+    m_meter = {};
     emit cardsChanged();
 }
 
@@ -107,7 +125,7 @@ QList<Card> VoiceProvider::cards() const {
     c.icon = icon::voice;
     c.active = true;
     c.urgency = 2;
-    c.level = m_level;
+    c.level = m_meter.level();
     c.updatedAt = m_startedAt;
     return {c};
 }

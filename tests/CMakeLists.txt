@@ -66,6 +66,20 @@ target_link_libraries(tst_media_click PRIVATE Qt6::Quick Qt6::DBus)
 hxui_link(tst_media_click)
 target_compile_definitions(tst_media_click PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
 
+# opened, the island's pages are locked: provider updates change values in place, never the page list or its items
+island_test(tst_expand_lock fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+add_dependencies(tst_expand_lock tst_media_click_qml)
+target_include_directories(tst_expand_lock PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_expand_lock PRIVATE Qt6::Quick)
+hxui_link(tst_expand_lock)
+target_compile_definitions(tst_expand_lock PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
+
 # the song bars listen to the output the playing player is routed to
 island_test(tst_audio_route ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/audio_route.cpp)
 target_include_directories(tst_audio_route PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+# the ambient light: album art colours, the halo image, the halos' motion stays smooth and bounded
+island_test(tst_ambient ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ambient.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/art_palette.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/glow_provider.cpp)
+target_include_directories(tst_ambient PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_ambient PRIVATE Qt6::Quick)

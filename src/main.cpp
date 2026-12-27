@@ -10,8 +10,10 @@
 #include "ui/app_icon_provider.h"
 #include "ui/art_provider.h"
 #include "ui/app_options.h"
+#include "ui/art_palette.h"
 #include "ui/audio_levels.h"
 #include "ui/fixture_hub.h"
+#include "ui/glow_provider.h"
 #include "ui/island_config.h"
 #include "ui/layer_shell.h"
 #include "ui/memory_report.h"
@@ -190,6 +192,7 @@ int main(int argc, char *argv[]) {
     QQmlEngine engine;
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
+    engine.addImageProvider(QStringLiteral("glow"), new GlowProvider);
     applyTheme(engine, cfg, opt.theme);
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);
@@ -199,18 +202,22 @@ int main(int argc, char *argv[]) {
     if (!pagerFile.isEmpty())
         QFile::remove(pagerFile);
     auto *pager = new PageFocus(pagerFile, &engine);
+    auto *palette = new ArtPalette(&engine);
+    auto *audio = new AudioLevels(&engine);
     QVariantMap props{{QStringLiteral("hub"), QVariant::fromValue(hub)},
                       {QStringLiteral("pager"), QVariant::fromValue<QObject *>(pager)},
+                      {QStringLiteral("palette"), QVariant::fromValue<QObject *>(palette)},
+                      {QStringLiteral("audio"), QVariant::fromValue<QObject *>(audio)},
                       {QStringLiteral("tray"), QVariant::fromValue(tray)},
                       {QStringLiteral("settings"), settingsOf(cfg)}};
 
-    if (opt.shooting())
+    if (opt.shooting()) {
+        audio->showStill(0.55, 0.5); // screenshots have no output to listen to: a mid-loud song
         return runShots(app, engine, props, opt);
+    }
 
     ReminderController reminder(hub);
     props.insert(QStringLiteral("controller"), QVariant::fromValue<QObject *>(&reminder));
-    AudioLevels audio; // screenshots have no output to listen to: their bars stay hidden
-    props.insert(QStringLiteral("audio"), QVariant::fromValue<QObject *>(&audio));
     ScreenManager screens(&engine, props, &reminder, cfg);
     screens.start();
     if (fixtures && !opt.fixtures.isEmpty() && opt.reportMemorySec < 0) {

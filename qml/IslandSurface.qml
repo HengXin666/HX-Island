@@ -31,7 +31,8 @@ Item {
     required property QtObject pager // PageFocus (src/ui/page_focus.h), one for every screen
     property QtObject tray: null
     property QtObject controller: null
-    property QtObject audio: null    // AudioLevels (src/ui/audio_levels.h): the song bars' real levels
+    property QtObject audio: null    // AudioLevels (src/ui/audio_levels.h): the song bars' and the light's levels
+    property QtObject palette: null  // ArtPalette (src/ui/art_palette.h): the album art's colours
     property var settings: ({})
     property string forcedState: "" // shots: idle | compact | expanded | focus
     property string forcedPage: ""  // shots: card id or "tray"
@@ -89,8 +90,8 @@ Item {
     readonly property var focusCard: interrupt && !leaving ? interrupt : approval
     readonly property var main: cardById[pager.compact] || null
     readonly property var second: live.find(c => c !== main) || null
-    readonly property var pages: pager.order.filter(id => id === "tray" || cardById[id])
-                                            .map(id => id === "tray" ? { id: id } : { id: id, card: cardById[id] })
+    // the pages: PageFocus keeps this list fixed while the island is open (new activity waits for the next opening)
+    readonly property list<string> pageIds: pager.order
     readonly property var pinned: tray ? tray.pinned : []
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
@@ -98,6 +99,9 @@ Item {
                                   : mode === "expanded" ? "expanded" : main ? "compact" : hinting ? "hint" : "idle"
     readonly property bool open: shown === "expanded" || shown === "focus"
     readonly property bool expanded: open
+    // the providers that only read while the island is open (net rate, proxy traffic, backups, stats) start as the
+    // pointer arrives, so their cards are in before the pages lock at opening (C++ folds this into Hub.setExpanded)
+    readonly property bool warm: open || closing || holdTimer.running
     // the pages are created and laid out (pagesReady) before the shape starts growing, so the morph heads for
     // the final height from its first frame instead of re-targeting when the page's layout settles
     property bool pagesLoaded: false
@@ -135,9 +139,9 @@ Item {
     }
     // collapse: fade the content out, then let the shape shrink (bigShape false), then drop the content
     onOpenChanged: {
-        pager.setOpen(open)
         openPeakH = 0
         if (open) {
+            pager.setOpen(true)
             outro.stop()
             holdOpen = false
             closing = false
@@ -152,9 +156,12 @@ Item {
                 outro.restart()
             } else {
                 pagesLoaded = false
+                pager.setOpen(false)
             }
         }
     }
+    // the pages stay locked until the content has faded and the shape is back at pill size
+    onClosingChanged: if (!closing && !open) pager.setOpen(false)
     function openPages() {
         pagesLoaded = true // synchronous Loader: the item exists on the next line
         if (expandedLoader.item) {
@@ -227,7 +234,23 @@ Item {
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
-        console.info("[page]", expandedLoader.item.page ? expandedLoader.item.page.id : "", "openH", openH)
+        console.info("[page]", expandedLoader.item.shownId, "openH", openH)
+
+    // the song on screen while it plays (the compact pill's, or the open media page's): its light goes around the shape
+    readonly property var glowCard: {
+        const c = shown === "compact" ? main
+                : shown === "expanded" && expandedLoader.item ? expandedLoader.item.card : null
+        return c && Island.template(c) === "media" && c.active ? c : null
+    }
+    AmbientGlow {
+        z: -2
+        shape: shell
+        card: root.glowCard
+        audio: root.audio
+        palette: root.palette
+        roomX: (root.width - shell.width) / 2
+        roomY: root.height - shell.y - shell.height
+    }
 
     // the second live activity: grows out from behind the pill and stops beside it
     IslandShape {
@@ -305,7 +328,7 @@ Item {
             CompactSlot {
                 id: trail
                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                card: root.main; role: "trailing"; audio: root.audio; shown: compact.visible
+                card: root.main; role: "trailing"; audio: root.audio; palette: root.palette; shown: compact.visible
             }
         }
         Loader {
@@ -316,12 +339,12 @@ Item {
             sourceComponent: ExpandedView {
                 hub: root.hub
                 tray: root.tray
-                pages: root.pages
+                pageIds: root.pageIds
+                cardById: root.cardById
                 pageId: root.forcedPage !== "" ? root.forcedPage : root.pager.page
                 pinnedId: root.pager.pinned
                 focusCard: root.shown === "focus" ? root.focusCard : null
                 focusBusy: root.leaving
-                audio: root.audio
                 onPageRequested: id => root.pager.choose(id)
                 onPinRequested: id => id === root.pager.pinned ? root.pager.unpin() : root.pager.pin(id)
                 onAct: (card, id) => root.act(card, id)

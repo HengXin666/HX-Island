@@ -11,6 +11,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 
+#include "ui/ambient.h"
 #include "ui/audio_route.h"
 #include "ui/spectrum.h"
 
@@ -73,8 +74,10 @@ struct AudioLevels::Stream {
                 s->announced = true;
                 const QList<qreal> bands = have ? QList<qreal>(last.bands.begin(), last.bands.end()) : QList<qreal>();
                 const bool audible = have && last.audible;
-                QMetaObject::invokeMethod(s->owner, [o = s->owner, bands, audible] { o->deliver(bands, audible); },
-                                          Qt::QueuedConnection);
+                const qreal level = last.level, bass = last.bass;
+                QMetaObject::invokeMethod(
+                    s->owner, [o = s->owner, bands, level, bass, audible] { o->deliver(bands, level, bass, audible); },
+                    Qt::QueuedConnection);
             }
         }
         pw_stream_queue_buffer(s->stream, b);
@@ -252,7 +255,8 @@ struct AudioLevels::Stream {
 };
 #endif
 
-AudioLevels::AudioLevels(QObject *parent) : QObject(parent), m_bands(Spectrum::kBands, 0.0) {
+AudioLevels::AudioLevels(QObject *parent)
+    : QObject(parent), m_bands(Spectrum::kBands, 0.0), m_glow(4 * kGlowLayers, 0.0) {
     m_stopTimer.setSingleShot(true);
     m_stopTimer.setInterval(kStopDelayMs);
     connect(&m_stopTimer, &QTimer::timeout, this, &AudioLevels::stop);
@@ -303,6 +307,8 @@ void AudioLevels::lookUpPlayer(const QString &source) {
 }
 
 void AudioLevels::sync() {
+    if (m_still)
+        return;
     if (m_viewers.isEmpty()) {
         if (m_stream && !m_stopTimer.isActive())
             m_stopTimer.start();
@@ -339,6 +345,7 @@ void AudioLevels::stop() {
     qInfo("[levels] stop after %.1f s, %d buffers, %d frames drawn", secs, buffers, m_frames);
     m_bands = QList<qreal>(Spectrum::kBands, 0.0);
     emit bandsChanged();
+    setFrame(0, 0, 0);
     if (m_audible) {
         m_audible = false;
         emit audibleChanged();
@@ -354,7 +361,30 @@ void AudioLevels::failed() {
     stop();
 }
 
-void AudioLevels::deliver(const QList<qreal> &bands, bool audible) {
+void AudioLevels::showStill(qreal level, qreal bass) {
+    m_still = true;
+    m_available = m_audible = true;
+    m_bands = {0.55, 0.8, 0.6, 0.4, 0.25};
+    setFrame(level, bass, 1.5);
+    emit availableChanged();
+    emit audibleChanged();
+    emit bandsChanged();
+}
+
+void AudioLevels::setFrame(qreal level, qreal bass, double seconds) {
+    m_level = level;
+    m_bass = bass;
+    const auto layers = ambientLayers(float(level), float(bass), seconds);
+    for (int i = 0; i < kGlowLayers; ++i) {
+        m_glow[4 * i] = layers[i].opacity;
+        m_glow[4 * i + 1] = layers[i].dx;
+        m_glow[4 * i + 2] = layers[i].dy;
+        m_glow[4 * i + 3] = layers[i].grow;
+    }
+    emit frameChanged();
+}
+
+void AudioLevels::deliver(const QList<qreal> &bands, qreal level, qreal bass, bool audible) {
     if (!m_stream)
         return;
     if (!m_available) {
@@ -365,6 +395,7 @@ void AudioLevels::deliver(const QList<qreal> &bands, bool audible) {
         m_bands = bands;
         ++m_frames;
         emit bandsChanged();
+        setFrame(level, bass, (QDateTime::currentMSecsSinceEpoch() - m_startedAt) / 1000.0);
     }
     if (audible != m_audible) {
         m_audible = audible;
