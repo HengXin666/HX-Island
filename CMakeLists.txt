@@ -63,7 +63,9 @@ qt_add_executable(hx-island
     src/ui/screen_manager.cpp src/ui/screen_manager.h
     src/ui/reminder_controller.cpp src/ui/reminder_controller.h
     src/ui/shooter.cpp src/ui/shooter.h
-    src/ui/memory_report.cpp src/ui/memory_report.h)
+    src/ui/memory_report.cpp src/ui/memory_report.h
+    src/ui/app_icon_provider.cpp src/ui/app_icon_provider.h
+    src/ui/art_provider.cpp src/ui/art_provider.h)
 if(NOT ISLAND_FAKE_HUB) # the tray drawer needs islandcore's tray host
     target_sources(hx-island PRIVATE
         src/ui/tray_icon_provider.cpp src/ui/tray_icon_provider.h

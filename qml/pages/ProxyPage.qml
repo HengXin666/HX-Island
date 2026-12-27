@@ -13,6 +13,10 @@ ColumnLayout {
     property QtObject hub
     readonly property var toggle: (card.actions || []).find(a => a.id === "toggle" || a.id === "system-proxy") || null
     readonly property var speed: Island.speeds(card.value)
+    // hx-pxyd streams traffic only while the island is open, so the first sample lands about a second after the
+    // page is laid out: the speed row is there from the start ("–" until then) instead of growing the island late.
+    // The provider lists actions only while hx-pxyd answers
+    readonly property bool connected: (card.actions || []).length > 0
     spacing: Theme.space4
 
     PageHeader {
@@ -32,10 +36,11 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
-        visible: !!root.speed || !!root.card.value
+        visible: root.connected || !!root.card.value
         Repeater {
             model: root.speed ? [{ g: "arrow-up", v: root.speed.up }, { g: "arrow-down", v: root.speed.down }]
-                              : [{ g: "", v: root.card.value }]
+                 : root.card.value ? [{ g: "", v: root.card.value }]
+                 : [{ g: "arrow-up", v: "–" }, { g: "arrow-down", v: "–" }]
             RowLayout {
                 required property var modelData
                 spacing: 6

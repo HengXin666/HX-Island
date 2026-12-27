@@ -50,33 +50,29 @@ SurfaceWindow *ScreenManager::makeIsland(QScreen *s) {
     spec.releaseAfterMs = config_.releaseAfterMs;
     auto *w = new SurfaceWindow(engine_, s, spec, props_);
     connect(w, &SurfaceWindow::expandedChanged, this, &ScreenManager::syncExpanded);
+    connect(w, &SurfaceWindow::pointerEntered, this, [this, w] {
+        if (w->output())
+            hovered_ = w->output()->name();
+        syncActive();
+    });
     return w;
 }
 
 void ScreenManager::addScreen(QScreen *s) {
-    if (slots_.contains(s))
-        return;
-    SurfaceWindow *w = makeIsland(s);
-    connect(w, &SurfaceWindow::pointerEntered, this, [this, s] {
-        hovered_ = s->name();
-        syncActive();
-    });
-    slots_.insert(s, w);
-    syncActive(); // before map: a new screen never flashes an activity it should not show
-    w->map();
     connect(s, &QScreen::geometryChanged, this, [this, s] { scheduleRebuild(s); });
     connect(s, &QScreen::physicalDotsPerInchChanged, this, [this, s] { scheduleRebuild(s); });
     connect(s, &QScreen::logicalDotsPerInchChanged, this, [this, s] { scheduleRebuild(s); });
     qInfo("[screens] + %s %dx%d+%d+%d dpr %.2f", qPrintable(s->name()), s->geometry().width(), s->geometry().height(),
           s->geometry().x(), s->geometry().y(), s->devicePixelRatio());
+    syncActive();
 }
 
 void ScreenManager::removeScreen(QScreen *s) {
     delete slots_.take(s);
     disconnect(s, nullptr, this, nullptr);
+    qInfo("[screens] - %s", qPrintable(s->name()));
     syncExpanded();
     syncActive();
-    qInfo("[screens] - %s", qPrintable(s->name()));
 }
 
 void ScreenManager::scheduleRebuild(QScreen *s) {
@@ -85,14 +81,14 @@ void ScreenManager::scheduleRebuild(QScreen *s) {
     rebuildTimer_.start();
 }
 
+// a screen whose geometry or scale changed gets a fresh surface
 void ScreenManager::rebuildPending() {
     const auto pending = std::exchange(pending_, {});
-    for (const QPointer<QScreen> &s : pending) {
-        if (!s || !slots_.contains(s))
-            continue;
-        removeScreen(s);
-        addScreen(s);
-    }
+    for (const QPointer<QScreen> &s : pending)
+        if (s)
+            delete slots_.take(s);
+    syncExpanded();
+    syncActive();
 }
 
 // Layer is fixed when a layer surface is created, so the islands are re-mapped on the other layer; the QML scene
@@ -102,16 +98,15 @@ void ScreenManager::setOverlay(bool on) {
         w->setOverlay(on);
 }
 
-// Only the active screen's island shows live activities (voice, approval, reminder, media); the others stay hidden
-// and still open on hover. [island] allScreens=true shows them everywhere
+// The island lives only on the active screen (the focused window's output): one surface that moves there, its scene
+// and state kept, and nothing at all on the other screens. [island] allScreens=true puts one on every screen
 void ScreenManager::syncActive() {
+    const QList<QScreen *> screens = QGuiApplication::screens();
     QStringList names;
-    for (QScreen *s : slots_.keys())
+    for (QScreen *s : screens)
         names << s->name();
     QScreen *primary = QGuiApplication::primaryScreen();
     const QString active = pickActiveOutput({names, reported_, hovered_, primary ? primary->name() : QString()});
-    for (auto it = slots_.constBegin(); it != slots_.constEnd(); ++it)
-        it.value()->setActiveScreen(config_.allScreens || it.key()->name() == active);
     if (active != active_) {
         active_ = active;
         const char *why = names.contains(reported_) && reported_ == active ? "kwin"
@@ -119,6 +114,24 @@ void ScreenManager::syncActive() {
                                                                               : "primary";
         qInfo("[screens] active %s (%s)%s", qPrintable(active), why, config_.allScreens ? ", allScreens" : "");
     }
+    QScreen *target = nullptr;
+    for (QScreen *s : screens)
+        if (s->name() == active)
+            target = s;
+    if (config_.allScreens) {
+        for (QScreen *s : screens)
+            if (!slots_.contains(s)) {
+                SurfaceWindow *w = makeIsland(s);
+                slots_.insert(s, w);
+                w->moveTo(s);
+            }
+        return;
+    }
+    if (!target || slots_.contains(target))
+        return;
+    SurfaceWindow *w = slots_.isEmpty() ? makeIsland(target) : slots_.take(slots_.begin().key());
+    slots_.insert(target, w);
+    w->moveTo(target);
 }
 
 void ScreenManager::syncExpanded() {

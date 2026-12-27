@@ -1,6 +1,7 @@
-// ScreenManager: an island surface on every screen, live as screens come and go; a screen whose geometry or scale
-// changes gets fresh surfaces. An interrupt (urgency 3: the water reminder, a high-risk approval) expands every
-// screen's island through the shared ReminderController; while it is up the islands move to the Overlay layer so
+// ScreenManager: one island surface, on the active screen only (the focused window's output; it moves there when
+// the focus changes screens), or one on every screen with [island] allScreens=true; a screen whose geometry or scale
+// changes gets a fresh surface. An interrupt (urgency 3: the water reminder, a high-risk approval) expands the
+// island through the shared ReminderController; while it is up the islands move to the Overlay layer so
 // they are above fullscreen windows too. Also folds the islands' expanded states into one Hub.setExpanded call
 #pragma once
 
@@ -48,7 +49,7 @@ private:
     QObject *hub_;
     ReminderController *reminder_;
     IslandConfig config_;
-    QHash<QScreen *, SurfaceWindow *> slots_;
+    QHash<QScreen *, SurfaceWindow *> slots_; // the screens that have an island: the active one, or all
     QList<QPointer<QScreen>> pending_;
     QTimer rebuildTimer_;
     bool expanded_ = false;

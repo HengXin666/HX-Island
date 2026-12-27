@@ -1,5 +1,6 @@
 // voice provider: AF_UNIX SOCK_DGRAM receiver driven by QSocketNotifier, single-shot linger timer
 #include "voice_provider.h"
+#include "../core/icons.h"
 
 #include <QByteArray>
 #include <QFile>
@@ -103,7 +104,7 @@ QList<Card> VoiceProvider::cards() const {
     c.kind = QStringLiteral("voice");
     c.title = QStringLiteral("正在说话");
     c.subtitle = QStringLiteral("wxv 语音输入");
-    c.icon = QStringLiteral("microphone");
+    c.icon = icon::voice;
     c.active = true;
     c.urgency = 2;
     c.level = m_level;

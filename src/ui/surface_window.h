@@ -27,21 +27,22 @@ public:
     bool ok() const { return rootObject() != nullptr; }
     void map();
     void unmap();
+    // shows the surface on that screen: a fresh layer surface there, the same scene
+    void moveTo(QScreen *screen);
     // Top or Overlay layer; a mapped window is re-mapped, since the layer is fixed at creation
     void setOverlay(bool on);
     QScreen *output() const { return output_; }
     bool expanded() const { return expanded_; }
-    // IslandSurface.activeScreen: whether this screen shows the live activities
-    void setActiveScreen(bool on);
 
 signals:
     void expandedChanged(bool expanded);
-    void pointerEntered(); // the pointer came onto this island (fallback for the active screen)
+    void pointerEntered(); // the pointer came onto this island (allScreens: fallback for the active screen)
 
 private slots:
     void syncMask();
     void syncSize();
     void syncExpanded();
+    void release();
 
 private:
     LayerSpec currentLayer() const;
@@ -50,6 +51,7 @@ private:
     bool large_ = true;
     bool expanded_ = false;
     QTimer releaseTimer_;
+    static constexpr int kStartupReleaseMs = 4000; // after the start-up hint (2.5 s) has shrunk away
 };
 
 } // namespace island

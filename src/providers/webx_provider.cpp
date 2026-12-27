@@ -1,5 +1,6 @@
 // webx provider: startup read, 15 s ETag poll only while expanded, reminders scheduled locally
 #include "webx_provider.h"
+#include "../core/icons.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -137,7 +138,7 @@ Card WebxProvider::servicesCard() const {
     c.provider = id();
     c.kind = QStringLiteral("stat");
     c.title = QStringLiteral("HX-webx");
-    c.icon = QStringLiteral("server");
+    c.icon = icon::webx;
     c.openApp = QStringLiteral("xdg-open ") + m_url;
     c.updatedAt = m_updatedAt;
     const WebxSummary s = *m_summary;

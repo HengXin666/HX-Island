@@ -18,3 +18,11 @@ island_test(tst_voice)
 island_test(tst_dbus)
 island_test(tst_bootstrap fake_provider.h)
 island_test(tst_tray)
+
+# every icon draws (providers, fixtures, fallbacks) and the app icon provider
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
+island_test(tst_icons ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/app_icon_provider.cpp)
+target_include_directories(tst_icons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_icons PRIVATE Qt6::Quick)
+target_compile_definitions(tst_icons PRIVATE HXUI_ICONS_QML="${hxuiqt_SOURCE_DIR}/src/generated/Icons.qml"
+    ISLAND_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")

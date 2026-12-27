@@ -1,9 +1,16 @@
 #include "ui/surface_window.h"
 
+#include <QQmlEngine>
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QScreen>
+#include <QElapsedTimer>
 #include <QSurfaceFormat>
+
+#include <cstdio>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 namespace island {
 
@@ -15,15 +22,20 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
     setColor(Qt::transparent);
     setTitle(QStringLiteral("hx-island"));
     setResizeMode(QQuickView::SizeRootObjectToView);
+    // nothing of the scene graph needs to survive a hide: a hidden (or re-mapped) island rebuilds its few nodes
+    setPersistentGraphics(false);
+    setPersistentSceneGraph(false);
+    // always start small (the pill strip): the full surface is 4x the pixels of a 2x screen and is only needed
+    // while the island is open; syncSize() after map() enlarges it if the scene already wants it
     large_ = spec_.smallSize.isEmpty();
 
     releaseTimer_.setSingleShot(true);
     releaseTimer_.setInterval(spec_.releaseAfterMs);
-    // collapsed and still: let the scene graph drop glyph caches and textures the expanded cards used
-    connect(&releaseTimer_, &QTimer::timeout, this, [this] { releaseResources(); });
+    connect(&releaseTimer_, &QTimer::timeout, this, &SurfaceWindow::release);
 
     setInitialProperties(props);
     loadFromModule("IslandUi", spec_.component);
+    QTimer::singleShot(kStartupReleaseMs, this, &SurfaceWindow::release); // start-up leaves garbage too
     QQuickItem *root = rootObject();
     if (!root) {
         qWarning("[window] %s failed to load", qPrintable(spec_.component));
@@ -36,18 +48,21 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
     QQmlProperty exp(root, QStringLiteral("expanded"));
     if (exp.isValid())
         exp.connectNotifySignal(this, SLOT(syncExpanded()));
-    if (wantLarge.isValid())
-        large_ = wantLarge.read().toBool() || spec_.smallSize.isEmpty();
     if (root->metaObject()->indexOfSignal("pointerEntered()") >= 0)
         connect(root, SIGNAL(pointerEntered()), this, SIGNAL(pointerEntered()));
-}
-
-void SurfaceWindow::setActiveScreen(bool on) {
-    QQuickItem *root = rootObject();
-    if (!root || root->property("activeScreen").toBool() == on)
-        return;
-    root->setProperty("activeScreen", on);
-    qInfo("[window] %s %s live activities", output_ ? qPrintable(output_->name()) : "?", on ? "shows" : "hides");
+    // HX_ISLAND_FRAMELOG=1: one line per presented frame with the island shape's size (the morph's smoothness)
+    if (qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0) {
+        if (QQuickItem *shell = root->findChild<QQuickItem *>(QStringLiteral("islandShell"))) {
+            static QElapsedTimer clock;
+            if (!clock.isValid())
+                clock.start();
+            connect(this, &QQuickWindow::frameSwapped, this, [this, shell] {
+                std::fprintf(stderr, "[frame] %s t=%lld w=%.1f h=%.1f win=%dx%d\n",
+                             output_ ? qPrintable(output_->name()) : "?", static_cast<long long>(clock.elapsed()),
+                             shell->width(), shell->height(), width(), height());
+            });
+        }
+    }
 }
 
 LayerSpec SurfaceWindow::currentLayer() const {
@@ -63,8 +78,17 @@ void SurfaceWindow::map() {
     placeWindow(this, output_, currentLayer());
     show();
     syncMask();
+    syncSize(); // the scene may already want the full surface (hovered while a screen came back)
     qInfo("[window] %s on %s %dx%d dpr %.2f", qPrintable(spec_.component), qPrintable(output_->name()), width(),
           height(), output_->devicePixelRatio());
+}
+
+void SurfaceWindow::moveTo(QScreen *screen) {
+    if (output_ != screen) {
+        unmap();
+        output_ = screen;
+    }
+    map();
 }
 
 void SurfaceWindow::unmap() {
@@ -109,9 +133,25 @@ void SurfaceWindow::syncSize() {
         releaseTimer_.stop();
     else
         releaseTimer_.start();
-    if (isVisible() && output_)
+    if (isVisible() && output_) {
         resizeWindow(this, output_, currentLayer());
+        qInfo("[window] %s %s %dx%d", output_ ? qPrintable(output_->name()) : "?", large ? "full" : "strip",
+              currentLayer().size.width(), currentLayer().size.height());
+    }
     syncMask();
+}
+
+// collapsed and still: drop what the expanded pages left behind (scene graph glyph caches and textures, JS garbage,
+// compiled components nothing uses), then hand the freed heap pages back to the system
+void SurfaceWindow::release() {
+    if (large_)
+        return;
+    releaseResources();
+    engine()->collectGarbage();
+    engine()->trimComponentCache();
+#ifdef __GLIBC__
+    QTimer::singleShot(0, this, [] { malloc_trim(0); }); // after the deleteLater()s the collection queued
+#endif
 }
 
 void SurfaceWindow::syncExpanded() {
