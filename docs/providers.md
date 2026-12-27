@@ -15,6 +15,7 @@
 | hako | `hako/backup` stat | `~/.local/state/hako/` 目录与 state.json / history.json 的 inotify (500 ms 合并) | 展开时跑一次 `hako status --json` |
 | top | `top/system` stat | 无 | 展开时跑一次 `hx-top --json problems` (两次至少隔 10 s) |
 | dbus | `dbus:<name>/<id>`, `dbus:push/<id>` | NameOwnerChanged, 各 APP 的 `Changed`, 方法调用 Register / Push; Push 卡片的 ttl 单次定时器 | - |
+| net | `net/total` stat (物理网卡合计 ↑/↓) | 无 | 每秒读一次 `/proc/net/dev`; 收起即停, 卡片也消失 (不显示过时的速率) |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 

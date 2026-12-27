@@ -114,12 +114,12 @@ Item {
                 font.pixelSize: Theme.fontSmall
             }
             GlyphButton {
-                readonly property bool pinned: root.page.id === root.pinnedId
+                readonly property bool pinned: !!root.page && root.page.id === root.pinnedId
                 iconName: "pin"; size: 15
                 color: pinned ? Theme.brand : "#ffffff"
                 opacity: pinned ? 1 : 0.45
                 tip: pinned ? "取消固定" : "固定此页"
-                onClicked: root.pinRequested(root.page.id)
+                onClicked: if (root.page) root.pinRequested(root.page.id)
             }
         }
         Loader {

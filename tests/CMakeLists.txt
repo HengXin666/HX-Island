@@ -19,6 +19,7 @@ island_test(tst_dbus)
 island_test(tst_bootstrap fake_provider.h)
 island_test(tst_tray)
 island_test(tst_mpris)
+island_test(tst_net)
 
 # every icon draws (providers, fixtures, fallbacks) and the app icon provider
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)

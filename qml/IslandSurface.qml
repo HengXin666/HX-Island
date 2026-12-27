@@ -186,6 +186,7 @@ Item {
     }
     Timer { id: introTimer; interval: 2500; onTriggered: root.introHint = false }
     Component.onCompleted: {
+        pager.sync(pagerInput, tray ? ["tray"] : []) // the drawer is a page even before any card arrives
         if (open) {
             pager.setOpen(true)
             openPages()

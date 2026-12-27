@@ -6,6 +6,7 @@
 #include "../providers/dbus_provider.h"
 #include "../providers/hako_provider.h"
 #include "../providers/mpris_provider.h"
+#include "../providers/net_provider.h"
 #include "../providers/pxy_provider.h"
 #include "../providers/top_provider.h"
 #include "../providers/voice_provider.h"
@@ -30,6 +31,8 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new TopProvider(cfg, parent);
     if (id == QLatin1String("dbus"))
         return new DbusProvider(parent);
+    if (id == QLatin1String("net"))
+        return new NetProvider(parent);
     return nullptr;
 }
 

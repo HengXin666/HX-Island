@@ -37,6 +37,7 @@ function picture(icon) {
 const providerGlyph = {
     "hako": "hard-drive",
     "mpris": "list-music",
+    "net": "network",
     "pxy": "network",
     "webx": "server",
     "top": "activity",
