@@ -75,9 +75,16 @@ int hide(const QStringList &keep, bool dryRun) {
         return 1;
     }
     QString out;
-    if (!QFileInfo::exists(path)) { // keep the oldest backup: it is the config from before the island
+    QFile old(path);
+    const bool haveBackup = old.open(QIODevice::ReadOnly) && !plasma::restoreScript(old.readAll()).isEmpty();
+    old.close();
+    if (!haveBackup) { // keep the oldest usable backup: it is the config from before the island
         if (!evaluate(plasma::backupScript(), &out))
             return 1;
+        if (plasma::restoreScript(out.toUtf8()).isEmpty()) {
+            std::fprintf(stderr, "found no system tray in Plasma's panels; nothing hidden, no backup written\n");
+            return 1;
+        }
         QDir().mkpath(QFileInfo(path).absolutePath());
         QSaveFile f(path);
         if (!f.open(QIODevice::WriteOnly) || f.write(out.toUtf8()) < 0 || !f.commit()) {
@@ -88,6 +95,10 @@ int hide(const QStringList &keep, bool dryRun) {
     }
     if (!evaluate(plasma::hideScript(ids, keep), &out))
         return 1;
+    if (out.toInt() < 1) {
+        std::fprintf(stderr, "hid nothing: no system tray in Plasma's panels (script printed \"%s\")\n", qPrintable(out));
+        return 1;
+    }
     std::printf("hid %d items in %s system tray(s); backup: %s\n", int(ids.size()), qPrintable(out), qPrintable(path));
     return 0;
 }
