@@ -23,6 +23,7 @@ const QList<QPair<int, QByteArray>> kRoles = {
     {FixtureHub::OpenAppRole, "openApp"}, {FixtureHub::UpdatedAtRole, "updatedAt"},
     {FixtureHub::PositionMsRole, "positionMs"}, {FixtureHub::DurationMsRole, "durationMs"},
     {FixtureHub::RateRole, "rate"},       {FixtureHub::PositionAtRole, "positionAt"},
+    {FixtureHub::InputRole, "input"},
 };
 
 QVariant defaultOf(const QByteArray &name) {
@@ -38,6 +39,8 @@ QVariant defaultOf(const QByteArray &name) {
         return 0.0;
     if (name == "actions")
         return QVariantList();
+    if (name == "input")
+        return QVariantMap();
     return QString();
 }
 
@@ -159,6 +162,10 @@ double FixtureHub::topLevel() const {
 
 QVariantMap FixtureHub::top() const {
     return rows_.isEmpty() ? QVariantMap() : rowMap(0);
+}
+
+void FixtureHub::answer(const QString &id, const QString &text) {
+    qInfo("[fixtures] answer %s (%d chars)", qPrintable(id), int(text.size()));
 }
 
 void FixtureHub::activate(const QString &id, const QString &action) {
