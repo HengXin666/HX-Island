@@ -19,7 +19,8 @@ RowLayout {
     spacing: Theme.space3
 
     CardIcon {
-        visible: root.icon !== ""
+        id: glyph
+        visible: root.icon !== "" && drawable
         Layout.alignment: Qt.AlignTop
         Layout.topMargin: 1
         icon: root.icon

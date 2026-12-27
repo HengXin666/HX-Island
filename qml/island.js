@@ -32,7 +32,30 @@ function picture(icon) {
     return /^(file|qrc|https?):/.test(icon || "")
 }
 
-// the glyph a card shows when its icon is not a picture
+// each provider's own glyph: the fallback when a card's icon cannot be drawn (an app icon missing from the theme,
+// a name outside HX-UI-Qt's bundled Lucide set). tests/tst_icons.cpp checks every entry is drawable
+const providerGlyph = {
+    "hako": "hard-drive",
+    "mpris": "list-music",
+    "pxy": "network",
+    "webx": "server",
+    "top": "activity",
+    "sys": "activity",
+    "reminder": "bell",
+    "archguard": "shield",
+    "voice": "hx:mic"
+}
+
+function fallback(c) {
+    if (!c)
+        return ""
+    if (template(c) === "reminder")
+        return "bell"
+    const p = (c.provider || c.id || "").replace(/^dbus:/, "").split(/[\/.]/)[0]
+    return providerGlyph[p] || ""
+}
+
+// the glyph a card shows when its icon is not a picture: "icon|fallback" (CardIcon draws the first that it can)
 function glyph(c) {
     if (!c)
         return face
@@ -43,7 +66,10 @@ function glyph(c) {
         return "shield"
     if (t === "media" && !picture(c.icon))
         return face
-    return c.icon || face
+    if (picture(c.icon))
+        return c.icon
+    const f = fallback(c)
+    return (c.icon || "") + (f ? "|" + f : "") || face
 }
 
 // the compact pill's leading spot: the album art when there is one, else the island's face

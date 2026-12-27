@@ -1,5 +1,6 @@
 // mpris provider: async D-Bus reads, no position ticking (QML extrapolates from positionMs, positionAt and rate)
 #include "mpris_provider.h"
+#include "../core/icons.h"
 
 #include <QDBusArgument>
 #include <QDBusConnectionInterface>
@@ -242,7 +243,7 @@ QList<Card> MprisProvider::cards() const {
         c.kind = QStringLiteral("media");
         c.title = p.title.isEmpty() ? p.identity : p.title;
         c.subtitle = p.artist;
-        c.icon = p.artUrl.isEmpty() ? QStringLiteral("music") : p.artUrl;
+        c.icon = p.artUrl.isEmpty() ? icon::media : p.artUrl;
         c.active = playing;
         c.urgency = playing ? 1 : 0;
         c.positionMs = p.positionUs / 1000;

@@ -5,6 +5,7 @@
 import QtQuick
 import QtQuick.Layouts
 import HxUi
+import "island.js" as Island
 
 ColumnLayout {
     id: root
@@ -20,7 +21,7 @@ ColumnLayout {
 
     RowLayout {
         spacing: 8
-        CardIcon { icon: root.card.icon || "bell"; size: 16; tint: Theme.brand }
+        CardIcon { icon: Island.glyph(root.card); size: 16; tint: Theme.brand }
         Text {
             text: root.card.value || "提醒"
             color: Qt.rgba(1, 1, 1, 0.5)

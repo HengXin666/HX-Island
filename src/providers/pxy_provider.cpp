@@ -1,5 +1,6 @@
 // pxy provider: discovery, token, SSE stream with backoff reconnect, toggle and fastest-node actions
 #include "pxy_provider.h"
+#include "../core/icons.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -215,7 +216,7 @@ QList<Card> PxyProvider::cards() const {
     c.provider = id();
     c.kind = QStringLiteral("toggle");
     c.title = QStringLiteral("HX-Pxy");
-    c.icon = QStringLiteral("network");
+    c.icon = icon::pxy;
     c.openApp = m_app;
     c.updatedAt = m_updatedAt;
     c.active = m_connected && (s.systemProxy || s.tun);

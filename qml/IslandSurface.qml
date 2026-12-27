@@ -92,7 +92,11 @@ Item {
                                   : mode === "expanded" ? "expanded" : main ? "compact" : hinting ? "hint" : "idle"
     readonly property bool open: shown === "expanded" || shown === "focus"
     readonly property bool expanded: open
-    readonly property bool bigShape: open || holdOpen
+    // the pages are created and laid out (pagesReady) before the shape starts growing, so the morph heads for
+    // the final height from its first frame instead of re-targeting when the page's layout settles
+    property bool pagesLoaded: false
+    property bool pagesReady: false
+    readonly property bool bigShape: (open && pagesReady) || holdOpen
     readonly property bool split: settings.splitBubble === true && shown === "compact" && !!second
     readonly property bool hiddenIdle: shown === "idle" && !alwaysShowPill && pinned.length === 0
     readonly property bool morphing: shell.morphing || bubbleX.running
@@ -124,30 +128,52 @@ Item {
             outro.stop()
             holdOpen = false
             closing = false
-            if (expandedLoader.item)
-                expandedLoader.item.opacity = 1
-        } else if (expandedLoader.item && !Theme.reducedMotion) {
-            holdOpen = true
-            closing = true
-            outro.target = expandedLoader.item
-            outro.restart()
+            openPages()
+        } else {
+            pagesReady = false
+            if (expandedLoader.item && !Theme.reducedMotion) {
+                holdOpen = true
+                closing = true
+                outro.target = expandedLoader.item
+                outro.restart()
+            } else {
+                pagesLoaded = false
+            }
         }
+    }
+    function openPages() {
+        pagesLoaded = true // synchronous Loader: the item exists on the next line
+        if (expandedLoader.item) {
+            expandedLoader.item.opacity = 1
+            expandedLoader.item.settle()
+        }
+        pagesReady = true
     }
     OpacityAnimator {
         id: outro
         from: 1; to: 0
         duration: 100
-        onFinished: root.holdOpen = false // the shape starts shrinking on the same curve it grew with
+        onFinished: {
+            root.holdOpen = false // the shape starts shrinking on the same curve it grew with
+            if (!shell.morphing && !root.open) { // nothing to shrink (same size): done at once
+                root.closing = false
+                root.pagesLoaded = false
+            }
+        }
     }
     Connections {
         target: shell
         function onMorphingChanged() {
-            if (!shell.morphing && !root.holdOpen && root.closing)
+            if (!shell.morphing && !root.holdOpen && root.closing) {
                 root.closing = false
+                root.pagesLoaded = root.open // the pages go only once the shape is back at pill size
+            }
         }
     }
     Timer { id: introTimer; interval: 2500; onTriggered: root.introHint = false }
     Component.onCompleted: {
+        if (open)
+            openPages()
         if (forcedState !== "")
             return
         hintTime = Qt.formatTime(new Date(), "hh:mm")
@@ -198,6 +224,7 @@ Item {
 
     IslandShape {
         id: shell
+        objectName: "islandShell" // HX_ISLAND_FRAMELOG reads its size per frame (surface_window.cpp)
         anchors.horizontalCenter: parent.horizontalCenter
         // centred on the panel strip while pill sized, then pinned to pillTop so it grows downward only
         y: Math.max(root.pad, root.pad + (root.pillH - height) / 2)
@@ -262,7 +289,7 @@ Item {
         Loader {
             id: expandedLoader
             width: 420
-            active: root.open || root.closing // lazy: the pages exist only while open (and fading out)
+            active: root.pagesLoaded // lazy: the pages exist only while open (and fading out)
             onLoaded: root.fadeIn(item)
             sourceComponent: ExpandedView {
                 hub: root.hub

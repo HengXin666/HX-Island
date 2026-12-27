@@ -1,5 +1,6 @@
 // ReminderEngine: timer arming, card building and the three reminder actions
 #include "reminder_engine.h"
+#include "../core/icons.h"
 
 #include <QDBusConnection>
 #include <limits>
@@ -98,13 +99,13 @@ QList<Card> ReminderEngine::cards() const {
         c.kind = QStringLiteral("reminder");
         c.title = r.title;
         c.subtitle = r.body;
-        c.icon = r.icon.isEmpty() ? QStringLiteral("bell") : r.icon;
+        c.icon = r.icon.isEmpty() ? icon::reminder : r.icon;
         c.urgency = 3;
         c.active = m_sound.isPlaying(r.id);
         c.updatedAt = m_openSince.value(r.id, r.lastFiredAt);
         c.actions = {{kDone, QStringLiteral("知道了"), QStringLiteral("check"), QStringLiteral("primary")},
                      {kSnooze, QStringLiteral("10 分钟后"), QStringLiteral("clock"), QStringLiteral("plain")},
-                     {kSilence, QStringLiteral("静音"), QStringLiteral("volume-off"), QStringLiteral("plain")}};
+                     {kSilence, QStringLiteral("静音"), QStringLiteral("volume-x"), QStringLiteral("plain")}};
         out.append(c);
     }
     return out;

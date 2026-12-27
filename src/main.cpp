@@ -7,6 +7,7 @@
 //   hx-island tray --list | --hide-in-plasma | --restore-plasma   tray takeover helper (src/ui/tray_cli.h)
 #include <QQuickWindow>
 #include <QSGRendererInterface>
+#include "ui/app_icon_provider.h"
 #include "ui/app_options.h"
 #include "ui/fixture_hub.h"
 #include "ui/island_config.h"
@@ -174,6 +175,7 @@ int main(int argc, char *argv[]) {
 
     hxui::init(app);
     QQmlEngine engine;
+    engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     applyTheme(engine, cfg, opt.theme);
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);

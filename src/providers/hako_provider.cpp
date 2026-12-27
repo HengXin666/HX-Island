@@ -1,5 +1,6 @@
 // hako provider: CLI JSON contract from HX-Hako docs/cli-json.md, read only on events
 #include "hako_provider.h"
+#include "../core/icons.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -143,7 +144,7 @@ QList<Card> HakoProvider::cards() const {
     c.provider = id();
     c.kind = QStringLiteral("stat");
     c.title = QStringLiteral("Hako 备份");
-    c.icon = QStringLiteral("archive");
+    c.icon = icon::hako;
     c.openApp = m_app;
     c.updatedAt = m_updatedAt;
     const QString last = shortTime(s.lastAt);

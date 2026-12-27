@@ -1,6 +1,7 @@
 // top provider: on expand, CPU from a /proc/stat window and memory from /proc/meminfo; problem count only when a native `hx-top` CLI is on PATH
 #include <QTimer>
 #include "top_provider.h"
+#include "../core/icons.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -133,7 +134,7 @@ QList<Card> TopProvider::cards() const {
     c.provider = id();
     c.kind = QStringLiteral("stat");
     c.title = QStringLiteral("HX-Top");
-    c.icon = QStringLiteral("activity");
+    c.icon = icon::top;
     c.openApp = m_app;
     c.updatedAt = m_updatedAt;
     c.value = m_cpu >= 0 ? QStringLiteral("CPU %1%").arg(qRound(m_cpu)) : QStringLiteral("CPU -");

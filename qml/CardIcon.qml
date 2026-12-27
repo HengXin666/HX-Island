@@ -1,7 +1,11 @@
 // CardIcon: a card's `icon` on the black island: a picture (file:, qrc: album art) as a rounded image, a remote one
-// (http:) as a plain image, "hx:face" as the island's mascot face (assets/face-128.png, round with alpha), else a
-// Lucide glyph in `tint` (white by default). No background behind a glyph.
-//   CardIcon { icon: card.icon; size: 22; radius: 6 }
+// (http:) as a plain image, "hx:face" as the island's mascot face (assets/face-128.png, round with alpha),
+// "app:<name>" as an application's own icon from the icon theme (image://appicon, src/ui/app_icon_provider.h), else
+// a Lucide glyph in `tint` (white by default). No background behind a glyph.
+// `icon` may list fallbacks after "|" (Island.glyph adds the provider's glyph): the first one that can be drawn is
+// used, so an app icon missing from the theme or a glyph name outside the bundled set falls back instead of drawing
+// nothing. When none can be drawn, `drawable` is false and the icon takes no room.
+//   CardIcon { icon: Island.glyph(card); size: 22; radius: 6 }
 import QtQuick
 import HxUi
 
@@ -12,26 +16,57 @@ Item {
     property real radius: size * 0.27
     property color tint: "#ffffff"
     property real glyphScale: 0.82
-    readonly property bool local: /^(file|qrc):/.test(icon)
-    readonly property bool remote: /^https?:/.test(icon)
-    readonly property bool face: icon === "hx:face"
-    readonly property bool mic: icon === "hx:mic"
-    readonly property bool picture: local || remote || face
-    implicitWidth: size
+    readonly property var candidates: icon.split("|").filter(s => s !== "")
+    // the app icon (first candidate) failed to load: move on to the next
+    readonly property bool appFailed: appImage.status === Image.Error || appImage.status === Image.Null
+    readonly property string chosen: {
+        for (let i = 0; i < candidates.length; ++i) {
+            const c = candidates[i]
+            if (/^(file|qrc|https?):/.test(c) || c === "hx:face" || c === "hx:mic")
+                return c
+            if (c.startsWith("app:")) {
+                if (i === 0 && !appFailed)
+                    return c
+                continue
+            }
+            if (Icons.path(c) !== "")
+                return c
+        }
+        return ""
+    }
+    readonly property bool local: /^(file|qrc):/.test(chosen)
+    readonly property bool remote: /^https?:/.test(chosen)
+    readonly property bool face: chosen === "hx:face"
+    readonly property bool mic: chosen === "hx:mic"
+    readonly property bool app: chosen.startsWith("app:")
+    readonly property bool picture: local || remote || face || app
+    readonly property bool drawable: chosen !== ""
+    implicitWidth: drawable ? size : 0
     implicitHeight: size
 
     RoundedImage {
         visible: root.local
         anchors.fill: parent
-        source: root.local ? root.icon : ""
+        source: root.local ? root.chosen : ""
         radius: root.radius
     }
     Image {
         visible: root.remote
         anchors.fill: parent
-        source: root.remote ? root.icon : ""
+        source: root.remote ? root.chosen : ""
         sourceSize: Qt.size(root.size * 2, root.size * 2)
         fillMode: Image.PreserveAspectCrop
+    }
+    Image { // tried whenever the first candidate is an app icon; shown only if it loaded
+        id: appImage
+        visible: root.app
+        anchors.fill: parent
+        source: root.candidates.length && root.candidates[0].startsWith("app:")
+                ? "image://appicon/" + root.candidates[0].slice(4) : ""
+        sourceSize: Qt.size(root.size * 2, root.size * 2) // 2x screens
+        asynchronous: false
+        cache: true
+        smooth: true
     }
     Loader { // the face only exists where it is shown
         active: root.face
@@ -49,9 +84,9 @@ Item {
         sourceComponent: MicGlyph { size: Math.round(root.size * root.glyphScale); color: root.tint }
     }
     Icon {
-        visible: !root.picture && !root.mic && root.icon !== ""
+        visible: !root.picture && !root.mic && root.drawable
         anchors.centerIn: parent
-        name: root.icon
+        name: visible ? root.chosen : ""
         size: Math.round(root.size * root.glyphScale)
         color: root.tint
     }

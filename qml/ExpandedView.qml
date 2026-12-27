@@ -30,6 +30,26 @@ Item {
     implicitWidth: 420
     implicitHeight: column.implicitHeight + (multi ? 12 : 20) + 18
 
+    // lay out the page now: layouts compute their implicit size at the next polish, so without this the island's
+    // shape first grows towards a stale height and re-targets a frame later. Widths go top-down and heights come
+    // back bottom-up, so polish both ways until the height stops moving
+    function settle() {
+        const walk = (item, topDown) => {
+            if (topDown)
+                item.ensurePolished()
+            for (let i = 0; i < item.children.length; ++i)
+                walk(item.children[i], topDown)
+            if (!topDown)
+                item.ensurePolished()
+        }
+        for (let pass = 0; pass < 3; ++pass) {
+            const before = implicitHeight
+            walk(root, true)
+            walk(root, false)
+            if (implicitHeight === before)
+                break
+        }
+    }
     function step(d) {
         if (multi)
             pageRequested(pages[(index + d + pages.length) % pages.length].id)

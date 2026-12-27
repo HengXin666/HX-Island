@@ -110,7 +110,7 @@
       "kind": "stat",
       "title": "HX-Hako",
       "subtitle": "上次备份 12-26 21:55 · 快照健康",
-      "icon": "hard-drive",
+      "icon": "app:hx-hako",
       "value": "11 小时前",
       "progress": -1,
       "active": false,
