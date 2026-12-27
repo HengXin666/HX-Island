@@ -16,14 +16,14 @@ Item {
     id: root
     property QtObject hub
     property QtObject tray
-    property var pageIds: []
+    property list<string> pageIds: []
     property var cardById: ({})
     property string pageId: ""
     property string pinnedId: ""
     property var focusCard: null   // non-null: focus mode
     property bool focusBusy: false // the interrupt is leaving: actions are off
     readonly property int index: Math.max(0, pageIds.indexOf(pageId))
-    readonly property string shownId: focusCard ? "focus" : pageIds[index] || ""
+    readonly property string shownId: focusCard ? "focus" : index < pageIds.length ? pageIds[index] : ""
     readonly property var card: focusCard ? focusCard : cardById[shownId] || null
     readonly property string kind: shownId === "" ? "" : shownId === "tray" ? "tray" : Island.template(card)
     readonly property bool multi: !focusCard && pageIds.length > 1
