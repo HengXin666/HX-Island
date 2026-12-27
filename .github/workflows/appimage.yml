@@ -1,0 +1,121 @@
+# x86_64 AppImage for ~/Apps (packaging/build-appimage.sh), modelled on HX-Hako's gui.yml: Qt from
+# install-qt-action, LayerShellQt 6.6 built from source against it, linuxdeploy + plugin-qt, appimagetool.
+# Qt is 6.10, not the 6.8 floor ci.yml tests: layer-shell-qt 6.6, the first with Window::setScreen (which
+# src/ui/layer_shell.cpp calls when HX_LAYERSHELL_VERSION >= 606), requires Qt 6.10.
+# ci.yml keeps building and testing the native way; this job only packages. A v<version> tag (version =
+# project(VERSION) in CMakeLists.txt) also publishes a Release with the AppImage.
+name: appimage
+
+on:
+  pull_request:
+    paths: ["src/**", "qml/**", "assets/**", "packaging/**", "CMakeLists.txt", ".github/workflows/appimage.yml"]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appimage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    env:
+      # HX-UI-Qt sits under the same owner as this repo (CMakeLists.txt pins its tag)
+      HXUI_GIT: https://github.com/${{ github.repository_owner }}/HX-UI-Qt.git
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        run: |
+          VERSION="$(sed -nE 's/^project\(hx-island VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "${VERSION}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match CMakeLists.txt ${VERSION}"; exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
+
+      - name: System packages (build tools, wayland/xkb for LayerShellQt, xcb/wayland runtime libs, CJK fonts)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build file patchelf xz-utils fonts-noto-cjk \
+            libgl1-mesa-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev wayland-protocols \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libwayland-client0 libwayland-cursor0 libwayland-egl1
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.10.*"
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Qt version (LayerShellQt uses Qt private API, so its cache is per exact Qt release)
+        run: echo "QT_FULL_VERSION=$("${QT_ROOT_DIR}/bin/qmake" -query QT_VERSION)" >> "${GITHUB_ENV}"
+
+      - name: LayerShellQt (cached per Qt version)
+        id: lsq-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/layershellqt
+          key: layershellqt-6.6.7-ecm-6.22.0-qt-${{ env.QT_FULL_VERSION }}-${{ hashFiles('packaging/build-layershellqt.sh') }}
+
+      - name: Build LayerShellQt
+        if: steps.lsq-cache.outputs.cache-hit != 'true'
+        env:
+          LSQ_WORK: ${{ runner.temp }}/lsq-work
+        run: packaging/build-layershellqt.sh "${RUNNER_TEMP}/layershellqt"
+
+      - name: Build AppImage
+        env:
+          ISLAND_EXPECT_VERSION: ${{ env.VERSION }}
+          ISLAND_APPIMAGE_TOOLS: ${{ runner.temp }}/appimage-tools
+          LAYERSHELLQT_PREFIX: ${{ runner.temp }}/layershellqt
+        run: packaging/build-appimage.sh
+
+      - name: Smoke test (the AppImage reports its version and renders every fixture scene offscreen)
+        run: |
+          app="dist/HX-Island-${VERSION}-x86_64.AppImage"
+          # install-qt-action exports QT_PLUGIN_PATH / QML2_IMPORT_PATH (and maybe LD_LIBRARY_PATH) for its Qt: drop
+          # them so only what the AppImage bundles is used
+          unset QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH LD_LIBRARY_PATH
+          out="$(APPIMAGE_EXTRACT_AND_RUN=1 "${app}" --version)"
+          echo "${out}"
+          case "${out}" in *"${VERSION}"*) ;; *) echo "::error::--version did not print ${VERSION}"; exit 1 ;; esac
+          # renders through the bundled Qt, QML and HX-UI-Qt only: a missing QML module fails here
+          APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen \
+            "${app}" --fixtures fixtures --screenshot-dir appimage-shots --screenshot-all
+          test "$(find appimage-shots -name "*.png" | wc -l)" -ge 2
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HX-Island-${{ env.VERSION }}-x86_64.AppImage
+          path: |
+            dist/HX-Island-*.AppImage
+            dist/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: appimage-shots
+          path: appimage-shots/*.png
+          if-no-files-found: ignore
+
+      - name: Publish release v${{ env.VERSION }}
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: HX-Island ${{ env.VERSION }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/HX-Island-${{ env.VERSION }}-x86_64.AppImage
+            dist/SHA256SUMS
