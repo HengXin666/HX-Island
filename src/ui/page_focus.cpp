@@ -3,8 +3,6 @@
 #include <QDateTime>
 #include <QSettings>
 
-#include <tuple>
-
 namespace island {
 
 void PageSelection::sync(const QList<PageEntry> &cards, const QStringList &extra, qint64 now) {
@@ -142,10 +140,24 @@ std::unique_ptr<QSettings> PageFocus::settings() const {
 }
 
 template <typename F> void PageFocus::apply(F &&f) {
-    const auto before = std::make_tuple(m_sel.page(), m_sel.compact(), m_sel.order(), m_sel.pinned());
+    const PageSelection before = m_sel;
     f(QDateTime::currentMSecsSinceEpoch());
-    if (before != std::make_tuple(m_sel.page(), m_sel.compact(), m_sel.order(), m_sel.pinned()))
-        emit changed();
+    // all values are set before the first signal, so a handler sees one consistent state
+    if (before.order() != m_sel.order())
+        emit orderChanged();
+    if (before.pinned() != m_sel.pinned())
+        emit pinnedChanged();
+    if (before.page() != m_sel.page())
+        emit pageChanged();
+    // from the event loop, once: IslandSurface decides whether it is open from the pill's card and calls setOpen when
+    // that changes, so announcing it from inside setOpen can re-enter that decision (a binding loop on `shown`)
+    if (before.compact() != m_sel.compact() && !m_compactPending) {
+        m_compactPending = true;
+        QMetaObject::invokeMethod(this, [this] {
+            m_compactPending = false;
+            emit compactChanged();
+        }, Qt::QueuedConnection);
+    }
 }
 
 void PageFocus::sync(const QVariantList &cards, const QStringList &extra) {

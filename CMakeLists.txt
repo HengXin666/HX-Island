@@ -60,6 +60,7 @@ qt_add_executable(hx-island
     src/ui/hub_access.cpp src/ui/hub_access.h
     src/ui/page_focus.cpp src/ui/page_focus.h
     src/ui/spectrum.cpp src/ui/spectrum.h
+    src/ui/audio_route.cpp src/ui/audio_route.h
     src/ui/audio_levels.cpp src/ui/audio_levels.h
     src/ui/layer_shell.cpp src/ui/layer_shell.h
     src/ui/surface_window.cpp src/ui/surface_window.h

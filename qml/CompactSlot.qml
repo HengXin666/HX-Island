@@ -46,6 +46,7 @@ Item {
         id: bars
         AudioBars {
             audio: root.audio
+            source: root.card.id || ""
             playing: !!root.card.active
             shown: root.shown
             barWidth: 3; maxHeight: 15

@@ -63,6 +63,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: 4
             audio: root.audio
+            source: root.card.id || ""
             playing: !!root.card.active
             barWidth: 3; maxHeight: 18
         }
@@ -90,6 +91,7 @@ ColumnLayout {
             playing: !!root.card.active
             MouseArea { // click or drag along the line to jump there
                 id: seek
+                objectName: "seekLine"
                 enabled: root.seekable
                 anchors.fill: parent
                 anchors.margins: -8
@@ -117,6 +119,7 @@ ColumnLayout {
             onClicked: root.hub.activate(root.card.id, root.prev.id)
         }
         GlyphButton {
+            objectName: "playPause"
             enabled: !!root.play
             glyph: root.card.active ? "pause-fill" : "play-fill"; size: 32; tip: root.play ? root.play.label : ""
             onClicked: root.hub.activate(root.card.id, root.play.id)

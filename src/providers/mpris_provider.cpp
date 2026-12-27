@@ -213,6 +213,8 @@ void MprisProvider::apply(const QString &service, const QVariantMap &props) {
     const QString before = it->status;
     if (!applyMprisProperties(*it, props, nowMs()))
         return;
+    if (it->status != before && !before.isEmpty())
+        qInfo("[mpris] %s %s -> %s", qPrintable(service.mid(kPrefix.size())), qPrintable(before), qPrintable(it->status));
     if (props.contains(QStringLiteral("DesktopEntry")) || it->launch.isEmpty())
         it->launch = openCommand(*it);
     // Players do not announce Position; re-read it whenever play state or track changes
@@ -291,17 +293,28 @@ void MprisProvider::activate(const QString &cardId, const QString &actionId) {
         const auto it = m_players.constFind(service);
         bool ok = false;
         const qint64 targetMs = actionId.mid(5).toLongLong(&ok);
-        if (it != m_players.constEnd() && it->canSeek && ok)
+        if (it != m_players.constEnd() && it->canSeek && ok) {
+            qInfo("[mpris] %s seek to %lld ms", qPrintable(service.mid(kPrefix.size())), static_cast<long long>(targetMs));
             m_bus.asyncCall(mprisSeekMessage(*it, targetMs, nowMs()));
+        }
         return;
     }
     static const QHash<QString, QString> methods{{QStringLiteral("previous"), QStringLiteral("Previous")},
                                                  {QStringLiteral("play-pause"), QStringLiteral("PlayPause")},
                                                  {QStringLiteral("next"), QStringLiteral("Next")}};
     const QString method = methods.value(actionId);
-    if (!m_players.contains(service) || method.isEmpty())
+    const auto it = m_players.constFind(service);
+    if (it == m_players.constEnd() || method.isEmpty())
         return;
-    m_bus.asyncCall(QDBusMessage::createMethodCall(service, kPath, kPlayer, method));
+    // logged both ways so a click that seems to do nothing shows whether it reached the player and what it answered
+    qInfo("[mpris] %s %s while %s", qPrintable(service.mid(kPrefix.size())), qPrintable(method), qPrintable(it->status));
+    auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(QDBusMessage::createMethodCall(service, kPath, kPlayer, method)), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [service, method](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        if (call->isError())
+            qWarning("[mpris] %s %s failed: %s", qPrintable(service.mid(kPrefix.size())), qPrintable(method),
+                     qPrintable(call->error().message()));
+    });
 }
 
 void MprisProvider::openApp(const QString &cardId) {
