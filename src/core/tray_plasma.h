@@ -15,7 +15,8 @@ namespace island::plasma {
 QString backupScript();
 // hides ids in every tray (keeps what was hidden before, never hides an id in keep)
 QString hideScript(const QStringList &ids, const QStringList &keep = {});
-// writes a backupScript() result back; empty when backupJson is not such an array
+// writes a backupScript() result back; empty when backupJson is not such an array or names no tray, so a
+// non-empty result also tells a usable backup
 QString restoreScript(const QByteArray &backupJson);
 
 // ~/.config/hx-island/plasma-tray-backup.json

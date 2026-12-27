@@ -1,6 +1,6 @@
 // Plasma tray takeover scripts (tray_plasma.h). The scripts use only the documented Plasma scripting API: panels(),
 // widgets(type), readConfig / writeConfig / currentConfigGroup, desktopById() for the tray's inner containment
-// (config key SystrayContainmentId), reloadConfig()
+// (config key SystrayContainmentId, absent on Plasma 6.8 where the applet holds the config), reloadConfig()
 #include "tray_plasma.h"
 
 #include <QJsonArray>
@@ -13,14 +13,17 @@ namespace island::plasma {
 
 namespace {
 
-// iterates every system tray's inner containment as `st`, with General as its config group
+// iterates every system tray's config holder as `st`, with General as its config group. Older Plasma keeps the
+// tray's config in an inner containment the applet names by SystrayContainmentId; Plasma 6.8 has no such key and
+// keeps hiddenItems / shownItems in the applet's own General group
 const char *kForEachTray = R"JS(
 function forEachTray(fn) {
   var ps = panels();
   for (var i = 0; i < ps.length; ++i) {
     var ws = ps[i].widgets("org.kde.plasma.systemtray");
     for (var j = 0; j < ws.length; ++j) {
-      var st = desktopById(Number(ws[j].readConfig("SystrayContainmentId")));
+      var sid = ws[j].readConfig("SystrayContainmentId");
+      var st = sid === undefined || sid === null || String(sid) === "" ? ws[j] : desktopById(Number(sid));
       if (!st) continue;
       st.currentConfigGroup = ["General"];
       fn(st);
@@ -70,7 +73,7 @@ print(n);
 
 QString restoreScript(const QByteArray &backupJson) {
     const QJsonDocument doc = QJsonDocument::fromJson(backupJson);
-    if (!doc.isArray())
+    if (!doc.isArray() || doc.array().isEmpty())
         return {};
     for (const QJsonValue &v : doc.array())
         if (!v.isObject() || !v.toObject().contains(QStringLiteral("containment")))
