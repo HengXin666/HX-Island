@@ -15,7 +15,8 @@ void activate(QObject *hub, const QString &cardId, const QString &actionId);
 bool onInterrupt(QObject *hub, QObject *context, std::function<void(const QVariantMap &)> fn);
 // The hub's interruptEnded(cardId) signal, when it has one (the fixture hub has none)
 void onInterruptEnded(QObject *hub, QObject *context, std::function<void(const QString &)> fn);
-// The hub's activeOutput property (empty when the hub has none, as the fixture hub): fn now and on every change
-void onActiveOutput(QObject *hub, QObject *context, std::function<void(const QString &)> fn);
+// A hub property such as activeOutput or fullscreenOutputs: fn now and on every change; never called when the hub
+// has no such property (the fixture hub)
+void onProperty(QObject *hub, const char *name, QObject *context, std::function<void(const QVariant &)> fn);
 
 } // namespace island::hub

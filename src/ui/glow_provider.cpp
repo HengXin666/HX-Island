@@ -9,7 +9,7 @@
 namespace island {
 
 namespace {
-constexpr float kPeak = 0.4f; // alpha at the island's edge: the light is a tint, never a lamp
+constexpr float kPeak = 0.6f; // alpha at the island's edge on a full hit; quiet bands are dark
 }
 
 GlowProvider::GlowProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}

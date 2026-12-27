@@ -2,6 +2,7 @@
 #include <QDBusObjectPath>
 #include <QtTest>
 
+#include "providers/media_kind.h"
 #include "providers/mpris_provider.h"
 
 using namespace island;
@@ -40,6 +41,43 @@ private slots:
         const QDBusMessage m = mprisSeekMessage(p, 30000, 3000);
         QCOMPARE(m.member(), QStringLiteral("Seek"));
         QCOMPARE(m.arguments().at(0).toLongLong(), 18000000LL);
+    }
+
+    void videoOrMusic_data() {
+        QTest::addColumn<QString>("player");
+        QTest::addColumn<QString>("identity");
+        QTest::addColumn<QString>("url");
+        QTest::addColumn<bool>("video");
+        QTest::newRow("mpv film") << "mpv" << "mpv" << "file:///home/hx/v/a.mkv" << true;
+        QTest::newRow("mpv song") << "mpv" << "mpv" << "file:///home/hx/m/a.flac" << false;
+        QTest::newRow("mpv no url") << "mpv.instance42" << "mpv Media Player" << "" << true;
+        QTest::newRow("studio") << "hxloli_studio" << "HXLoLi Studio" << "" << false;
+        QTest::newRow("spotify") << "spotify" << "Spotify" << "https://open.spotify.com/track/1" << false;
+        QTest::newRow("bilibili") << "firefox.instance_1_9" << "Mozilla Firefox" << "https://www.bilibili.com/video/BV1x" << true;
+        QTest::newRow("yt music") << "chromium.instance7" << "Chromium" << "https://music.youtube.com/watch?v=1" << false;
+        QTest::newRow("netease web") << "firefox.instance_1_2" << "Mozilla Firefox" << "https://music.163.com/#/song?id=1" << false;
+        QTest::newRow("browser page") << "plasma-browser-integration" << "Plasma Browser Integration" << "https://example.org/x" << true;
+        QTest::newRow("miru") << "hx_miru" << "HX-Miru" << "" << true;
+        QTest::newRow("elisa") << "elisa" << "Elisa" << "file:///m/b.mp3" << false;
+        QTest::newRow("unknown") << "someplayer" << "Some Player" << "" << false;
+    }
+    void videoOrMusic() {
+        QFETCH(QString, player);
+        QFETCH(QString, identity);
+        QFETCH(QString, url);
+        QFETCH(bool, video);
+        QCOMPARE(isVideo({player, identity, QString(), url}), video);
+    }
+
+    // the card says so: kind video with the film glyph, kind media with the note
+    void cardKindFollowsTheTrack() {
+        MprisPlayer p;
+        p.service = QStringLiteral("org.mpris.MediaPlayer2.mpv");
+        const QVariantMap meta{{QStringLiteral("xesam:url"), QStringLiteral("file:///v/ep12.mkv")},
+                               {QStringLiteral("xesam:title"), QStringLiteral("ep12")}};
+        applyMprisProperties(p, {{QStringLiteral("Metadata"), meta}}, 0);
+        QCOMPARE(p.url, QStringLiteral("file:///v/ep12.mkv"));
+        QVERIFY(isVideo({QStringLiteral("mpv"), p.identity, p.desktopEntry, p.url}));
     }
 };
 

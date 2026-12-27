@@ -1,6 +1,7 @@
 // mpris provider: async D-Bus reads, no position ticking (QML extrapolates from positionMs, positionAt and rate)
 #include "mpris_provider.h"
 #include "../core/icons.h"
+#include "media_kind.h"
 
 #include <QDBusArgument>
 #include <QDBusConnectionInterface>
@@ -65,6 +66,7 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) 
             changed |= assign(p.title, unwrap(m.value(QStringLiteral("xesam:title"))).toString());
             changed |= assign(p.artist, toStringList(unwrap(m.value(QStringLiteral("xesam:artist")))).join(QStringLiteral(", ")));
             changed |= assign(p.artUrl, unwrap(m.value(QStringLiteral("mpris:artUrl"))).toString());
+            changed |= assign(p.url, unwrap(m.value(QStringLiteral("xesam:url"))).toString());
             const QVariant track = unwrap(m.value(QStringLiteral("mpris:trackid")));
             changed |= assign(p.trackId, track.userType() == qMetaTypeId<QDBusObjectPath>()
                                              ? track.value<QDBusObjectPath>().path() : track.toString());
@@ -261,10 +263,11 @@ QList<Card> MprisProvider::cards() const {
         Card c;
         c.id = id() + QLatin1Char('/') + p.service.mid(kPrefix.size());
         c.provider = id();
-        c.kind = QStringLiteral("media");
+        const bool video = isVideo({p.service.mid(kPrefix.size()), p.identity, p.desktopEntry, p.url});
+        c.kind = video ? QStringLiteral("video") : QStringLiteral("media");
         c.title = p.title.isEmpty() ? p.identity : p.title;
         c.subtitle = p.artist;
-        c.icon = p.artUrl.isEmpty() ? icon::media : p.artUrl;
+        c.icon = !p.artUrl.isEmpty() ? p.artUrl : video ? icon::video : icon::media;
         c.active = playing;
         c.urgency = playing ? 1 : 0;
         c.positionMs = p.positionUs / 1000;
@@ -274,11 +277,11 @@ QList<Card> MprisProvider::cards() const {
         c.openApp = p.launch;
         c.updatedAt = p.updatedAt;
         if (p.canPrev)
-            c.actions.append({QStringLiteral("previous"), QStringLiteral("上一首"), QStringLiteral("skip-back"), QStringLiteral("plain")});
+            c.actions.append({QStringLiteral("previous"), video ? QStringLiteral("上一个") : QStringLiteral("上一首"), QStringLiteral("skip-back"), QStringLiteral("plain")});
         c.actions.append({QStringLiteral("play-pause"), playing ? QStringLiteral("暂停") : QStringLiteral("播放"),
                           playing ? QStringLiteral("pause") : QStringLiteral("play"), QStringLiteral("primary")});
         if (p.canNext)
-            c.actions.append({QStringLiteral("next"), QStringLiteral("下一首"), QStringLiteral("skip-forward"), QStringLiteral("plain")});
+            c.actions.append({QStringLiteral("next"), video ? QStringLiteral("下一个") : QStringLiteral("下一首"), QStringLiteral("skip-forward"), QStringLiteral("plain")});
         // the progress line takes a click or a drag: activate("seek:<ms>")
         if (p.canSeek && p.lengthUs > 0)
             c.actions.append({QStringLiteral("seek"), QStringLiteral("跳转"), QString(), QStringLiteral("plain")});

@@ -48,6 +48,13 @@ void ProviderHub::setActiveOutput(const QString &name) {
     emit activeOutputChanged();
 }
 
+void ProviderHub::setFullscreenOutputs(const QStringList &names) {
+    if (m_fullscreenOutputs == names)
+        return;
+    m_fullscreenOutputs = names;
+    emit fullscreenOutputsChanged();
+}
+
 void ProviderHub::setCompact(const QStringList &kinds) {
     if (m_compact == kinds)
         return;

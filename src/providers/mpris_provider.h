@@ -22,6 +22,7 @@ struct MprisPlayer {
     QString title;
     QString artist;
     QString artUrl;
+    QString url; // xesam:url, what tells a video from a song (media_kind.h)
     qint64 lengthUs = -1;
     qint64 positionUs = 0;
     qint64 positionAt = 0;

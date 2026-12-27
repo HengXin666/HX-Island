@@ -65,8 +65,10 @@ QImage forBlackBackground(const QImage &src, bool symbolic) {
     if (seen == 0)
         return src;
     const bool monochrome = colourful * 20 < seen; // under 5 % of the visible pixels carry colour
-    const bool dark = lumaSum / seen < 110;
-    if (!(monochrome && (symbolic || dark)))
+    // a grey or black glyph (a symbolic icon drawn for a light panel, a dark logo) disappears on the black island:
+    // every greyscale icon that is not already near white is drawn white
+    const bool white = lumaSum / seen >= 200;
+    if (!monochrome || (white && !symbolic))
         return src;
     for (int y = 0; y < img.height(); ++y) {
         auto *line = reinterpret_cast<QRgb *>(img.scanLine(y));

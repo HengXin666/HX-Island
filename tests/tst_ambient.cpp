@@ -1,4 +1,4 @@
-// Ambient light: colours come from the cover, the halo is soft and fits its room, the halos never jump
+// Ambient light: colours come from the cover, the halo is soft and fits its room, each halo follows its band
 #include <QtTest>
 
 #include <QPainter>
@@ -52,36 +52,28 @@ private slots:
         QVERIFY(qAlpha(img.pixel(cx - 18 - 8, cy)) > qAlpha(img.pixel(cx - 18 - 14, cy))); // monotone falloff
     }
 
-    // 30 frames a second for a minute of a song that swings between quiet and loud: halos stay in their bounds and
-    // move at most a little per frame
-    void halosMoveSmoothly() {
-        auto prev = ambientLayers(0.f, 0.f, 0.0);
-        for (int f = 1; f < 30 * 60; ++f) {
-            const double t = f / 30.0;
-            const float level = 0.5f + 0.4f * float(std::sin(t * 1.3)); // already smoothed by Spectrum
-            const auto now = ambientLayers(level, 0.5f * level, t);
-            for (int i = 0; i < kGlowLayers; ++i) {
-                QVERIFY(now[i].opacity >= 0.f && now[i].opacity <= 1.f);
-                QVERIFY(std::abs(now[i].dx) <= 16.f && std::abs(now[i].dy) <= 6.f && now[i].grow <= 12.f);
-                if (f > 1) {
-                    QVERIFY(std::abs(now[i].opacity - prev[i].opacity) < 0.05f);
-                    QVERIFY(std::abs(now[i].dx - prev[i].dx) < 0.5f);
-                }
-            }
-            prev = now;
-        }
+    void silenceIsDark() {
+        for (const GlowLayer &g : ambientLayers({0.f, 0.f, 0.f}))
+            QCOMPARE(g.opacity, 0.f);
     }
 
-    void quietSongStillBreathes() {
-        float lo = 1.f, hi = 0.f;
-        for (int f = 0; f < 30 * 12; ++f) {
-            const float o = ambientLayers(0.f, 0.f, f / 30.0)[1].opacity;
-            lo = std::min(lo, o);
-            hi = std::max(hi, o);
-        }
-        QVERIFY(lo > 0.1f);     // visible
-        QVERIFY(hi - lo > 0.04f); // and moving, slowly
-        QVERIFY(ambientLayers(1.f, 1.f, 0)[1].opacity > hi); // a loud song is brighter
+    // each halo answers its own band: a kick lights the halo under the island and pushes it out and down
+    void eachHaloFollowsItsBand() {
+        const auto kick = ambientLayers({1.f, 0.f, 0.f});
+        QCOMPARE(kick[1].opacity, 1.f);
+        QCOMPARE(kick[0].opacity, 0.f);
+        QCOMPARE(kick[2].opacity, 0.f);
+        QVERIFY(kick[1].grow > 8.f && kick[1].dy > 3.f);
+        const auto hat = ambientLayers({0.f, 0.f, 1.f});
+        QCOMPARE(hat[2].opacity, 1.f);
+        QVERIFY(hat[2].dx > ambientLayers({0.f, 0.f, 0.2f})[2].dx); // a harder hit reaches further out
+        QVERIFY(ambientLayers({0.f, 1.f, 0.f})[0].dx < 0.f);         // mids on the left
+    }
+
+    void staysInItsRoom() {
+        for (float v : {0.f, 0.3f, 1.f, 2.f})
+            for (const GlowLayer &g : ambientLayers({v, v, v}))
+                QVERIFY(g.opacity <= 1.f && std::abs(g.dx) <= 16.f && g.dy <= 6.f && g.grow <= 12.f);
     }
 };
 

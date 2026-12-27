@@ -9,7 +9,14 @@ function template(c) {
         return "voice"
     if (c.kind === "toggle")
         return "proxy"
+    if (c.kind === "video")
+        return "media" // the same page and pill as a song, with a film glyph and no light (video())
     return ["media", "approval", "reminder", "progress"].indexOf(c.kind) >= 0 ? c.kind : "stat"
+}
+
+// a media card that plays a video rather than a song (mpris: media_kind.cpp)
+function video(c) {
+    return !!c && c.kind === "video"
 }
 
 // approval cards at urgency 3 are high risk: red tint, every screen (docs/contract.md)
@@ -36,7 +43,7 @@ function picture(icon) {
 // a name outside HX-UI-Qt's bundled Lucide set). tests/tst_icons.cpp checks every entry is drawable
 const providerGlyph = {
     "hako": "hard-drive",
-    "mpris": "list-music",
+    "mpris": "music",
     "net": "network",
     "pxy": "network",
     "webx": "server",
@@ -67,7 +74,7 @@ function glyph(c) {
     if (t === "approval")
         return "shield"
     if (t === "media" && !picture(c.icon))
-        return face
+        return video(c) ? "film" : face
     if (picture(c.icon))
         return c.icon
     const f = fallback(c)
@@ -84,7 +91,7 @@ function lead(c) {
 // the compact pill's middle: a glyph and a few words saying what is going on
 function liveGlyph(c) {
     switch (template(c)) {
-    case "media": return "list-music"
+    case "media": return video(c) ? "film" : "music"
     case "approval": return c.urgency >= 2 ? "shield" : "shield-check"
     case "reminder": return "bell"
     case "voice": return ""
@@ -97,7 +104,7 @@ function liveLabel(c) {
     if (!c)
         return ""
     switch (template(c)) {
-    case "media": return c.title || "正在播放"
+    case "media": return c.title || (video(c) ? "正在播放视频" : "正在播放")
     case "approval": return c.urgency >= 2 ? "需要授权" : c.title || "已处理"
     case "reminder": return c.title || "提醒"
     case "voice": return ""

@@ -23,6 +23,8 @@ class ProviderHub : public QAbstractListModel {
     Q_PROPERTY(QStringList compact READ compact WRITE setCompact NOTIFY compactChanged)
     // the output (screen name) of the focused window as KWin reported it (D-Bus SetActiveOutput); empty until then
     Q_PROPERTY(QString activeOutput READ activeOutput WRITE setActiveOutput NOTIFY activeOutputChanged)
+    // the outputs whose topmost window is fullscreen (D-Bus SetFullscreenOutputs): the island hides there
+    Q_PROPERTY(QStringList fullscreenOutputs READ fullscreenOutputs WRITE setFullscreenOutputs NOTIFY fullscreenOutputsChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -68,6 +70,8 @@ public:
     void setCompact(const QStringList &kinds);
     QString activeOutput() const { return m_activeOutput; }
     void setActiveOutput(const QString &name);
+    QStringList fullscreenOutputs() const { return m_fullscreenOutputs; }
+    void setFullscreenOutputs(const QStringList &names);
 
     Q_INVOKABLE void activate(const QString &cardId, const QString &actionId);
     // the text an approval card's input field submitted (contract: input)
@@ -83,6 +87,7 @@ signals:
     void expandedChanged();
     void compactChanged();
     void activeOutputChanged();
+    void fullscreenOutputsChanged();
     void interrupt(const QVariantMap &card);
     // an urgency-3 card left (answered or cancelled elsewhere, or no longer urgent)
     void interruptEnded(const QString &cardId);
@@ -106,6 +111,7 @@ private:
     bool m_expanded = false;
     QStringList m_compact;
     QString m_activeOutput;
+    QStringList m_fullscreenOutputs;
 };
 
 } // namespace island

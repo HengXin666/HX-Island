@@ -18,6 +18,7 @@ island_test(tst_voice)
 island_test(tst_dbus)
 island_test(tst_bootstrap fake_provider.h)
 island_test(tst_tray)
+target_compile_definitions(tst_tray PRIVATE ISLAND_TEST_ICON="${CMAKE_CURRENT_SOURCE_DIR}/../assets/hx-island.png")
 island_test(tst_mpris)
 island_test(tst_net)
 

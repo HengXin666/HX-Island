@@ -236,11 +236,12 @@ Item {
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
         console.info("[page]", expandedLoader.item.shownId, "openH", openH)
 
-    // the song on screen while it plays (the compact pill's, or the open media page's): its light goes around the shape
+    // the song on screen while it plays (the compact pill's, or the open media page's): its light shines out of the
+    // shape. Music only: a video has its own picture
     readonly property var glowCard: {
         const c = shown === "compact" ? main
                 : shown === "expanded" && expandedLoader.item ? expandedLoader.item.card : null
-        return c && Island.template(c) === "media" && c.active ? c : null
+        return c && Island.template(c) === "media" && !Island.video(c) && c.active ? c : null
     }
     AmbientGlow {
         z: -2

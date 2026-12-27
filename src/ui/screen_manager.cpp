@@ -18,13 +18,23 @@ ScreenManager::ScreenManager(QQmlEngine *engine, QVariantMap props, ReminderCont
     rebuildTimer_.setSingleShot(true);
     rebuildTimer_.setInterval(250);
     connect(&rebuildTimer_, &QTimer::timeout, this, &ScreenManager::rebuildPending);
-    connect(reminder_, &ReminderController::shown, this, [this] { setOverlay(true); });
-    connect(reminder_, &ReminderController::gone, this, [this] { setOverlay(config_.islandOverlay); });
+    connect(reminder_, &ReminderController::shown, this, [this] {
+        setOverlay(true);
+        syncShown();
+    });
+    connect(reminder_, &ReminderController::gone, this, [this] {
+        setOverlay(config_.islandOverlay);
+        syncShown();
+    });
     hub::onInterrupt(hub_, this, [this](const QVariantMap &card) { reminder_->show(card); });
     hub::onInterruptEnded(hub_, this, [this](const QString &id) { reminder_->drop(id); });
-    hub::onActiveOutput(hub_, this, [this](const QString &name) {
-        reported_ = name;
+    hub::onProperty(hub_, "activeOutput", this, [this](const QVariant &name) {
+        reported_ = name.toString();
         syncActive();
+    });
+    hub::onProperty(hub_, "fullscreenOutputs", this, [this](const QVariant &names) {
+        fullscreen_ = names.toStringList();
+        syncShown();
     });
 }
 
@@ -46,8 +56,9 @@ SurfaceWindow *ScreenManager::makeIsland(QScreen *s) {
     spec.layer.exclusiveZone = config_.effectiveExclusiveZone();
     spec.layer.topMargin = config_.topMargin(kPillHeight);
     spec.layer.size = QSize(kIslandWidth, kIslandHeight);
-    // collapsed: just the strip the pill sits in (the panel's height in placement=panel)
-    spec.smallSize = QSize(kIslandWidth, kPillHeight + 2 * config_.pillTop(kPillHeight));
+    // collapsed: the strip the pill sits in (the panel's height in placement=panel) and room below it for the light;
+    // the input mask keeps that room click-through
+    spec.smallSize = QSize(kIslandWidth, kPillHeight + 2 * config_.pillTop(kPillHeight) + kLightRoom);
     spec.releaseAfterMs = config_.releaseAfterMs;
     auto *w = new SurfaceWindow(engine_, s, spec, props_);
     connect(w, &SurfaceWindow::expandedChanged, this, &ScreenManager::syncExpanded);
@@ -121,18 +132,34 @@ void ScreenManager::syncActive() {
             target = s;
     if (config_.allScreens) {
         for (QScreen *s : screens)
-            if (!slots_.contains(s)) {
-                SurfaceWindow *w = makeIsland(s);
-                slots_.insert(s, w);
-                w->moveTo(s);
-            }
-        return;
+            if (!slots_.contains(s))
+                slots_.insert(s, makeIsland(s));
+    } else if (target && !slots_.contains(target)) {
+        SurfaceWindow *w = slots_.isEmpty() ? makeIsland(target) : slots_.take(slots_.begin().key());
+        w->unmap();
+        slots_.insert(target, w);
     }
-    if (!target || slots_.contains(target))
-        return;
-    SurfaceWindow *w = slots_.isEmpty() ? makeIsland(target) : slots_.take(slots_.begin().key());
-    slots_.insert(target, w);
-    w->moveTo(target);
+    syncShown();
+}
+
+// Every island is on screen except where KWin reports a fullscreen window (a video): it is unmapped there, its scene
+// kept, and comes back when the fullscreen ends. An interrupt (water reminder, high-risk approval) still shows
+void ScreenManager::syncShown() {
+    const bool interrupt = reminder_->showing();
+    for (auto it = slots_.cbegin(); it != slots_.cend(); ++it) {
+        const bool hide = !interrupt && fullscreen_.contains(it.key()->name());
+        if (hide == hidden_.contains(it.key()->name()) && (hide || it.value()->isVisible()))
+            continue;
+        if (hide) {
+            it.value()->unmap();
+            hidden_.insert(it.key()->name());
+            qInfo("[screens] %s: fullscreen window, island hidden", qPrintable(it.key()->name()));
+        } else {
+            if (hidden_.remove(it.key()->name()))
+                qInfo("[screens] %s: fullscreen ended, island back", qPrintable(it.key()->name()));
+            it.value()->moveTo(it.key());
+        }
+    }
 }
 
 void ScreenManager::syncExpanded() {

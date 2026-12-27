@@ -19,10 +19,12 @@ add_library(islandcore STATIC
     tray_model.h tray_model.cpp
     tray_menu.h tray_menu.cpp
     tray_host.h tray_host.cpp
+    app_lookup.h app_lookup.cpp
     tray_plasma.h tray_plasma.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/media_kind.h ${ISLAND_PROVIDERS_DIR}/media_kind.cpp
     ${ISLAND_PROVIDERS_DIR}/net_provider.h ${ISLAND_PROVIDERS_DIR}/net_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/pxy_parse.h ${ISLAND_PROVIDERS_DIR}/pxy_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/pxy_provider.h ${ISLAND_PROVIDERS_DIR}/pxy_provider.cpp

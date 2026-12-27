@@ -212,7 +212,7 @@ int main(int argc, char *argv[]) {
                       {QStringLiteral("settings"), settingsOf(cfg)}};
 
     if (opt.shooting()) {
-        audio->showStill(0.55, 0.5); // screenshots have no output to listen to: a mid-loud song
+        audio->showStill(0.55, 0.5, {0.75f, 0.45f, 0.35f}); // screenshots have no output to listen to: a mid-loud song
         return runShots(app, engine, props, opt);
     }
 

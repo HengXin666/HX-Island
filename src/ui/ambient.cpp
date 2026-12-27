@@ -1,35 +1,27 @@
 #include "ui/ambient.h"
 
 #include <algorithm>
-#include <cmath>
-#include <numbers>
 
 namespace island {
 
 namespace {
-constexpr double kTau = 2.0 * std::numbers::pi;
-constexpr double kBreathSec = 6.0;                            // the quiet breath
-constexpr std::array<double, kGlowLayers> kDriftSec{11.0, 15.0, 13.0}; // co-prime-ish: the pattern never repeats soon
-constexpr std::array<double, kGlowLayers> kDriftPhase{0.0, 2.1, 4.2};
+constexpr std::array<int, kGlowLayers> kBand{1, 0, 2}; // left: mid, under: low, right: high
 constexpr std::array<float, kGlowLayers> kSide{-1.f, 0.f, 1.f};
-constexpr float kSideOffset = 10.f; // px the side halos sit out from the centre
-constexpr float kDriftPx = 6.f;
+constexpr float kSidePx = 4.f;   // the side halos sit out this far at rest
+constexpr float kPushPx = 10.f;  // and move out this much more on a hit
+constexpr float kReachPx = 12.f; // how much further a halo reaches on a full hit
+constexpr float kDropPx = 5.f;   // the low halo also sinks below the island on a hit
 } // namespace
 
-std::array<GlowLayer, kGlowLayers> ambientLayers(float level, float bass, double seconds) {
-    level = std::clamp(level, 0.f, 1.f);
-    bass = std::clamp(bass, 0.f, 1.f);
-    const float breath = float(0.5 + 0.5 * std::sin(kTau * seconds / kBreathSec));
-    const float energy = std::min(1.f, 0.28f + 0.08f * breath + 0.5f * level + 0.2f * bass);
+std::array<GlowLayer, kGlowLayers> ambientLayers(const std::array<float, 3> &light) {
     std::array<GlowLayer, kGlowLayers> out;
     for (int i = 0; i < kGlowLayers; ++i) {
-        const double a = kTau * seconds / kDriftSec[i] + kDriftPhase[i];
-        const float wander = float(std::sin(a));
+        const float v = std::clamp(light[kBand[i]], 0.f, 1.f);
         GlowLayer &g = out[i];
-        g.opacity = std::clamp(energy * (0.7f + 0.3f * float(std::cos(a * 0.7))) + (i == 1 ? 0.15f * bass : 0.f), 0.f, 1.f);
-        g.dx = kSide[i] * kSideOffset + kDriftPx * wander;
-        g.dy = i == 1 ? 1.f + 3.f * bass : 0.5f * kDriftPx * float(std::cos(a));
-        g.grow = 2.f + 6.f * level + (i == 1 ? 4.f * bass : 0.f);
+        g.opacity = v;
+        g.dx = kSide[i] * (kSidePx + kPushPx * v);
+        g.dy = i == 1 ? kDropPx * v : 0.f;
+        g.grow = kReachPx * v;
     }
     return out;
 }

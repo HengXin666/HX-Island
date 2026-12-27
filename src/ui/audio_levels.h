@@ -2,7 +2,7 @@
 // a suspended output awake) on the monitor of the output the song's player plays to, found in PipeWire's graph from the
 // player's pid (audio_route.h) and followed when the player moves; the default output while that is unknown. A Spectrum
 // of it gives 30 smoothed frames a second while sound comes out: band levels for the bars, loudness and bass, and the
-// ambient light's halos (ambient.h) as glow = [opacity, dx, dy, grow] x kGlowLayers. The stream exists only while some bars on screen ask for
+// ambient light's halos (ambient.h, from the per-band light envelopes) as glow = [opacity, dx, dy, grow] x kGlowLayers. The stream exists only while some bars on screen ask for
 // it (request) and a song plays; with nothing asking it is torn down after a short delay, so a paused or hidden player
 // costs no thread, no wakeup, no redraw. Built without libpipewire, or with no PipeWire daemon, `available` stays
 // false and the bars are not drawn.
@@ -15,6 +15,7 @@
 #include <QObject>
 #include <QTimer>
 
+#include <array>
 #include <memory>
 
 #include "ui/audio_route.h"
@@ -44,7 +45,7 @@ public:
     // for "mpris/<name>" the stream listens to the output that player plays to, else to the default output
     Q_INVOKABLE void request(QObject *viewer, bool on, const QString &source = {});
     // screenshots: one still frame of a song at this loudness, with no stream
-    void showStill(qreal level, qreal bass);
+    void showStill(qreal level, qreal bass, const std::array<float, 3> &light);
 
     struct Stream; // the PipeWire side (audio_levels.cpp), absent when built without it
 
@@ -61,8 +62,8 @@ private:
     void start();
     void stop();
     // from the PipeWire thread, queued
-    void deliver(const QList<qreal> &bands, qreal level, qreal bass, bool audible);
-    void setFrame(qreal level, qreal bass, double seconds);
+    void deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light, bool audible);
+    void setFrame(qreal level, qreal bass, const std::array<float, 3> &light);
     void failed();
 
     QHash<QObject *, QString> m_viewers; // viewer -> its song's card id

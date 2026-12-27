@@ -4,6 +4,7 @@
 
 #include "core/active_output.h"
 #include "core/provider_hub.h"
+#include "providers/dbus_provider.h"
 #include "fake_provider.h"
 
 using island::ProviderHub;
@@ -40,6 +41,22 @@ private slots:
         hub.setActiveOutput("DP-1");
         QCOMPARE(spy.count(), 1);
         QCOMPARE(hub.property("activeOutput").toString(), QString("DP-1"));
+    }
+
+    // the KWin script's SetFullscreenOutputs("HDMI-A-1,eDP-1") reaches the hub as a list the islands read
+    void hubKeepsTheFullscreenOutputs() {
+        island::ProviderHub hub;
+        island::DbusProvider dbus(QDBusConnection(QStringLiteral("none")), nullptr);
+        QObject::connect(&dbus, &island::DbusProvider::fullscreenOutputsRequested, &hub,
+                         &island::ProviderHub::setFullscreenOutputs);
+        QSignalSpy spy(&hub, &island::ProviderHub::fullscreenOutputsChanged);
+        island::IslandService service(&dbus);
+        service.SetFullscreenOutputs(QStringLiteral("HDMI-A-1,eDP-1"));
+        service.SetFullscreenOutputs(QStringLiteral("HDMI-A-1,eDP-1"));
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(hub.property("fullscreenOutputs").toStringList(), QStringList({"HDMI-A-1", "eDP-1"}));
+        service.SetFullscreenOutputs(QString());
+        QVERIFY(hub.fullscreenOutputs().isEmpty());
     }
 
     void sortsByUrgencyThenUpdatedAt() {

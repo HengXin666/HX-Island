@@ -37,6 +37,36 @@
       "openApp": "~/Apps/HXLoLi_Studio.AppImage"
     },
     {
+      "id": "mpris/mpv",
+      "provider": "mpris",
+      "kind": "video",
+      "title": "葬送的芙莉莲 第 12 集",
+      "subtitle": "",
+      "icon": "film",
+      "progress": 0.31,
+      "positionMs": 441000,
+      "durationMs": 1420000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 2,
+      "actions": [
+        {
+          "id": "play-pause",
+          "label": "暂停",
+          "icon": "pause",
+          "style": "primary"
+        },
+        {
+          "id": "seek",
+          "label": "跳转",
+          "icon": "",
+          "style": "plain"
+        }
+      ],
+      "openApp": ""
+    },
+    {
       "id": "pxy/proxy",
       "provider": "pxy",
       "kind": "toggle",
@@ -392,6 +422,14 @@
       "cards": [
         "hako/capture",
         "hako/last"
+      ]
+    },
+    {
+      "name": "video",
+      "cards": [
+        "mpris/mpv",
+        "pxy/proxy",
+        "webx/services"
       ]
     }
   ]

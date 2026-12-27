@@ -26,6 +26,8 @@ public slots:
     Q_SCRIPTABLE void SetActiveOutput(const QString &name);
     // what this island does beyond the base contract: "input" (approval cards' input field, Provider.Answer)
     Q_SCRIPTABLE QStringList Features();
+    // the outputs showing a fullscreen window, comma separated, from the same script: the island hides there
+    Q_SCRIPTABLE void SetFullscreenOutputs(const QString &names);
 signals:
     Q_SCRIPTABLE void Activated(const QString &cardId, const QString &actionId);
 
@@ -59,6 +61,7 @@ public:
 signals:
     // SetActiveOutput from the KWin script, or KWin's own activeOutputName() read once at start
     void activeOutputRequested(const QString &name);
+    void fullscreenOutputsRequested(const QStringList &names);
 
 private:
     friend class RemoteWatch;

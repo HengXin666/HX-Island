@@ -48,6 +48,10 @@ void IslandService::SetActiveOutput(const QString &name) {
 
 QStringList IslandService::Features() { return {QStringLiteral("input")}; }
 
+void IslandService::SetFullscreenOutputs(const QString &names) {
+    emit m_owner->fullscreenOutputsRequested(names.split(QLatin1Char(','), Qt::SkipEmptyParts));
+}
+
 QList<Card> remoteCards(const QString &name, const QByteArray &json) {
     const QString provider = QStringLiteral("dbus:") + name;
     QList<Card> out = cardsFromJson(json);
