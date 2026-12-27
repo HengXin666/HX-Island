@@ -2,6 +2,7 @@
 // (render thread under the threaded loop, no JS per frame); stops while paused or hidden.
 //   LiveProgress { position: card.positionMs; duration: card.durationMs; rate: card.rate; updatedAt: card.positionAt;
 //                  playing: card.active; progress: card.progress }
+// White on the island: `color` fill, `trackColor` the rest
 import QtQuick
 import HxUi
 
@@ -13,6 +14,8 @@ Item {
     property real rate: 1
     property real updatedAt: 0  // ms since epoch
     property bool playing: false
+    property color color: "#ffffff"
+    property color trackColor: Qt.rgba(1, 1, 1, 0.22)
     implicitWidth: 200
     implicitHeight: 4
 
@@ -44,14 +47,14 @@ Item {
         id: track
         anchors.fill: parent
         radius: height / 2
-        color: Theme.muted
+        color: root.trackColor
         clip: true
         Rectangle {
             id: fill
             width: track.width
             height: track.height
             radius: height / 2
-            color: Theme.brand
+            color: root.color
         }
         XAnimator {
             id: anim

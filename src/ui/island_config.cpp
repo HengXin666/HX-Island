@@ -16,6 +16,15 @@ IslandConfig IslandConfig::load() {
     c.renderLoop = s.value(QStringLiteral("render/loop"), c.renderLoop).toString();
     c.renderBackend = s.value(QStringLiteral("render/backend"), c.renderBackend).toString();
     c.releaseAfterMs = qMax(0, s.value(QStringLiteral("render/releaseAfterMs"), c.releaseAfterMs).toInt());
+    c.alwaysShowPill = s.value(QStringLiteral("island/alwaysShowPill"), c.alwaysShowPill).toBool();
+    c.hoverHoldMs = qBound(0, s.value(QStringLiteral("island/hoverHoldMs"), c.hoverHoldMs).toInt(), 5000);
+    c.livelyBars = s.value(QStringLiteral("island/livelyBars"), c.livelyBars).toBool();
+    c.trayEnabled = s.value(QStringLiteral("tray/enabled"), c.trayEnabled).toBool();
+    // QSettings reads "a,b" as a list and "a" as a string
+    const QVariant pinned = s.value(QStringLiteral("tray/pinned"));
+    c.trayPinned = pinned.typeId() == QMetaType::QStringList ? pinned.toStringList()
+                                                              : pinned.toString().split(u',', Qt::SkipEmptyParts);
+    c.trayPinned = c.trayPinned.mid(0, 3);
     return c;
 }
 

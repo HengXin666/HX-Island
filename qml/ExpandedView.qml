@@ -1,0 +1,145 @@
+// ExpandedView: the inside of the expanded island: a row of small app glyphs to jump between activities (and the
+// tray drawer), ONE activity laid out at a time, dots under it; wheel or swipe sideways switches. In focus mode
+// (an interrupt or an approval) only the focused card shows, with no row and no dots.
+//   ExpandedView { hub: Hub; tray: trayModel; pages: [...]; pageId: "mpris/x"; onPageRequested: id => ... }
+// pages: [{ id, card }] for cards, [{ id: "tray" }] for the drawer
+import QtQuick
+import QtQuick.Layouts
+import HxUi
+
+import "island.js" as Island
+
+Item {
+    id: root
+    property QtObject hub
+    property QtObject tray
+    property var pages: []
+    property string pageId: ""
+    property var focusCard: null   // non-null: focus mode
+    property bool focusBusy: false // the interrupt is leaving: actions are off
+    property bool lively: false
+    readonly property int index: Math.max(0, pages.findIndex(p => p.id === pageId))
+    readonly property var page: focusCard ? { id: "focus", card: focusCard } : pages[index] || null
+    readonly property var card: page ? page.card || null : null
+    readonly property string kind: !page ? "" : page.id === "tray" ? "tray" : Island.template(card)
+    readonly property bool multi: !focusCard && pages.length > 1
+    signal pageRequested(string id)
+    signal act(var card, string actionId)
+    signal menuRequested(string key, real sceneX, real sceneY)
+
+    implicitWidth: 420
+    implicitHeight: column.implicitHeight + (multi ? 12 : 20) + 18
+
+    function step(d) {
+        if (multi)
+            pageRequested(pages[(index + d + pages.length) % pages.length].id)
+    }
+    onPageChanged: if (!Theme.reducedMotion) { swap.restart() }
+    ParallelAnimation {
+        id: swap
+        OpacityAnimator { target: content; from: 0.2; to: 1; duration: Theme.durBase }
+        ScaleAnimator { target: content; from: 0.97; to: 1; duration: Theme.durBase; easing.type: Easing.OutCubic }
+    }
+
+    ColumnLayout {
+        id: column
+        x: 22
+        y: root.multi ? 12 : 20
+        width: root.width - 44
+        spacing: 12
+
+        RowLayout {
+            visible: root.multi
+            Layout.fillWidth: true
+            spacing: 2
+            Repeater {
+                model: root.pages
+                Item {
+                    required property var modelData
+                    readonly property bool current: modelData.id === root.page.id
+                    implicitWidth: 28; implicitHeight: 24
+                    opacity: current ? 1 : hover.hovered ? 0.7 : 0.38
+                    CardIcon {
+                        anchors.centerIn: parent
+                        icon: modelData.id === "tray" ? "inbox" : Island.glyph(modelData.card)
+                        size: picture ? 16 : 17
+                        radius: 4
+                    }
+                    Rectangle {
+                        visible: parent.current
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        width: 12; height: 2; radius: 1
+                        color: "#ffffff"
+                    }
+                    HoverHandler { id: hover }
+                    TapHandler { onTapped: root.pageRequested(modelData.id) }
+                }
+            }
+            Item { Layout.fillWidth: true }
+            Text {
+                text: root.kind === "tray" ? "托盘" : ""
+                color: Qt.rgba(1, 1, 1, 0.45)
+                font.pixelSize: Theme.fontSmall
+            }
+        }
+        Loader {
+            id: content
+            Layout.fillWidth: true
+            Layout.topMargin: root.multi ? 2 : 0
+            sourceComponent: root.kind === "tray" ? trayPage : root.kind === "media" ? media
+                           : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
+                           : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
+                           : root.kind !== "" ? stat : null
+        }
+        Row {
+            visible: root.multi
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 6
+            Repeater {
+                model: root.pages.length
+                Rectangle {
+                    required property int index
+                    width: 6; height: 6; radius: 3
+                    color: Qt.rgba(1, 1, 1, index === root.index ? 0.9 : 0.25)
+                    TapHandler { margin: 4; onTapped: root.pageRequested(root.pages[index].id) }
+                }
+            }
+        }
+    }
+
+    WheelHandler { // over the tray icons their own handler takes the wheel (Scroll)
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        property real acc: 0
+        onWheel: event => {
+            acc += Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? event.angleDelta.x : event.angleDelta.y
+            if (Math.abs(acc) >= 120) {
+                root.step(acc < 0 ? 1 : -1)
+                acc = 0
+            }
+        }
+    }
+    DragHandler { // a sideways swipe on a touchpad or touch screen
+        target: null
+        xAxis.enabled: true
+        yAxis.enabled: false
+        onActiveChanged: if (!active && Math.abs(translation.x) > 60) root.step(translation.x < 0 ? 1 : -1)
+    }
+
+    Component { id: media; MediaPage { card: root.card || ({}); hub: root.hub; lively: root.lively } }
+    Component { id: proxy; ProxyPage { card: root.card || ({}); hub: root.hub } }
+    Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }
+    Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }
+    Component {
+        id: approval
+        ApprovalPage { card: root.card || ({}); busy: root.focusBusy; onAct: id => root.act(root.card, id) }
+    }
+    Component {
+        id: reminder
+        ReminderPage { card: root.card || ({}); busy: root.focusBusy; onAct: id => root.act(root.card, id) }
+    }
+    Component {
+        id: trayPage
+        TrayPage { tray: root.tray; onMenuRequested: (key, x, y) => root.menuRequested(key, x, y) }
+    }
+}

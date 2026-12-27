@@ -4,6 +4,7 @@
 //   --screenshot-all         DIR/<theme>-<NN>-<name>.png, then quit (run with QT_QPA_PLATFORM=offscreen)
 //   --report-memory [SEC]    print VmRSS/RssAnon after SEC s idle, then quit
 //   --theme MODE             dark | light | system; --no-layer-shell: plain windows on Wayland too
+//   hx-island tray --list | --hide-in-plasma | --restore-plasma   tray takeover helper (src/ui/tray_cli.h)
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include "ui/app_options.h"
@@ -17,6 +18,10 @@
 
 #ifdef ISLAND_REAL_HUB
 #include "core/bootstrap.h"
+#include "core/tray_host.h"
+#include "ui/fixture_tray.h"
+#include "ui/tray_cli.h"
+#include "ui/tray_icon_provider.h"
 #endif
 
 #include <HxUi/HxUi.h>
@@ -84,11 +89,39 @@ QObject *makeHub(QQmlEngine &engine, const AppOptions &opt, FixtureHub **fixture
     return fixtures;
 }
 
-int runShots(QGuiApplication &app, QQmlEngine &engine, QObject *hub, const AppOptions &opt) {
+QVariantMap settingsOf(const IslandConfig &cfg) {
+    return {{QStringLiteral("alwaysShowPill"), cfg.alwaysShowPill},
+            {QStringLiteral("hoverHoldMs"), cfg.hoverHoldMs},
+            {QStringLiteral("livelyBars"), cfg.livelyBars}};
+}
+
+// The tray drawer's model: fixtures/tray.json with --fixtures, else the session bus host; null when [tray] is off
+QObject *makeTray(QQmlEngine &engine, const IslandConfig &cfg, const AppOptions &opt) {
+#ifdef ISLAND_REAL_HUB
+    if (!cfg.trayEnabled)
+        return nullptr;
+    auto *model = new TrayModel(&engine);
+    model->setPinnedIds(cfg.trayPinned);
+    engine.addImageProvider(QStringLiteral("tray"), new TrayIconProvider(model));
+    if (!opt.fixtures.isEmpty()) {
+        auto *fixture = new FixtureTray(model);
+        QObject::connect(model, &QObject::destroyed, [fixture] { delete fixture; });
+        fixture->load(opt.fixtures);
+    } else {
+        (new TrayHost(model, model))->start();
+    }
+    return model;
+#else
+    Q_UNUSED(engine); Q_UNUSED(cfg); Q_UNUSED(opt);
+    return nullptr;
+#endif
+}
+
+int runShots(QGuiApplication &app, QQmlEngine &engine, const QVariantMap &props, const AppOptions &opt) {
     auto *view = new QQuickView(&engine, nullptr);
     view->setColor(Qt::transparent);
     view->setResizeMode(QQuickView::SizeViewToRootObject);
-    view->setInitialProperties({{QStringLiteral("hub"), QVariant::fromValue(hub)}});
+    view->setInitialProperties(props);
     view->loadFromModule("IslandUi", "ShotStage");
     if (!view->rootObject())
         return 1;
@@ -107,6 +140,10 @@ int runShots(QGuiApplication &app, QQmlEngine &engine, QObject *hub, const AppOp
 } // namespace
 
 int main(int argc, char *argv[]) {
+#ifdef ISLAND_REAL_HUB
+    if (argc > 1 && qstrcmp(argv[1], "tray") == 0)
+        return runTrayCli(argc, argv);
+#endif
     for (int i = 1; i < argc; ++i) {
         if (qstrcmp(argv[i], "--version") == 0) { // without a display (CI smoke test)
             std::printf("hx-island %s\n", HX_ISLAND_VERSION);
@@ -135,12 +172,17 @@ int main(int argc, char *argv[]) {
     applyTheme(engine, cfg, opt.theme);
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);
+    QObject *tray = makeTray(engine, cfg, opt);
+    QVariantMap props{{QStringLiteral("hub"), QVariant::fromValue(hub)},
+                      {QStringLiteral("tray"), QVariant::fromValue(tray)},
+                      {QStringLiteral("settings"), settingsOf(cfg)}};
 
     if (opt.shooting())
-        return runShots(app, engine, hub, opt);
+        return runShots(app, engine, props, opt);
 
     ReminderController reminder(hub);
-    ScreenManager screens(&engine, hub, &reminder, cfg);
+    props.insert(QStringLiteral("controller"), QVariant::fromValue<QObject *>(&reminder));
+    ScreenManager screens(&engine, props, &reminder, cfg);
     screens.start();
     if (fixtures && !opt.fixtures.isEmpty() && opt.reportMemorySec < 0) {
         fixtures->setLiveLevel(true);

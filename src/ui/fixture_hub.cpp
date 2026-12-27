@@ -1,6 +1,8 @@
 #include "ui/fixture_hub.h"
 
 #include <QDateTime>
+#include <QDir>
+#include <QUrl>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -58,6 +60,10 @@ bool FixtureHub::load(const QString &dir) {
         QJsonObject c = v.toObject();
         // fixtures give ages ("ageSec") so updatedAt is always recent
         c.insert(QStringLiteral("updatedAt"), double(now - c.value(QStringLiteral("ageSec")).toInt() * 1000));
+        // "fixture:<file>" icons are files next to cards.json (album art)
+        const QString icon = c.value(QStringLiteral("icon")).toString();
+        if (icon.startsWith(QLatin1String("fixture:")))
+            c.insert(QStringLiteral("icon"), QUrl::fromLocalFile(QDir(dir).absoluteFilePath(icon.mid(8))).toString());
         if (c.contains(QStringLiteral("positionMs")))
             c.insert(QStringLiteral("positionAt"), double(now));
         all_.append(c);
@@ -76,15 +82,24 @@ bool FixtureHub::load(const QString &dir) {
 
 void FixtureHub::setScene(const QString &name) {
     const int oldCount = count();
-    beginResetModel();
+    // remove + insert rather than a reset, as islandcore's hub never resets (docs/contract.md)
+    if (!rows_.isEmpty()) {
+        beginRemoveRows({}, 0, count() - 1);
+        rows_.clear();
+        endRemoveRows();
+    }
     scene_ = name;
-    rows_.clear();
+    QList<QJsonObject> next;
     const QStringList ids = sceneIds_.value(name);
     for (const QJsonObject &c : std::as_const(all_))
         if (ids.isEmpty() || ids.contains(c.value(QStringLiteral("id")).toString()))
-            rows_.append(c);
-    sortRows();
-    endResetModel();
+            next.append(c);
+    if (!next.isEmpty()) {
+        beginInsertRows({}, 0, int(next.size()) - 1);
+        rows_ = next;
+        sortRows();
+        endInsertRows();
+    }
     emit sceneChanged();
     emit topChanged();
     emit topLevelChanged();

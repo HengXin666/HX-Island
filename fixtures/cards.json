@@ -6,7 +6,7 @@
       "kind": "media",
       "title": "春日影",
       "subtitle": "MyGO!!!!! · HXLoLi Studio",
-      "icon": "list-music",
+      "icon": "fixture:art-haruhikage.png",
       "progress": 0.42,
       "positionMs": 102900,
       "durationMs": 245000,
@@ -15,9 +15,24 @@
       "urgency": 1,
       "ageSec": 3,
       "actions": [
-        { "id": "prev", "label": "上一首", "icon": "skip-back", "style": "plain" },
-        { "id": "play-pause", "label": "播放 / 暂停", "icon": "play", "style": "primary" },
-        { "id": "next", "label": "下一首", "icon": "skip-forward", "style": "plain" }
+        {
+          "id": "prev",
+          "label": "上一首",
+          "icon": "skip-back",
+          "style": "plain"
+        },
+        {
+          "id": "play-pause",
+          "label": "播放 / 暂停",
+          "icon": "play",
+          "style": "primary"
+        },
+        {
+          "id": "next",
+          "label": "下一首",
+          "icon": "skip-forward",
+          "style": "plain"
+        }
       ],
       "openApp": "~/Apps/HXLoLi_Studio.AppImage"
     },
@@ -34,9 +49,23 @@
       "urgency": 0,
       "ageSec": 1,
       "actions": [
-        { "id": "toggle", "label": "系统代理", "style": "plain" },
-        { "id": "fastest", "label": "切到最快节点", "icon": "zap", "style": "plain" },
-        { "id": "diagnose", "label": "诊断", "icon": "activity", "style": "plain" }
+        {
+          "id": "toggle",
+          "label": "系统代理",
+          "style": "plain"
+        },
+        {
+          "id": "fastest",
+          "label": "切到最快节点",
+          "icon": "zap",
+          "style": "plain"
+        },
+        {
+          "id": "diagnose",
+          "label": "诊断",
+          "icon": "activity",
+          "style": "plain"
+        }
       ],
       "openApp": "~/Apps/HX-Pxy.AppImage"
     },
@@ -47,7 +76,7 @@
       "title": "香港 02",
       "subtitle": "HX-Pxy · 38 ms",
       "icon": "network",
-      "value": "↑1.2  ↓8.6 MB/s",
+      "value": "↑1.2 MB/s  ↓8.6 MB/s",
       "progress": -1,
       "active": true,
       "urgency": 1,
@@ -67,7 +96,12 @@
       "urgency": 0,
       "ageSec": 40,
       "actions": [
-        { "id": "open-panel", "label": "打开面板", "icon": "external-link", "style": "plain" }
+        {
+          "id": "open-panel",
+          "label": "打开面板",
+          "icon": "external-link",
+          "style": "plain"
+        }
       ]
     },
     {
@@ -83,7 +117,12 @@
       "urgency": 0,
       "ageSec": 120,
       "actions": [
-        { "id": "capture", "label": "现在备份", "icon": "save", "style": "plain" }
+        {
+          "id": "capture",
+          "label": "现在备份",
+          "icon": "save",
+          "style": "plain"
+        }
       ],
       "openApp": "~/Apps/HX-Hako.AppImage"
     },
@@ -99,7 +138,12 @@
       "urgency": 1,
       "ageSec": 2,
       "actions": [
-        { "id": "cancel", "label": "取消", "icon": "x", "style": "plain" }
+        {
+          "id": "cancel",
+          "label": "取消",
+          "icon": "x",
+          "style": "plain"
+        }
       ],
       "openApp": "~/Apps/HX-Hako.AppImage"
     },
@@ -117,16 +161,26 @@
       "level": 0.72,
       "ageSec": 0,
       "actions": [
-        { "id": "stop", "label": "完成", "icon": "check", "style": "primary" },
-        { "id": "cancel", "label": "取消", "icon": "x", "style": "plain" }
+        {
+          "id": "stop",
+          "label": "完成",
+          "icon": "check",
+          "style": "primary"
+        },
+        {
+          "id": "cancel",
+          "label": "取消",
+          "icon": "x",
+          "style": "plain"
+        }
       ]
     },
     {
-      "id": "archguard/home-write",
-      "provider": "dbus:org.hx.Island1.Provider.ArchGuard",
+      "id": "dbus:archguard/home-write",
+      "provider": "dbus:archguard",
       "kind": "approval",
-      "title": "写入家目录需要批准",
-      "subtitle": "HX-ArchGuard · pacman hook",
+      "title": "允许 systemd-tmpfiles 写入你的用户配置",
+      "subtitle": "HX-ArchGuard · polkit",
       "icon": "shield",
       "value": "/usr/bin/systemd-tmpfiles 想写入 ~/.config/systemd/user/hx-island.service",
       "progress": -1,
@@ -134,8 +188,41 @@
       "urgency": 2,
       "ageSec": 5,
       "actions": [
-        { "id": "deny", "label": "拒绝", "icon": "x", "style": "danger" },
-        { "id": "approve", "label": "批准", "icon": "check", "style": "primary" }
+        {
+          "id": "deny",
+          "label": "拒绝",
+          "style": "plain"
+        },
+        {
+          "id": "approve",
+          "label": "允许",
+          "style": "primary"
+        }
+      ]
+    },
+    {
+      "id": "dbus:archguard/pacman",
+      "provider": "dbus:archguard",
+      "kind": "approval",
+      "title": "以 root 运行 pacman -Rns linux-firmware",
+      "subtitle": "HX-ArchGuard · polkit · org.archlinux.pacman",
+      "icon": "shield",
+      "value": "/usr/bin/pacman -Rns linux-firmware  (由 yay 在终端 kitty 发起)",
+      "progress": -1,
+      "active": true,
+      "urgency": 3,
+      "ageSec": 5,
+      "actions": [
+        {
+          "id": "deny",
+          "label": "拒绝",
+          "style": "plain"
+        },
+        {
+          "id": "approve",
+          "label": "允许",
+          "style": "primary"
+        }
       ]
     },
     {
@@ -151,18 +238,98 @@
       "urgency": 3,
       "ageSec": 0,
       "actions": [
-        { "id": "done", "label": "喝了", "icon": "check", "style": "primary" },
-        { "id": "snooze", "label": "10 分钟后", "icon": "clock", "style": "plain" },
-        { "id": "silence", "label": "静音", "icon": "bell", "style": "plain" }
+        {
+          "id": "done",
+          "label": "喝了",
+          "icon": "check",
+          "style": "primary"
+        },
+        {
+          "id": "snooze",
+          "label": "10 分钟后",
+          "icon": "clock",
+          "style": "plain"
+        },
+        {
+          "id": "silence",
+          "label": "静音",
+          "icon": "bell",
+          "style": "plain"
+        }
       ]
     }
   ],
   "scenes": [
-    { "name": "media", "cards": ["mpris/hxloli_studio", "pxy/proxy", "webx/services", "hako/last"] },
-    { "name": "voice", "cards": ["voice/record", "mpris/hxloli_studio", "pxy/proxy"] },
-    { "name": "speed", "cards": ["pxy/speed", "pxy/proxy", "webx/services"] },
-    { "name": "approval", "cards": ["archguard/home-write", "mpris/hxloli_studio", "pxy/proxy"] },
-    { "name": "reminder", "cards": ["webx/reminder/water", "mpris/hxloli_studio", "pxy/proxy"] },
-    { "name": "backup", "cards": ["hako/capture", "hako/last"] }
+    {
+      "name": "idle",
+      "cards": [
+        "webx/services",
+        "hako/last"
+      ]
+    },
+    {
+      "name": "media",
+      "cards": [
+        "mpris/hxloli_studio",
+        "pxy/proxy",
+        "webx/services",
+        "hako/last"
+      ]
+    },
+    {
+      "name": "voice",
+      "cards": [
+        "voice/record",
+        "mpris/hxloli_studio",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "split",
+      "cards": [
+        "mpris/hxloli_studio",
+        "pxy/speed",
+        "pxy/proxy",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "speed",
+      "cards": [
+        "pxy/speed",
+        "pxy/proxy",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "approval",
+      "cards": [
+        "dbus:archguard/home-write",
+        "mpris/hxloli_studio",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "approval-high",
+      "cards": [
+        "dbus:archguard/pacman",
+        "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "reminder",
+      "cards": [
+        "webx/reminder/water",
+        "mpris/hxloli_studio",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "backup",
+      "cards": [
+        "hako/capture",
+        "hako/last"
+      ]
+    }
   ]
 }
