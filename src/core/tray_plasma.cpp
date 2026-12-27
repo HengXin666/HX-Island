@@ -47,7 +47,8 @@ QString backupScript() {
 var out = [];
 forEachTray(function (st) {
   out.push({ containment: st.id, hiddenItems: asList(st.readConfig("hiddenItems")),
-             shownItems: asList(st.readConfig("shownItems")), showAllItems: String(st.readConfig("showAllItems")) });
+             shownItems: asList(st.readConfig("shownItems")), showAllItems: String(st.readConfig("showAllItems")),
+             disabledStatusNotifiers: asList(st.readConfig("disabledStatusNotifiers")) });
 });
 print(JSON.stringify(out));
 )JS");
@@ -59,9 +60,15 @@ QString hideScript(const QStringList &ids, const QStringList &keep) {
 var n = 0;
 forEachTray(function (st) {
   var hidden = asList(st.readConfig("hiddenItems"));
-  ids.forEach(function (id) { if (keep.indexOf(id) < 0 && hidden.indexOf(id) < 0) hidden.push(id); });
+  var disabled = asList(st.readConfig("disabledStatusNotifiers"));
+  ids.forEach(function (id) {
+    if (keep.indexOf(id) >= 0) return;
+    if (hidden.indexOf(id) < 0) hidden.push(id);
+    if (disabled.indexOf(id) < 0) disabled.push(id);
+  });
   var shown = asList(st.readConfig("shownItems")).filter(function (id) { return hidden.indexOf(id) < 0; });
   st.writeConfig("hiddenItems", hidden);
+  st.writeConfig("disabledStatusNotifiers", disabled);
   st.writeConfig("shownItems", shown);
   st.writeConfig("showAllItems", false);
   st.reloadConfig();
@@ -88,12 +95,33 @@ forEachTray(function (st) {
     st.writeConfig("hiddenItems", s.hiddenItems);
     st.writeConfig("shownItems", s.shownItems);
     st.writeConfig("showAllItems", s.showAllItems === "true");
+    if (Array.isArray(s.disabledStatusNotifiers)) st.writeConfig("disabledStatusNotifiers", s.disabledStatusNotifiers);
     st.reloadConfig();
     n++;
   });
 });
 print(n);
 )JS");
+}
+
+QByteArray withDisabled(const QByteArray &backupJson, const QByteArray &liveJson) {
+    const QString key = QStringLiteral("disabledStatusNotifiers");
+    QJsonArray saved = QJsonDocument::fromJson(backupJson).array();
+    const QJsonArray live = QJsonDocument::fromJson(liveJson).array();
+    bool changed = false;
+    for (qsizetype i = 0; i < saved.size(); ++i) {
+        QJsonObject s = saved[i].toObject();
+        if (s.contains(key))
+            continue;
+        QJsonArray now;
+        for (const QJsonValue &l : live)
+            if (l.toObject().value(QStringLiteral("containment")) == s.value(QStringLiteral("containment")))
+                now = l.toObject().value(key).toArray();
+        s.insert(key, now);
+        saved[i] = s;
+        changed = true;
+    }
+    return changed ? QJsonDocument(saved).toJson(QJsonDocument::Compact) : backupJson;
 }
 
 QString backupPath() {

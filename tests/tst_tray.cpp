@@ -41,7 +41,7 @@ function panels() {
     return trays;
   } }];
 }
-function general(o) { var g = o.cfg["General"] || {}; return JSON.stringify([g.hiddenItems, g.shownItems, g.showAllItems]); }
+function general(o) { var g = o.cfg["General"] || {}; return JSON.stringify([g.hiddenItems, g.shownItems, g.showAllItems, g.disabledStatusNotifiers]); }
 )JS";
 
 QString run(QJSEngine &js, const QString &script) {
@@ -269,6 +269,7 @@ private slots:
         QVERIFY(hide.contains("org.kde.plasma.systemtray"));
         QVERIFY(hide.contains("SystrayContainmentId"));
         QVERIFY(hide.contains(R"(writeConfig("hiddenItems")"));
+        QVERIFY(hide.contains(R"(writeConfig("disabledStatusNotifiers")"));
         QVERIFY(plasma::backupScript().contains("print(JSON.stringify(out))"));
         const QByteArray backup = R"([{"containment":42,"hiddenItems":["a"],"shownItems":[],"showAllItems":"false"}])";
         const QString restore = plasma::restoreScript(backup);
@@ -279,12 +280,14 @@ private slots:
     }
 
     // Plasma 6.8: the tray applet keeps hiddenItems in its own General group (no SystrayContainmentId); older Plasma
-    // keeps them in an inner containment the applet names by SystrayContainmentId. Both are hidden, then restored
+    // keeps them in an inner containment the applet names by SystrayContainmentId. Both are hidden (disabled, so
+    // Plasma 6.4+ shows them nowhere, and hidden for older Plasma), then restored, the user's disabled list included
     void plasmaTakeoverBothLayouts() {
         QJSEngine js;
         js.evaluate(QString::fromLatin1(kFakePlasma));
         js.evaluate(QStringLiteral(R"JS(
-var applet = new Obj(137, { "General": { hiddenItems: "Fcitx5 Tray Window", knownItems: "org.kde.plasma.volume" } });
+var applet = new Obj(137, { "General": { hiddenItems: "Fcitx5 Tray Window", knownItems: "org.kde.plasma.volume",
+                                         disabledStatusNotifiers: "Discover" } });
 var old = new Obj(10, { "": { SystrayContainmentId: "11" } });
 desktops[11] = new Obj(11, { "General": { hiddenItems: ["x"], shownItems: ["steam", "TelegramDesktop"], showAllItems: true } });
 trays = [applet, old];
@@ -297,16 +300,41 @@ trays = [applet, old];
         QCOMPARE(saved[1].toObject().value("containment").toInt(), 11);
         QCOMPARE(saved[1].toObject().value("shownItems").toArray(), QJsonArray({"steam", "TelegramDesktop"}));
         QCOMPARE(saved[1].toObject().value("showAllItems").toString(), QStringLiteral("true"));
+        QCOMPARE(saved[0].toObject().value("disabledStatusNotifiers").toArray(), QJsonArray({"Discover"}));
+        QCOMPARE(saved[1].toObject().value("disabledStatusNotifiers").toArray(), QJsonArray());
 
         QCOMPARE(run(js, plasma::hideScript({"TelegramDesktop", "steam"}, {"steam"})), QStringLiteral("2"));
-        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window","TelegramDesktop"],[],false])"));
-        QCOMPARE(js.evaluate("general(desktops[11])").toString(), QStringLiteral(R"([["x","TelegramDesktop"],["steam"],false])"));
+        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window","TelegramDesktop"],[],false,["Discover","TelegramDesktop"]])"));
+        QCOMPARE(js.evaluate("general(desktops[11])").toString(), QStringLiteral(R"([["x","TelegramDesktop"],["steam"],false,["TelegramDesktop"]])"));
         QVERIFY(js.evaluate("old.cfg.General === undefined").toBool());
 
         QCOMPARE(run(js, plasma::restoreScript(backup.toUtf8())), QStringLiteral("2"));
-        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window"],[],false])"));
-        QCOMPARE(js.evaluate("general(desktops[11])").toString(), QStringLiteral(R"([["x"],["steam","TelegramDesktop"],true])"));
+        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window"],[],false,["Discover"]])"));
+        QCOMPARE(js.evaluate("general(desktops[11])").toString(), QStringLiteral(R"([["x"],["steam","TelegramDesktop"],true,[]])"));
         QCOMPARE(js.evaluate("applet.cfg.General.knownItems").toString(), QStringLiteral("org.kde.plasma.volume"));
+    }
+
+    // a backup written before disabled lists were saved: hide completes it with the list Plasma has now (still the
+    // user's own), so restore gives that list back; restoring it as it was leaves the list alone
+    void plasmaOldBackupGetsTheDisabledList() {
+        const QByteArray old = R"([{"containment":137,"hiddenItems":["Fcitx5 Tray Window"],"shownItems":[],"showAllItems":""}])";
+        const QByteArray live = R"([{"containment":137,"hiddenItems":[],"shownItems":[],"showAllItems":"","disabledStatusNotifiers":["Discover"]}])";
+        const QByteArray done = plasma::withDisabled(old, live);
+        QCOMPARE(QJsonDocument::fromJson(done).array()[0].toObject().value("disabledStatusNotifiers").toArray(), QJsonArray({"Discover"}));
+        QCOMPARE(QJsonDocument::fromJson(done).array()[0].toObject().value("hiddenItems").toArray(), QJsonArray({"Fcitx5 Tray Window"}));
+        QCOMPARE(plasma::withDisabled(done, R"([{"containment":137,"disabledStatusNotifiers":["x"]}])"), done);
+        QCOMPARE(QJsonDocument::fromJson(plasma::withDisabled(old, "[]")).array()[0].toObject().value("disabledStatusNotifiers").toArray(), QJsonArray());
+
+        QJSEngine js;
+        js.evaluate(QString::fromLatin1(kFakePlasma));
+        js.evaluate(QStringLiteral(R"JS(
+var applet = new Obj(137, { "General": { hiddenItems: ["steam"], disabledStatusNotifiers: ["steam"] } });
+trays = [applet];
+)JS"));
+        QCOMPARE(run(js, plasma::restoreScript(old)), QStringLiteral("1"));
+        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window"],[],false,["steam"]])"));
+        QCOMPARE(run(js, plasma::restoreScript(done)), QStringLiteral("1"));
+        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window"],[],false,["Discover"]])"));
     }
 
     // with no system tray the backup is an empty array, which is not a backup: nothing to restore from it
