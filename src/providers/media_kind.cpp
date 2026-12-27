@@ -4,29 +4,39 @@
 #include <QStringList>
 #include <QUrl>
 
+#include <initializer_list>
+
 namespace island {
 
 namespace {
 
-const QStringList kVideoExt{"mp4", "m4v", "mkv", "webm", "avi", "mov", "flv", "wmv", "mpg", "mpeg", "ts", "m2ts",
-                            "3gp", "ogv", "rmvb", "vob"};
-const QStringList kMusicExt{"mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "ape", "wv", "alac", "aiff",
-                            "aif", "dsf", "dff", "mka", "wma", "tta", "mid", "midi"};
+QStringList words(std::initializer_list<const char *> list) {
+    QStringList out;
+    out.reserve(int(list.size()));
+    for (const char *w : list)
+        out << QLatin1String(w);
+    return out;
+}
+
+const QStringList kVideoExt = words({"mp4", "m4v", "mkv", "webm", "avi", "mov", "flv", "wmv", "mpg", "mpeg", "ts", "m2ts",
+                            "3gp", "ogv", "rmvb", "vob"});
+const QStringList kMusicExt = words({"mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "ape", "wv", "alac", "aiff",
+                            "aif", "dsf", "dff", "mka", "wma", "tta", "mid", "midi"});
 // checked before the video sites, so music.youtube.com stays music
-const QStringList kMusicHosts{"music.youtube.com", "music.163.com", "y.qq.com", "open.spotify.com", "soundcloud.com",
+const QStringList kMusicHosts = words({"music.youtube.com", "music.163.com", "y.qq.com", "open.spotify.com", "soundcloud.com",
                               "music.apple.com", "bandcamp.com", "kugou.com", "kuwo.cn", "music.migu.cn",
-                              "tidal.com", "deezer.com"};
-const QStringList kVideoHosts{"youtube.com", "youtu.be", "bilibili.com", "b23.tv", "twitch.tv", "netflix.com",
+                              "tidal.com", "deezer.com"});
+const QStringList kVideoHosts = words({"youtube.com", "youtu.be", "bilibili.com", "b23.tv", "twitch.tv", "netflix.com",
                               "vimeo.com", "iqiyi.com", "youku.com", "v.qq.com", "douyin.com", "nicovideo.jp",
                               "primevideo.com", "disneyplus.com", "hulu.com", "crunchyroll.com", "acfun.cn",
-                              "mgtv.com", "dailymotion.com"};
+                              "mgtv.com", "dailymotion.com"});
 // player names, lower case, matched against the bus name, identity and desktop entry
-const QStringList kVideoPlayers{"mpv", "vlc", "celluloid", "totem", "haruna", "smplayer", "mplayer", "dragon",
+const QStringList kVideoPlayers = words({"mpv", "vlc", "celluloid", "totem", "haruna", "smplayer", "mplayer", "dragon",
                                 "showtime", "clapper", "kodi", "hx-miru", "hx_miru", "hxmiru", "miru", "iina",
                                 "parole", "xplayer", "glide", "io.github.celluloid", "jellyfin", "stremio",
-                                "freetube", "plex"};
-const QStringList kBrowsers{"firefox", "chromium", "chrome", "brave", "edge", "vivaldi", "opera", "librewolf",
-                            "zen", "floorp", "plasma-browser-integration", "falkon", "epiphany", "qutebrowser"};
+                                "freetube", "plex"});
+const QStringList kBrowsers = words({"firefox", "chromium", "chrome", "brave", "edge", "vivaldi", "opera", "librewolf",
+                            "zen", "floorp", "plasma-browser-integration", "falkon", "epiphany", "qutebrowser"});
 
 bool hostIn(const QString &host, const QStringList &list) {
     for (const QString &h : list)
