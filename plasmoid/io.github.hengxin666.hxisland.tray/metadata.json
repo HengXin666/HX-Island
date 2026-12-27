@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Heng_Xin" }],
+        "Category": "System Information",
+        "Description": "The tray items you use most, right on the panel; the rest one click away",
+        "Description[zh_CN]": "常用的托盘图标直接放在面板上, 其余点一下展开",
+        "Icon": "preferences-desktop-notification",
+        "Id": "io.github.hengxin666.hxisland.tray",
+        "License": "MIT",
+        "Name": "HX Tray",
+        "Name[zh_CN]": "HX 托盘",
+        "Version": "1.0.0",
+        "Website": "https://github.com/HengXin666/HX-Island"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

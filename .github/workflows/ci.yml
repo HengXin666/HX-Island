@@ -55,3 +55,26 @@ jobs:
             build/shots/*.png
             memory.txt
           if-no-files-found: ignore
+
+  plasmoid:
+    # The HX Tray widget is pure QML: its ranking tests, and a kpackagetool6 install into a throwaway root
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt and KPackage
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick kpackagetool6
+
+      - name: Ranking tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: /usr/lib/qt6/bin/qmltestrunner -input plasmoid/tests
+
+      - name: Package installs
+        run: |
+          root=$(mktemp -d)
+          kpackagetool6 --type Plasma/Applet --packageroot "$root" --install plasmoid/io.github.hengxin666.hxisland.tray
+          test -f "$root/io.github.hengxin666.hxisland.tray/contents/ui/main.qml"
