@@ -1,7 +1,9 @@
 // ExpandedView: the inside of the expanded island: a row of small app glyphs to jump between activities (and the
 // tray drawer), ONE activity laid out at a time, dots under it; wheel or swipe sideways switches. In focus mode
-// (an interrupt or an approval) only the focused card shows, with no row and no dots.
-//   ExpandedView { hub: Hub; tray: trayModel; pages: [...]; pageId: "mpris/x"; onPageRequested: id => ... }
+// (an interrupt or an approval) only the focused card shows, with no row and no dots. The pin at the end of the row
+// (or a right click / long press on a glyph) asks to keep that page: the island then always opens on it.
+//   ExpandedView { hub: Hub; tray: trayModel; pages: [...]; pageId: "mpris/x"; pinnedId: ""; onPageRequested: id => ...;
+//                  onPinRequested: id => ... }
 // pages: [{ id, card }] for cards, [{ id: "tray" }] for the drawer
 import QtQuick
 import QtQuick.Layouts
@@ -15,15 +17,17 @@ Item {
     property QtObject tray
     property var pages: []
     property string pageId: ""
+    property string pinnedId: ""
     property var focusCard: null   // non-null: focus mode
     property bool focusBusy: false // the interrupt is leaving: actions are off
-    property bool lively: false
+    property QtObject audio: null
     readonly property int index: Math.max(0, pages.findIndex(p => p.id === pageId))
     readonly property var page: focusCard ? { id: "focus", card: focusCard } : pages[index] || null
     readonly property var card: page ? page.card || null : null
     readonly property string kind: !page ? "" : page.id === "tray" ? "tray" : Island.template(card)
     readonly property bool multi: !focusCard && pages.length > 1
     signal pageRequested(string id)
+    signal pinRequested(string id) // toggles: the pinned page unpins
     signal act(var card, string actionId)
     signal menuRequested(string key, real sceneX, real sceneY)
 
@@ -92,8 +96,15 @@ Item {
                         width: 12; height: 2; radius: 1
                         color: "#ffffff"
                     }
+                    Icon { // the pinned page
+                        visible: modelData.id === root.pinnedId
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        name: "pin"; size: 9; color: Theme.brand
+                    }
                     HoverHandler { id: hover }
-                    TapHandler { onTapped: root.pageRequested(modelData.id) }
+                    TapHandler { onTapped: root.pageRequested(modelData.id); onLongPressed: root.pinRequested(modelData.id) }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.pinRequested(modelData.id) }
                 }
             }
             Item { Layout.fillWidth: true }
@@ -101,6 +112,14 @@ Item {
                 text: root.kind === "tray" ? "托盘" : ""
                 color: Qt.rgba(1, 1, 1, 0.45)
                 font.pixelSize: Theme.fontSmall
+            }
+            GlyphButton {
+                readonly property bool pinned: root.page.id === root.pinnedId
+                iconName: "pin"; size: 15
+                color: pinned ? Theme.brand : "#ffffff"
+                opacity: pinned ? 1 : 0.45
+                tip: pinned ? "取消固定" : "固定此页"
+                onClicked: root.pinRequested(root.page.id)
             }
         }
         Loader {
@@ -146,7 +165,7 @@ Item {
         onActiveChanged: if (!active && Math.abs(translation.x) > 60) root.step(translation.x < 0 ? 1 : -1)
     }
 
-    Component { id: media; MediaPage { card: root.card || ({}); hub: root.hub; lively: root.lively } }
+    Component { id: media; MediaPage { card: root.card || ({}); hub: root.hub; audio: root.audio } }
     Component { id: proxy; ProxyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }
     Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }

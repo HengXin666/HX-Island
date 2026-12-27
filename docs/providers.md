@@ -22,6 +22,7 @@
 
 - 会话总线上所有 `org.mpris.MediaPlayer2.*` (Studio 是 `org.mpris.MediaPlayer2.hxloli_studio`); 只显示 Playing / Paused 的播放器, 播放中 urgency 1, 暂停 0
 - 标题, 艺术家, 封面 (`mpris:artUrl` 原样给 icon), 时长来自 Metadata; Position 不在 PropertiesChanged 里, 所以只在 GetAll, Seeked, 以及播放状态或曲目变化后单独 Get 一次
+- `CanSeek` 且时长已知时多一个 `seek` 动作: `activate("seek:<毫秒>")` 调 `SetPosition(mpris:trackid, 微秒)`, 没有 trackid 时按当前位置换算成相对 `Seek`
 - 不推进度: 卡片带 positionMs / positionAt / rate, 界面自己外推 (contract.md)
 - 动作: previous (CanGoPrevious 时), play-pause, next (CanGoNext 时)
 - 打开完整 APP: CanRaise 就调 `Raise` (播放器本来就在跑, 不再冷启动一个 AppImage); 否则 Studio 用最新的 `~/Apps/HXLoLi_Studio*.AppImage`, 其他播放器用 DesktopEntry 对应 .desktop 的 Exec

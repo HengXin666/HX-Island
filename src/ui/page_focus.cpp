@@ -1,0 +1,196 @@
+#include "ui/page_focus.h"
+
+#include <QDateTime>
+#include <QSettings>
+
+#include <tuple>
+
+namespace island {
+
+void PageSelection::sync(const QList<PageEntry> &cards, const QStringList &extra, qint64 now) {
+    m_cards = cards;
+    m_rank.clear();
+    QStringList ids;
+    for (const auto &c : cards) {
+        m_rank.insert(c.id, c.rank);
+        ids.append(c.id);
+    }
+    QStringList order;
+    for (const auto &id : std::as_const(m_order))
+        if (m_rank.contains(id))
+            order.append(id);
+    for (const auto &id : std::as_const(ids))
+        if (!order.contains(id))
+            order.append(id);
+    for (const auto &id : extra)
+        if (!order.contains(id))
+            order.append(id);
+    m_order = order;
+    settle(now);
+}
+
+void PageSelection::choose(const QString &id, qint64 now) {
+    if (!has(id))
+        return;
+    m_mode = Mode::User;
+    m_chosen = id;
+    m_chosenGoneAt = -1;
+    if (m_open) {
+        m_page = id;
+        m_want = id;
+        m_wantGoneAt = -1;
+    }
+    settle(now);
+}
+
+void PageSelection::setPinned(const QString &id, qint64 now) {
+    m_pinned = id;
+    settle(now);
+}
+
+void PageSelection::setOpen(bool open, qint64 now) {
+    if (m_open == open)
+        return;
+    m_open = open;
+    if (open) {
+        m_page = openingPage();
+        m_want = m_page;
+        m_wantGoneAt = -1;
+    } else {
+        m_want.clear();
+    }
+    settle(now);
+}
+
+QString PageSelection::autoCompact() const {
+    QString best;
+    int bestRank = -1;
+    for (const auto &c : m_cards)
+        if (c.rank >= 0 && (bestRank < 0 || c.rank < bestRank)) {
+            best = c.id;
+            bestRank = c.rank;
+        }
+    // the activity already in the pill stays unless a strictly higher rank went live
+    if (live(m_compact) && m_rank.value(m_compact) <= bestRank)
+        return m_compact;
+    return best;
+}
+
+QString PageSelection::openingPage() const {
+    if (has(m_pinned))
+        return m_pinned;
+    if (m_mode == Mode::User && has(m_chosen))
+        return m_chosen;
+    if (has(m_compact))
+        return m_compact;
+    return m_order.value(0);
+}
+
+void PageSelection::settle(qint64 now) {
+    // a chosen page whose card is gone longer than the grace is no longer a choice
+    if (m_mode == Mode::User) {
+        if (has(m_chosen))
+            m_chosenGoneAt = -1;
+        else if (m_chosenGoneAt < 0)
+            m_chosenGoneAt = now;
+        else if (now - m_chosenGoneAt > kGraceMs) {
+            m_mode = Mode::Auto;
+            m_chosen.clear();
+            m_chosenGoneAt = -1;
+        }
+    }
+
+    if (isCard(m_pinned))
+        m_compact = m_pinned;
+    else if (m_mode == Mode::User && live(m_chosen))
+        m_compact = m_chosen;
+    else
+        m_compact = autoCompact();
+
+    if (!m_open) {
+        m_page = openingPage();
+        return;
+    }
+    // open: the page the user is on stays; a stand-in only while its card is missing, the page back when it returns
+    if (has(m_want)) {
+        m_wantGoneAt = -1;
+        m_page = m_want;
+        return;
+    }
+    if (!m_want.isEmpty()) {
+        if (m_wantGoneAt < 0)
+            m_wantGoneAt = now;
+        else if (now - m_wantGoneAt > kGraceMs)
+            m_want.clear();
+    }
+    if (!has(m_page)) {
+        m_page = openingPage();
+        if (m_want.isEmpty())
+            m_want = m_page;
+    }
+}
+
+PageFocus::PageFocus(QString settingsFile, QObject *parent) : QObject(parent), m_file(std::move(settingsFile)) {
+    m_sel.setPinned(settings()->value(QStringLiteral("island/pinnedPage")).toString(), QDateTime::currentMSecsSinceEpoch());
+}
+
+std::unique_ptr<QSettings> PageFocus::settings() const {
+    if (m_file.isEmpty())
+        return std::make_unique<QSettings>(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("HXLoLi"),
+                                           QStringLiteral("hx-island"));
+    return std::make_unique<QSettings>(m_file, QSettings::IniFormat);
+}
+
+template <typename F> void PageFocus::apply(F &&f) {
+    const auto before = std::make_tuple(m_sel.page(), m_sel.compact(), m_sel.order(), m_sel.pinned());
+    f(QDateTime::currentMSecsSinceEpoch());
+    if (before != std::make_tuple(m_sel.page(), m_sel.compact(), m_sel.order(), m_sel.pinned()))
+        emit changed();
+}
+
+void PageFocus::sync(const QVariantList &cards, const QStringList &extra) {
+    QList<PageEntry> entries;
+    entries.reserve(cards.size());
+    for (const auto &v : cards) {
+        const QVariantMap m = v.toMap();
+        entries.append({m.value(QStringLiteral("id")).toString(), m.value(QStringLiteral("rank"), -1).toInt()});
+    }
+    m_cards = entries;
+    m_extra = extra;
+    apply([&](qint64 now) { m_sel.sync(m_cards, m_extra, now); });
+}
+
+void PageFocus::choose(const QString &id) {
+    apply([&](qint64 now) { m_sel.choose(id, now); });
+}
+
+void PageFocus::pin(const QString &id) {
+    apply([&](qint64 now) { m_sel.setPinned(id, now); });
+    save();
+}
+
+void PageFocus::unpin() { pin({}); }
+
+void PageFocus::setOpen(bool open) {
+    apply([&](qint64 now) { m_sel.setOpen(open, now); });
+}
+
+void PageFocus::reset() {
+    const QString pinned = m_sel.pinned();
+    apply([&](qint64 now) {
+        m_sel = PageSelection();
+        m_sel.setPinned(pinned, now);
+        m_sel.sync(m_cards, m_extra, now);
+    });
+}
+
+void PageFocus::save() const {
+    const auto s = settings();
+    if (m_sel.pinned().isEmpty())
+        s->remove(QStringLiteral("island/pinnedPage"));
+    else
+        s->setValue(QStringLiteral("island/pinnedPage"), m_sel.pinned());
+    qInfo("[page] pinned %s", qPrintable(m_sel.pinned().isEmpty() ? QStringLiteral("(none)") : m_sel.pinned()));
+}
+
+} // namespace island

@@ -65,6 +65,9 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) 
             changed |= assign(p.title, unwrap(m.value(QStringLiteral("xesam:title"))).toString());
             changed |= assign(p.artist, toStringList(unwrap(m.value(QStringLiteral("xesam:artist")))).join(QStringLiteral(", ")));
             changed |= assign(p.artUrl, unwrap(m.value(QStringLiteral("mpris:artUrl"))).toString());
+            const QVariant track = unwrap(m.value(QStringLiteral("mpris:trackid")));
+            changed |= assign(p.trackId, track.userType() == qMetaTypeId<QDBusObjectPath>()
+                                             ? track.value<QDBusObjectPath>().path() : track.toString());
             const QVariant len = unwrap(m.value(QStringLiteral("mpris:length")));
             changed |= assign(p.lengthUs, len.isValid() ? len.toLongLong() : qint64(-1));
         } else if (k == QLatin1String("Position")) {
@@ -77,6 +80,8 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) 
             changed |= assign(p.canNext, v.toBool());
         } else if (k == QLatin1String("CanGoPrevious")) {
             changed |= assign(p.canPrev, v.toBool());
+        } else if (k == QLatin1String("CanSeek")) {
+            changed |= assign(p.canSeek, v.toBool());
         } else if (k == QLatin1String("Identity")) {
             changed |= assign(p.identity, v.toString());
         } else if (k == QLatin1String("DesktopEntry")) {
@@ -88,6 +93,20 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) 
     if (changed)
         p.updatedAt = now;
     return changed;
+}
+
+QDBusMessage mprisSeekMessage(const MprisPlayer &p, qint64 targetMs, qint64 now) {
+    const qint64 targetUs = qMax<qint64>(0, p.lengthUs >= 0 ? qMin(targetMs * 1000, p.lengthUs) : targetMs * 1000);
+    if (!p.trackId.isEmpty() && p.trackId != QLatin1String("/org/mpris/MediaPlayer2/TrackList/NoTrack")) {
+        QDBusMessage m = QDBusMessage::createMethodCall(p.service, kPath, kPlayer, QStringLiteral("SetPosition"));
+        m << QVariant::fromValue(QDBusObjectPath(p.trackId)) << targetUs;
+        return m;
+    }
+    const bool playing = p.status == QLatin1String("Playing");
+    const qint64 nowUs = p.positionUs + (playing && p.positionAt > 0 ? qint64((now - p.positionAt) * 1000 * p.rate) : 0);
+    QDBusMessage m = QDBusMessage::createMethodCall(p.service, kPath, kPlayer, QStringLiteral("Seek"));
+    m << qint64(targetUs - nowUs);
+    return m;
 }
 
 QString desktopExec(const QString &entry) {
@@ -258,6 +277,9 @@ QList<Card> MprisProvider::cards() const {
                           playing ? QStringLiteral("pause") : QStringLiteral("play"), QStringLiteral("primary")});
         if (p.canNext)
             c.actions.append({QStringLiteral("next"), QStringLiteral("下一首"), QStringLiteral("skip-forward"), QStringLiteral("plain")});
+        // the progress line takes a click or a drag: activate("seek:<ms>")
+        if (p.canSeek && p.lengthUs > 0)
+            c.actions.append({QStringLiteral("seek"), QStringLiteral("跳转"), QString(), QStringLiteral("plain")});
         out.append(c);
     }
     return out;
@@ -265,6 +287,14 @@ QList<Card> MprisProvider::cards() const {
 
 void MprisProvider::activate(const QString &cardId, const QString &actionId) {
     const QString service = serviceFor(cardId);
+    if (actionId.startsWith(QLatin1String("seek:"))) {
+        const auto it = m_players.constFind(service);
+        bool ok = false;
+        const qint64 targetMs = actionId.mid(5).toLongLong(&ok);
+        if (it != m_players.constEnd() && it->canSeek && ok)
+            m_bus.asyncCall(mprisSeekMessage(*it, targetMs, nowMs()));
+        return;
+    }
     static const QHash<QString, QString> methods{{QStringLiteral("previous"), QStringLiteral("Previous")},
                                                  {QStringLiteral("play-pause"), QStringLiteral("PlayPause")},
                                                  {QStringLiteral("next"), QStringLiteral("Next")}};

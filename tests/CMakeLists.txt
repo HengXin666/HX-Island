@@ -18,6 +18,7 @@ island_test(tst_voice)
 island_test(tst_dbus)
 island_test(tst_bootstrap fake_provider.h)
 island_test(tst_tray)
+island_test(tst_mpris)
 
 # every icon draws (providers, fixtures, fallbacks) and the app icon provider
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
@@ -26,3 +27,11 @@ target_include_directories(tst_icons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_icons PRIVATE Qt6::Quick)
 target_compile_definitions(tst_icons PRIVATE HXUI_ICONS_QML="${hxuiqt_SOURCE_DIR}/src/generated/Icons.qml"
     ISLAND_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+
+# the island never changes page by itself (selection state machine, pin persisted)
+island_test(tst_page_focus ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+target_include_directories(tst_page_focus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+# the song bars' band levels from synthetic tones and silence
+island_test(tst_spectrum ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/spectrum.cpp)
+target_include_directories(tst_spectrum PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)

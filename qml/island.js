@@ -146,14 +146,6 @@ function mmss(ms) {
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
 }
 
-// stable small number from a string (a still waveform shape per song)
-function seed(s) {
-    let h = 0
-    for (let i = 0; i < (s || "").length; ++i)
-        h = (h * 31 + s.charCodeAt(i)) % 997
-    return h
-}
-
 function action(c, part) {
     const list = c && c.actions ? c.actions : []
     for (let i = 0; i < list.length; ++i)

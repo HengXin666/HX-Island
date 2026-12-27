@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QDBusConnection>
+#include <QDBusMessage>
 #include <QHash>
 #include <QPointer>
 #include <QVariantMap>
@@ -27,12 +28,17 @@ struct MprisPlayer {
     double rate = 1.0;
     bool canNext = false;
     bool canPrev = false;
+    bool canSeek = false;
+    QString trackId; // mpris:trackid, what SetPosition names
     qint64 updatedAt = 0;
     QString launch; // cached open command
 };
 
 // Applies one a{sv} of org.mpris.MediaPlayer2.Player or org.mpris.MediaPlayer2 properties; true when something changed
 bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now);
+// The call that moves the player to targetMs: SetPosition on the current track, else a relative Seek from where the
+// player is now (position extrapolated from positionAt and rate)
+QDBusMessage mprisSeekMessage(const MprisPlayer &p, qint64 targetMs, qint64 now);
 // Exec= of <entry>.desktop from the XDG applications dirs with field codes removed, empty when not found
 QString desktopExec(const QString &entry);
 

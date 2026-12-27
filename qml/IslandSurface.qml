@@ -5,19 +5,21 @@
 //   hint      the first 2.5 s after start with nothing live: face + 灵动岛 + the time, so the island says what it is.
 //             Hovering never shows it: holding the pointer on the top edge grows the island straight from idle to
 //             expanded in one morph, with no stop at a pill size on the way
-//   compact   the top live activity, Apple's priority (hub.compact: approval > voice > reminder > media > progress;
-//             island.js liveRank), explained: face (or album art) + glyph and short label (♪ title, 需要授权, 该喝水啦,
+//   compact   one live activity, chosen by pager (PageFocus): the pinned page, else the page the user picked while
+//             it is live, else the top live activity by Apple's priority (hub.compact: approval > voice > reminder >
+//             media > progress; island.js liveRank), kept until a strictly higher one goes live. Explained: face (or album art) + glyph and short label (♪ title, 需要授权, 该喝水啦,
 //             正在听写) + the live part (song bars, level, ring). Stats and toggles never show here. A second
 //             activity as a bubble beside it only with [island] splitBubble=true
 // Expanding grows the same shape in place (top centre fixed, sideways symmetric, downward) with a small overshoot;
 // collapsing is the reverse: the content fades out (100 ms), then the shape shrinks back on the same curve, then the
 // pill's content fades in. The surface is made full size on hover (before it grows) and shrunk only after the shape
 // has settled, so no resize is ever visible.
-//   expanded  hover 300 ms or click: 420 px wide, one activity at a time, glyph row + dots, the tray drawer
+//   expanded  hover 300 ms or click: 420 px wide, one activity at a time, glyph row + dots, the tray drawer. The page
+//             is pager.page: it changes only by the user's hand (tap, wheel, swipe), never by a card update
 //   focus     an interrupt (urgency 3, every screen: the water reminder, a high-risk approval) or an approval
 //             (urgency >= 2): expanded on that card alone until it is answered
 // Only the shape and its content move, nothing animates while idle.
-//   IslandSurface { hub: Hub; tray: trayModel; controller: reminderController; settings: {...} }
+//   IslandSurface { hub: Hub; pager: pageFocus; tray: trayModel; controller: reminderController; settings: {...} }
 // C++ reads inputRect, wantLarge and expanded (src/ui/surface_window.h)
 import QtQuick
 import HxUi
@@ -26,8 +28,10 @@ import "island.js" as Island
 Item {
     id: root
     required property QtObject hub
+    required property QtObject pager // PageFocus (src/ui/page_focus.h), one for every screen
     property QtObject tray: null
     property QtObject controller: null
+    property QtObject audio: null    // AudioLevels (src/ui/audio_levels.h): the song bars' real levels
     property var settings: ({})
     property string forcedState: "" // shots: idle | compact | expanded | focus
     property string forcedPage: ""  // shots: card id or "tray"
@@ -35,7 +39,6 @@ Item {
     // px above the pill inside the surface: (panel - pillH) / 2 centres it in the panel strip (settings.pillTop)
     property int pad: settings.pillTop !== undefined ? settings.pillTop : 7
     property string mode: "rest"    // rest | expanded (what the pointer asked for)
-    property string pageId: ""
     property int rev: 0
     property bool holdOpen: false   // collapsing: the shape keeps its open size while the content fades out
     property real heldH: 0          // that size: the page under the fading content may still change (an answered
@@ -47,7 +50,6 @@ Item {
     readonly property int pillH: 36 // = ScreenManager::kPillHeight
     readonly property bool alwaysShowPill: !!settings.alwaysShowPill
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
-    readonly property bool lively: !!settings.livelyBars
 
     // the hub's rows as live model objects (a level change updates only what reads it)
     Instantiator {
@@ -72,18 +74,23 @@ Item {
     }
     readonly property var compactKinds: hub && hub.compact !== undefined ? hub.compact : Island.compactDefault
     readonly property var live: Island.liveCards(cards, compactKinds)
+    readonly property var cardById: {
+        const m = {}
+        for (const c of cards)
+            m[c.id] = c
+        return m
+    }
+    // re-evaluated when a card's kind, activity or urgency changes, not only when rows come and go
+    readonly property var pagerInput: cards.map(c => ({ id: c.id, rank: Island.liveRank(c, compactKinds) }))
+    onPagerInputChanged: pager.sync(pagerInput, tray ? ["tray"] : [])
     readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
     readonly property var approval: cards.find(c => c.kind === "approval" && c.urgency >= 2) || null
     readonly property var focusCard: interrupt && !leaving ? interrupt : approval
-    readonly property var main: live.length ? live[0] : null
-    readonly property var second: live.length > 1 ? live[1] : null
-    readonly property var pages: {
-        const p = cards.map(c => ({ id: c.id, card: c }))
-        if (tray)
-            p.push({ id: "tray" })
-        return p
-    }
+    readonly property var main: cardById[pager.compact] || null
+    readonly property var second: live.find(c => c !== main) || null
+    readonly property var pages: pager.order.filter(id => id === "tray" || cardById[id])
+                                            .map(id => id === "tray" ? { id: id } : { id: id, card: cardById[id] })
     readonly property var pinned: tray ? tray.pinned : []
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
@@ -102,18 +109,23 @@ Item {
     // is back at pill size; the small surface is the panel strip, which holds every pill-sized morph (hint, compact,
     // idle, the bubble)
     readonly property bool wantLarge: open || closing || menu.opened || hover.hovered
+    // open: the tallest the shape has been since it opened, so a shorter page picked from the glyph row does not
+    // shrink the shape out from under the pointer and collapse the island
+    property real openPeakH: 0
     readonly property rect inputRect: menu.opened ? Qt.rect(0, 0, width, height)
         : hiddenIdle ? Qt.rect(width / 2 - 80, 0, 160, 4) // the screen's top edge only: the panel stays clickable
         // from the screen's top edge down, so the pointer that opened it from the edge keeps it open
         : split ? Qt.rect(shell.x, 0, bubble.x + bubble.width - shell.x, shell.y + shell.height)
-        : Qt.rect(shell.x, 0, shell.width, shell.y + shell.height)
+        : Qt.rect(shell.x, 0, shell.width, shell.y + Math.max(shell.height, open ? openPeakH : 0))
 
     implicitWidth: 480
     implicitHeight: 640
 
+    // id "": the page pager opens on (the pinned one, the user's last pick, or what the pill shows)
     function expandTo(id) {
-        pageId = id !== "" ? id : main ? main.id : cards.length ? cards[0].id : "tray"
         mode = "expanded"
+        if (id !== "")
+            pager.choose(id)
     }
     function act(card, actionId) {
         if (interrupt && card.id === interrupt.id)
@@ -123,6 +135,8 @@ Item {
     }
     // collapse: fade the content out, then let the shape shrink (bigShape false), then drop the content
     onOpenChanged: {
+        pager.setOpen(open)
+        openPeakH = 0
         if (open) {
             outro.stop()
             holdOpen = false
@@ -172,14 +186,17 @@ Item {
     }
     Timer { id: introTimer; interval: 2500; onTriggered: root.introHint = false }
     Component.onCompleted: {
-        if (open)
+        if (open) {
+            pager.setOpen(true)
             openPages()
+        }
         if (forcedState !== "")
             return
         hintTime = Qt.formatTime(new Date(), "hh:mm")
         introHint = true
         introTimer.start()
     }
+    Component.onDestruction: if (open) pager.setOpen(false)
     focus: true
     Keys.onEscapePressed: if (open && !focusCard) mode = "rest" // keyboard only reaches the island while it is open
 
@@ -236,6 +253,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
         targetWidth: root.bigShape ? 420 : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
         radius: root.bigShape ? 34 : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
@@ -286,7 +304,7 @@ Item {
             CompactSlot {
                 id: trail
                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                card: root.main; role: "trailing"; lively: root.lively
+                card: root.main; role: "trailing"; audio: root.audio; shown: compact.visible
             }
         }
         Loader {
@@ -298,11 +316,13 @@ Item {
                 hub: root.hub
                 tray: root.tray
                 pages: root.pages
-                pageId: root.forcedPage !== "" ? root.forcedPage : root.pageId
+                pageId: root.forcedPage !== "" ? root.forcedPage : root.pager.page
+                pinnedId: root.pager.pinned
                 focusCard: root.shown === "focus" ? root.focusCard : null
                 focusBusy: root.leaving
-                lively: root.lively
-                onPageRequested: id => root.pageId = id
+                audio: root.audio
+                onPageRequested: id => root.pager.choose(id)
+                onPinRequested: id => id === root.pager.pinned ? root.pager.unpin() : root.pager.pin(id)
                 onAct: (card, id) => root.act(card, id)
                 onMenuRequested: (key, x, y) => root.openTrayMenu(key, x, y)
             }
