@@ -22,6 +22,17 @@ private:
     std::function<void(const QVariantMap &)> fn_;
 };
 
+class IdRelay : public QObject {
+    Q_OBJECT
+public:
+    IdRelay(QObject *parent, std::function<void(const QString &)> fn) : QObject(parent), fn_(std::move(fn)) {}
+public slots:
+    void onId(const QString &id) { fn_(id); }
+
+private:
+    std::function<void(const QString &)> fn_;
+};
+
 class PropertyRelay : public QObject {
     Q_OBJECT
 public:
@@ -65,6 +76,18 @@ bool onInterrupt(QObject *hub, QObject *context, std::function<void(const QVaria
     }
     qWarning("[hub] no interrupt(card) signal: reminders will not drop");
     return false;
+}
+
+void onInterruptEnded(QObject *hub, QObject *context, std::function<void(const QString &)> fn) {
+    if (!hub)
+        return;
+    const QMetaObject *mo = hub->metaObject();
+    const int i = mo->indexOfSignal("interruptEnded(QString)");
+    if (i < 0)
+        return;
+    auto *relay = new IdRelay(context, std::move(fn));
+    const QMetaObject *rmo = relay->metaObject();
+    QObject::connect(hub, mo->method(i), relay, rmo->method(rmo->indexOfSlot("onId(QString)")));
 }
 
 void onActiveOutput(QObject *hub, QObject *context, std::function<void(const QString &)> fn) {

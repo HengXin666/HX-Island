@@ -38,4 +38,12 @@ void ReminderController::act(const QString &actionId) {
     exitTimer_.start();
 }
 
+void ReminderController::drop(const QString &cardId) {
+    if (!showing() || leaving_ || card_.value(QStringLiteral("id")).toString() != cardId)
+        return;
+    leaving_ = true;
+    emit leavingChanged();
+    exitTimer_.start();
+}
+
 } // namespace island

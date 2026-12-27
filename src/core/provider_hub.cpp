@@ -312,6 +312,9 @@ void ProviderHub::emitInterrupts() {
         if (!m_interrupted.contains(c.id))
             emit interrupt(c.toVariantMap());
     }
+    for (const QString &id : std::as_const(m_interrupted))
+        if (!now.contains(id))
+            emit interruptEnded(id);
     m_interrupted = now;
 }
 
