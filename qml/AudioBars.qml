@@ -2,13 +2,14 @@
 // (AudioLevels, PipeWire). Asks for levels only while the song plays and the bars are on screen; draws nothing when
 // there are none (no PipeWire, the stream not up yet), still dots while the output is silent. No easing: the levels
 // already rise at once and fall smoothly, so each frame is drawn once and nothing animates between them.
-//   AudioBars { audio: audioLevels; playing: card.active; shown: compact.visible; maxHeight: 15 }
+//   AudioBars { audio: audioLevels; source: card.id; playing: card.active; shown: compact.visible; maxHeight: 15 }
 import QtQuick
 import HxUi
 
 Item {
     id: root
     property QtObject audio: null
+    property string source: "" // the song's card id: the bars listen to the output that player plays to
     property bool playing: false
     property bool shown: true
     property int barWidth: 3
@@ -22,8 +23,9 @@ Item {
     implicitWidth: visible ? count * barWidth + Math.max(0, count - 1) * gap : 0
     implicitHeight: maxHeight
 
-    onWantedChanged: if (audio) audio.request(root, wanted)
-    Component.onCompleted: if (wanted) audio.request(root, true)
+    onWantedChanged: if (audio) audio.request(root, wanted, source)
+    onSourceChanged: if (wanted) audio.request(root, true, source)
+    Component.onCompleted: if (wanted) audio.request(root, true, source)
     Component.onDestruction: if (audio) audio.request(root, false)
 
     Row {

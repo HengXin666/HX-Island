@@ -36,3 +36,36 @@ target_include_directories(tst_page_focus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 # the song bars' band levels from synthetic tones and silence
 island_test(tst_spectrum ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/spectrum.cpp)
 target_include_directories(tst_spectrum PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+# the song's play / pause button clicked through the real island against a fake MPRIS player on a private bus.
+# The island's QML is loaded from a plain copy of the module (no qrc), built from the same files as the app's
+find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
+set(_islandqml ${CMAKE_CURRENT_BINARY_DIR}/qml/IslandUi)
+set(_qmldir "module IslandUi\n")
+set(_copies)
+foreach(f ${ISLAND_QML})
+    get_filename_component(n ${f} NAME)
+    get_filename_component(t ${f} NAME_WE)
+    if(n MATCHES "\\.qml$")
+        string(APPEND _qmldir "${t} 1.0 ${n}\n")
+    endif()
+    add_custom_command(OUTPUT ${_islandqml}/${n} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${f} ${_islandqml}/${n}
+        DEPENDS ${f} VERBATIM)
+    list(APPEND _copies ${_islandqml}/${n})
+endforeach()
+add_custom_command(OUTPUT ${_islandqml}/face.png
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/../assets/face-128.png ${_islandqml}/face.png
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../assets/face-128.png VERBATIM)
+list(APPEND _copies ${_islandqml}/face.png)
+file(WRITE ${_islandqml}/qmldir "${_qmldir}")
+add_custom_target(tst_media_click_qml DEPENDS ${_copies})
+island_test(tst_media_click ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+add_dependencies(tst_media_click tst_media_click_qml)
+target_include_directories(tst_media_click PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_media_click PRIVATE Qt6::Quick Qt6::DBus)
+hxui_link(tst_media_click)
+target_compile_definitions(tst_media_click PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
+
+# the song bars listen to the output the playing player is routed to
+island_test(tst_audio_route ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/audio_route.cpp)
+target_include_directories(tst_audio_route PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)

@@ -4,7 +4,14 @@
 #include <QMetaObject>
 
 #include <algorithm>
+#include <atomic>
 
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+
+#include "ui/audio_route.h"
 #include "ui/spectrum.h"
 
 #ifdef HAS_PIPEWIRE
@@ -24,10 +31,23 @@ constexpr int kLogForMs = 3000;   // the first seconds of each run are logged on
 struct AudioLevels::Stream {
     AudioLevels *owner;
     pw_thread_loop *loop = nullptr;
+    pw_context *context = nullptr;
+    pw_core *core = nullptr;
+    pw_registry *registry = nullptr;
     pw_stream *stream = nullptr;
-    spa_hook listener{};
+    spa_hook coreListener{};
+    spa_hook registryListener{};
+    spa_hook streamListener{};
+    spa_source *retarget = nullptr;
+    int syncSeq = 0;
+    bool ready = false; // the registry's first dump is in: the player's route is known
+    // the loop thread's own copies, guarded by the loop lock
+    PwGraph graph;
+    PlayerHint player;
+    QString target; // the sink whose monitor the stream captures, empty for the default output
     Spectrum spectrum{kRate};
     bool announced = false;
+    std::atomic<int> buffers{0};
 
     explicit Stream(AudioLevels *o) : owner(o) {}
 
@@ -36,6 +56,7 @@ struct AudioLevels::Stream {
         pw_buffer *b = pw_stream_dequeue_buffer(s->stream);
         if (!b)
             return;
+        s->buffers.fetch_add(1, std::memory_order_relaxed);
         const spa_data &d = b->buffer->datas[0];
         if (d.data && d.chunk) {
             const uint32_t offset = std::min(d.chunk->offset, d.maxsize);
@@ -67,12 +88,67 @@ struct AudioLevels::Stream {
         }
     }
 
-    bool open() {
-        static const bool inited = [] {
-            pw_init(nullptr, nullptr);
-            return true;
-        }();
-        Q_UNUSED(inited);
+    static void onGlobal(void *data, uint32_t id, uint32_t, const char *type, uint32_t, const spa_dict *props) {
+        auto *s = static_cast<Stream *>(data);
+        const auto get = [props](const char *k) {
+            const char *v = props ? spa_dict_lookup(props, k) : nullptr;
+            return v ? QString::fromUtf8(v) : QString();
+        };
+        if (qstrcmp(type, PW_TYPE_INTERFACE_Node) == 0)
+            s->graph.nodes.insert(id, {get(PW_KEY_MEDIA_CLASS), get(PW_KEY_NODE_NAME), get(PW_KEY_APP_NAME),
+                                       get(PW_KEY_CLIENT_ID).toUInt()});
+        else if (qstrcmp(type, PW_TYPE_INTERFACE_Client) == 0)
+            s->graph.clients.insert(id, {get(PW_KEY_SEC_PID).toLongLong(), get(PW_KEY_APP_NAME)});
+        else if (qstrcmp(type, PW_TYPE_INTERFACE_Link) == 0)
+            s->graph.links.insert(id, {get(PW_KEY_LINK_OUTPUT_NODE).toUInt(), get(PW_KEY_LINK_INPUT_NODE).toUInt()});
+        else
+            return;
+        s->changed();
+    }
+
+    static void onGlobalRemove(void *data, uint32_t id) {
+        auto *s = static_cast<Stream *>(data);
+        if (s->graph.nodes.remove(id) + s->graph.clients.remove(id) + s->graph.links.remove(id))
+            s->changed();
+    }
+
+    static void onDone(void *data, uint32_t id, int seq) {
+        auto *s = static_cast<Stream *>(data);
+        if (id == PW_ID_CORE && seq == s->syncSeq && !s->ready) {
+            s->ready = true;
+            s->changed();
+        }
+    }
+
+    void changed() {
+        if (ready && retarget)
+            pw_loop_signal_event(pw_thread_loop_get_loop(loop), retarget);
+    }
+
+    // runs on the loop thread once per batch of graph changes: (re)connect to the monitor of the player's output
+    static void onRetarget(void *data, uint64_t) {
+        auto *s = static_cast<Stream *>(data);
+        const QString sink = routedSink(s->graph, s->player);
+        // a player between two links (moving, or a new stream per track) keeps the output it was last heard on
+        if (s->stream && (sink == s->target || sink.isEmpty()))
+            return;
+        const bool first = !s->stream;
+        s->target = sink;
+        if (!s->connect()) {
+            QMetaObject::invokeMethod(s->owner, [o = s->owner] { o->failed(); }, Qt::QueuedConnection);
+            return;
+        }
+        const QByteArray what = sink.isEmpty() ? QByteArrayLiteral("default output") : sink.toUtf8();
+        qInfo("[levels] %s monitor of %s (player %s pid %lld)", first ? "listening to" : "output changed: now",
+              what.constData(), qPrintable(s->player.name), static_cast<long long>(s->player.pid));
+    }
+
+    bool connect() {
+        if (stream) {
+            spa_hook_remove(&streamListener);
+            pw_stream_destroy(stream);
+            stream = nullptr;
+        }
         static const pw_stream_events events = [] {
             pw_stream_events e{};
             e.version = PW_VERSION_STREAM_EVENTS;
@@ -80,32 +156,74 @@ struct AudioLevels::Stream {
             e.process = &Stream::onProcess;
             return e;
         }();
-        loop = pw_thread_loop_new("hx-island-levels", nullptr);
-        if (!loop)
-            return false;
         pw_properties *props = pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture",
                                                  PW_KEY_STREAM_CAPTURE_SINK, "true", PW_KEY_NODE_PASSIVE, "true",
                                                  PW_KEY_NODE_NAME, "hx-island-levels", PW_KEY_NODE_DESCRIPTION,
                                                  "HX-Island song bars", PW_KEY_APP_NAME, "HX-Island",
                                                  PW_KEY_NODE_LATENCY, "1024/48000", nullptr);
+        if (!target.isEmpty())
+            pw_properties_set(props, PW_KEY_TARGET_OBJECT, target.toUtf8().constData());
+        stream = pw_stream_new(core, "hx-island-levels", props);
+        if (!stream)
+            return false;
+        pw_stream_add_listener(stream, &streamListener, &events, this);
+        uint8_t buffer[512];
+        spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+        spa_audio_info_raw info{};
+        info.format = SPA_AUDIO_FORMAT_F32;
+        info.rate = kRate;
+        info.channels = 1; // PipeWire mixes the output down for us
+        info.position[0] = SPA_AUDIO_CHANNEL_MONO;
+        const spa_pod *params[1] = {spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &info)};
+        return pw_stream_connect(stream, PW_DIRECTION_INPUT, PW_ID_ANY,
+                                 pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params, 1) == 0;
+    }
+
+    bool open(const PlayerHint &hint) {
+        static const bool inited = [] {
+            pw_init(nullptr, nullptr);
+            return true;
+        }();
+        Q_UNUSED(inited);
+        static const pw_core_events coreEvents = [] {
+            pw_core_events e{};
+            e.version = PW_VERSION_CORE_EVENTS;
+            e.done = &Stream::onDone;
+            return e;
+        }();
+        static const pw_registry_events registryEvents = [] {
+            pw_registry_events e{};
+            e.version = PW_VERSION_REGISTRY_EVENTS;
+            e.global = &Stream::onGlobal;
+            e.global_remove = &Stream::onGlobalRemove;
+            return e;
+        }();
+        loop = pw_thread_loop_new("hx-island-levels", nullptr);
+        if (!loop)
+            return false;
+        player = hint;
         pw_thread_loop_lock(loop);
-        stream = pw_stream_new_simple(pw_thread_loop_get_loop(loop), "hx-island-levels", props, &events, this);
-        bool ok = stream != nullptr;
+        context = pw_context_new(pw_thread_loop_get_loop(loop), nullptr, 0);
+        core = context ? pw_context_connect(context, nullptr, 0) : nullptr;
+        bool ok = core != nullptr;
         if (ok) {
-            uint8_t buffer[512];
-            spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
-            spa_audio_info_raw info{};
-            info.format = SPA_AUDIO_FORMAT_F32;
-            info.rate = kRate;
-            info.channels = 1; // PipeWire mixes the output down for us
-            info.position[0] = SPA_AUDIO_CHANNEL_MONO;
-            const spa_pod *params[1] = {spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &info)};
-            ok = pw_stream_connect(stream, PW_DIRECTION_INPUT, PW_ID_ANY,
-                                   pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params,
-                                   1) == 0;
+            retarget = pw_loop_add_event(pw_thread_loop_get_loop(loop), &Stream::onRetarget, this);
+            pw_core_add_listener(core, &coreListener, &coreEvents, this);
+            registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
+            pw_registry_add_listener(registry, &registryListener, &registryEvents, this);
+            syncSeq = pw_core_sync(core, PW_ID_CORE, 0);
         }
         pw_thread_loop_unlock(loop);
         return ok && pw_thread_loop_start(loop) == 0;
+    }
+
+    void setPlayer(const PlayerHint &hint) {
+        pw_thread_loop_lock(loop);
+        if (!(player == hint)) {
+            player = hint;
+            changed();
+        }
+        pw_thread_loop_unlock(loop);
     }
 
     ~Stream() {
@@ -113,6 +231,14 @@ struct AudioLevels::Stream {
             pw_thread_loop_stop(loop);
         if (stream)
             pw_stream_destroy(stream);
+        if (registry)
+            pw_proxy_destroy(reinterpret_cast<pw_proxy *>(registry));
+        if (retarget)
+            pw_loop_destroy_source(pw_thread_loop_get_loop(loop), retarget);
+        if (core)
+            pw_core_disconnect(core);
+        if (context)
+            pw_context_destroy(context);
         if (loop)
             pw_thread_loop_destroy(loop);
     }
@@ -120,7 +246,9 @@ struct AudioLevels::Stream {
 #else
 struct AudioLevels::Stream {
     explicit Stream(AudioLevels *) {}
-    bool open() { return false; }
+    bool open(const PlayerHint &) { return false; }
+    void setPlayer(const PlayerHint &) {}
+    std::atomic<int> buffers{0};
 };
 #endif
 
@@ -132,19 +260,46 @@ AudioLevels::AudioLevels(QObject *parent) : QObject(parent), m_bands(Spectrum::k
 
 AudioLevels::~AudioLevels() = default;
 
-void AudioLevels::request(QObject *viewer, bool on) {
+void AudioLevels::request(QObject *viewer, bool on, const QString &source) {
     if (!viewer)
         return;
-    if (on && !m_viewers.contains(viewer)) {
-        m_viewers.insert(viewer);
-        connect(viewer, &QObject::destroyed, this, [this, viewer] {
-            m_viewers.remove(viewer);
-            sync();
-        });
-    } else if (!on && m_viewers.remove(viewer)) {
+    if (on) {
+        if (!m_viewers.contains(viewer))
+            connect(viewer, &QObject::destroyed, this, [this, viewer] {
+                m_viewers.remove(viewer);
+                sync();
+            });
+        m_viewers.insert(viewer, source);
+        lookUpPlayer(source);
+    } else if (m_viewers.remove(viewer)) {
         disconnect(viewer, &QObject::destroyed, this, nullptr);
     }
     sync();
+}
+
+// "mpris/<name>" -> the player's pid on the session bus, so the stream follows the output that player plays to
+void AudioLevels::lookUpPlayer(const QString &source) {
+    const QString name = source.startsWith(QLatin1String("mpris/")) ? source.mid(6) : QString();
+    if (name == m_player.name)
+        return;
+    m_player = {0, name};
+    if (m_stream)
+        m_stream->setPlayer(m_player);
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (name.isEmpty() || !bus.isConnected())
+        return;
+    auto *w = new QDBusPendingCallWatcher(
+        bus.interface()->asyncCall(QStringLiteral("GetConnectionUnixProcessID"), QStringLiteral("org.mpris.MediaPlayer2.") + name),
+        this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, name](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<uint> reply = *call;
+        if (reply.isError() || m_player.name != name)
+            return;
+        m_player.pid = reply.value();
+        if (m_stream)
+            m_stream->setPlayer(m_player);
+    });
 }
 
 void AudioLevels::sync() {
@@ -160,7 +315,7 @@ void AudioLevels::sync() {
 
 void AudioLevels::start() {
     auto s = std::make_unique<Stream>(this);
-    if (!s->open()) {
+    if (!s->open(m_player)) {
 #ifdef HAS_PIPEWIRE
         qWarning("[levels] no PipeWire: song bars hidden");
 #else
@@ -171,15 +326,17 @@ void AudioLevels::start() {
     m_stream = std::move(s);
     m_startedAt = m_lastLog = QDateTime::currentMSecsSinceEpoch();
     m_frames = 0;
-    qInfo("[levels] start: default output monitor, %d bands", Spectrum::kBands);
+    qInfo("[levels] start: %d bands", Spectrum::kBands);
 }
 
 void AudioLevels::stop() {
     if (!m_stream)
         return;
+    const int buffers = m_stream->buffers.load();
     m_stream.reset();
     const double secs = (QDateTime::currentMSecsSinceEpoch() - m_startedAt) / 1000.0;
-    qInfo("[levels] stop after %.1f s, %d frames drawn", secs, m_frames);
+    // no buffers: the stream never got linked to an output; buffers but no frames: the output was silent
+    qInfo("[levels] stop after %.1f s, %d buffers, %d frames drawn", secs, buffers, m_frames);
     m_bands = QList<qreal>(Spectrum::kBands, 0.0);
     emit bandsChanged();
     if (m_audible) {

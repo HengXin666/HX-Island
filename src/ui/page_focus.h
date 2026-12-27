@@ -72,10 +72,11 @@ private:
 
 class PageFocus : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString page READ page NOTIFY changed)
-    Q_PROPERTY(QString compact READ compact NOTIFY changed)
-    Q_PROPERTY(QStringList order READ order NOTIFY changed)
-    Q_PROPERTY(QString pinned READ pinned NOTIFY changed)
+    // one signal each, sent only when that value moved; compactChanged comes from the event loop (apply())
+    Q_PROPERTY(QString page READ page NOTIFY pageChanged)
+    Q_PROPERTY(QString compact READ compact NOTIFY compactChanged)
+    Q_PROPERTY(QStringList order READ order NOTIFY orderChanged)
+    Q_PROPERTY(QString pinned READ pinned NOTIFY pinnedChanged)
 public:
     // settingsFile empty: hx-island.conf in the user's config dir
     explicit PageFocus(QString settingsFile = {}, QObject *parent = nullptr);
@@ -94,7 +95,10 @@ public:
     Q_INVOKABLE void reset(); // screenshots: every shot starts with nothing chosen (the pin is kept)
 
 signals:
-    void changed();
+    void pageChanged();
+    void compactChanged();
+    void orderChanged();
+    void pinnedChanged();
 
 private:
     template <typename F> void apply(F &&f);
@@ -105,6 +109,7 @@ private:
     PageSelection m_sel;
     QList<PageEntry> m_cards;
     QStringList m_extra;
+    bool m_compactPending = false;
 };
 
 } // namespace island

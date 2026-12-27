@@ -2,7 +2,8 @@
 # Builds dist/HX-Island-<version>-<arch>.AppImage and dist/SHA256SUMS: hx-island (Release, real hub) linked against
 # LayerShellQt 6.6 built from source for the bundled Qt (>= 6.10) (packaging/build-layershellqt.sh), Qt deployed by linuxdeploy +
 # linuxdeploy-plugin-qt (Quick, QuickControls2 Basic, DBus, Network, wayland/xcb/offscreen platforms), the wayland
-# shell integrations (xdg-shell and LayerShellQt's layer-shell) copied by hand, packed by appimagetool.
+# shell integrations (xdg-shell and LayerShellQt's layer-shell) copied by hand, packed by appimagetool. The song bars
+# link libpipewire-0.3 from the host (never bundled: the client library must match the host's daemon and SPA plugins).
 # Tools are pinned and sha256-checked (same releases as HX-Hako's gui/packaging/build-appimage.sh).
 #
 # Environment:
@@ -158,6 +159,7 @@ main() {
     fi
 
     log "hx-island ${VERSION} (Release) against Qt $("${qmake}" -query QT_VERSION)"
+    pkg-config --exists libpipewire-0.3 || die "libpipewire-0.3 development files missing: the song bars would be hidden"
     cmake -S "${ROOT}" -B "${BUILD_DIR}/qt" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
         -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_PREFIX_PATH="${prefix_path}" \
         ${lsq_prefix:+-DLayerShellQt_DIR="${lsq_prefix}/lib/cmake/LayerShellQt"} \
@@ -204,6 +206,7 @@ main() {
             --desktop-file "${HERE}/hx-island.desktop" \
             --icon-file "${ROOT}/assets/hx-island.png" \
             --custom-apprun "${HERE}/AppRun" \
+            --exclude-library 'libpipewire-0.3.so*' \
             --plugin qt
     )
     deploy_wayland_integrations "${plugdir}" "${qt_libs}" "${lsq_plugin}"

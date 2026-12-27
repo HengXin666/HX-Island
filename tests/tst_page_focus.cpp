@@ -141,7 +141,7 @@ private slots:
         {
             PageFocus f(file);
             f.sync({QVariantMap{{"id", "pxy/proxy"}, {"rank", -1}}}, tray);
-            QSignalSpy spy(&f, &PageFocus::changed);
+            QSignalSpy spy(&f, &PageFocus::pinnedChanged);
             f.pin(QStringLiteral("pxy/proxy"));
             QCOMPARE(spy.count(), 1);
         }
@@ -159,9 +159,26 @@ private slots:
         PageFocus f(dir.filePath(QStringLiteral("hx-island.conf")));
         const QVariantList list{QVariantMap{{"id", "mpris/a"}, {"rank", kMedia}}};
         f.sync(list, tray);
-        QSignalSpy spy(&f, &PageFocus::changed);
+        QSignalSpy page(&f, &PageFocus::pageChanged), compact(&f, &PageFocus::compactChanged),
+            order(&f, &PageFocus::orderChanged), pinned(&f, &PageFocus::pinnedChanged);
         f.sync(list, tray);
-        QCOMPARE(spy.count(), 0);
+        QCOMPARE(page.count() + compact.count() + order.count() + pinned.count(), 0);
+    }
+
+    // the pill's card is announced from the event loop, once, never from inside the call that moved it:
+    // IslandSurface's `shown` reads it and calls setOpen when it changes (it was a binding loop)
+    void compactIsAnnouncedLater() {
+        QTemporaryDir dir;
+        PageFocus f(dir.filePath(QStringLiteral("hx-island.conf")));
+        QSignalSpy page(&f, &PageFocus::pageChanged), compact(&f, &PageFocus::compactChanged);
+        f.sync({QVariantMap{{"id", "mpris/a"}, {"rank", kMedia}}}, tray);
+        f.sync({QVariantMap{{"id", "mpris/a"}, {"rank", kMedia}}, QVariantMap{{"id", "hako/job"}, {"rank", 0}}}, tray);
+        QCOMPARE(f.compact(), QStringLiteral("hako/job"));
+        QCOMPARE(compact.count(), 0);
+        QCOMPARE(page.count(), 2);
+        QTRY_COMPARE(compact.count(), 1);
+        f.setOpen(true);
+        QCOMPARE(f.page(), QStringLiteral("hako/job"));
     }
 };
 
