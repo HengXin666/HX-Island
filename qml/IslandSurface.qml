@@ -348,6 +348,7 @@ Item {
                 onPageRequested: id => root.pager.choose(id)
                 onPinRequested: id => id === root.pager.pinned ? root.pager.unpin() : root.pager.pin(id)
                 onAct: (card, id) => root.act(card, id)
+                onAnswer: (card, text) => root.hub.answer(card.id, text)
                 onMenuRequested: (key, x, y) => root.openTrayMenu(key, x, y)
             }
         }

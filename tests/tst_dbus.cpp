@@ -1,9 +1,37 @@
-// dbus: Cards() JSON parsing, remote id prefixing, Push() cards with expiry, all without a bus
+// dbus: Cards() JSON parsing, remote id prefixing, Push() cards with expiry without a bus; Features() and the
+// approval input's Answer through a private dbus-daemon
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QDBusUnixFileDescriptor>
+#include <QProcess>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTest>
+#include <unistd.h>
 
 #include "core/card.h"
 #include "providers/dbus_provider.h"
+
+// an app on the bus with one approval card that asks for a password
+class FakeApp : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.hx.Island1.Provider")
+public slots:
+    Q_SCRIPTABLE QString Cards() {
+        return R"([{"id":"c1","kind":"approval","urgency":2,"input":{"prompt":"密码:","secret":true}}])";
+    }
+    Q_SCRIPTABLE void Activate(const QString &, const QString &) {}
+    Q_SCRIPTABLE void Answer(const QString &cardId, const QDBusUnixFileDescriptor &fd) {
+        char buf[64] = {};
+        const ssize_t n = ::read(fd.fileDescriptor(), buf, sizeof buf - 1);
+        answered = cardId + QLatin1Char('=') + QString::fromUtf8(buf, n > 0 ? int(n) : 0);
+    }
+signals:
+    Q_SCRIPTABLE void Changed();
+
+public:
+    QString answered;
+};
 
 class TstDbus : public QObject {
     Q_OBJECT
@@ -45,6 +73,50 @@ private slots:
         QCOMPARE(c.updatedAt, qint64(42));
         QCOMPARE(c.actions.size(), 1);
         QCOMPARE(c.actions[0].id, QString("dismiss"));
+    }
+
+    void inputOnlyOnApprovals() {
+        const auto cards = island::cardsFromJson(
+            R"([{"id":"a","kind":"approval","input":{"prompt":"密码:","secret":true}},{"id":"s","input":{"prompt":"x"}}])");
+        QCOMPARE(cards[0].input.value("prompt").toString(), QString("密码:"));
+        QVERIFY(cards[0].input.value("secret").toBool());
+        QVERIFY(cards[1].input.isEmpty());
+        QCOMPARE(cards[0].toVariantMap().value("input").toMap().value("prompt").toString(), QString("密码:"));
+    }
+
+    void answerTravelsThroughAPipe() {
+        const QString daemon = QStandardPaths::findExecutable("dbus-daemon");
+        if (daemon.isEmpty())
+            QSKIP("no dbus-daemon");
+        QProcess bus;
+        bus.start(daemon, {"--session", "--nofork", "--print-address"});
+        QVERIFY(bus.waitForReadyRead(5000));
+        const QString address = QString::fromUtf8(bus.readLine()).trimmed();
+        {
+            QDBusConnection app = QDBusConnection::connectToBus(address, "app");
+            QDBusConnection isl = QDBusConnection::connectToBus(address, "island");
+            QVERIFY(app.isConnected() && isl.isConnected());
+            FakeApp fake;
+            app.registerObject("/org/hx/Island1/Provider", &fake, QDBusConnection::ExportScriptableContents);
+            QVERIFY(app.registerService("org.hx.Island1.Provider.fake"));
+            island::DbusProvider p(isl, nullptr);
+            QTRY_COMPARE_WITH_TIMEOUT(p.cards().size(), 1, 5000);
+            QCOMPARE(p.cards()[0].id, QString("dbus:fake/c1"));
+            QVERIFY(!p.cards()[0].input.isEmpty());
+
+            QDBusInterface iface("org.hx.Island1", "/org/hx/Island1", "org.hx.Island1", app);
+            const QDBusReply<QStringList> features = iface.call("Features");
+            QVERIFY(features.isValid());
+            QVERIFY(features.value().contains("input"));
+
+            p.answer("dbus:fake/c1", "pässword");
+            QTRY_COMPARE_WITH_TIMEOUT(fake.answered, QString("c1=pässword"), 5000);
+            p.answer("dbus:other/c1", "x"); // no such app: nothing sent
+        }
+        QDBusConnection::disconnectFromBus("app");
+        QDBusConnection::disconnectFromBus("island");
+        bus.kill();
+        bus.waitForFinished();
     }
 
     void pushExpiresAndActivationRemoves() {

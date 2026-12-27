@@ -6,7 +6,11 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QJsonDocument>
+#include <QDBusUnixFileDescriptor>
 #include <QJsonObject>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace island {
 
@@ -41,6 +45,8 @@ void IslandService::SetActiveOutput(const QString &name) {
     if (!name.isEmpty())
         emit m_owner->activeOutputRequested(name);
 }
+
+QStringList IslandService::Features() { return {QStringLiteral("input")}; }
 
 QList<Card> remoteCards(const QString &name, const QByteArray &json) {
     const QString provider = QStringLiteral("dbus:") + name;
@@ -205,6 +211,30 @@ void DbusProvider::activate(const QString &cardId, const QString &actionId) {
         auto msg = QDBusMessage::createMethodCall(r.service, r.path, kIface, QStringLiteral("Activate"));
         msg << cardId.mid(prefix.size()) << actionId;
         m_bus.asyncCall(msg);
+        return;
+    }
+}
+
+// The text goes through a pipe whose read end travels with the call, so it is never in a bus message (a monitor on
+// the session bus sees only the fd); written and closed before the call, so the provider reads it without waiting
+void DbusProvider::answer(const QString &cardId, const QString &text) {
+    for (const auto &r : std::as_const(m_remotes)) {
+        const QString prefix = QStringLiteral("dbus:") + r.name + QLatin1Char('/');
+        if (!cardId.startsWith(prefix))
+            continue;
+        int fds[2];
+        if (::pipe2(fds, O_CLOEXEC) != 0)
+            return;
+        QByteArray bytes = text.toUtf8();
+        const bool ok = bytes.size() <= 4096 && ::write(fds[1], bytes.constData(), size_t(bytes.size())) == bytes.size();
+        std::memset(bytes.data(), 0, size_t(bytes.size()));
+        ::close(fds[1]);
+        if (ok) {
+            auto msg = QDBusMessage::createMethodCall(r.service, r.path, kIface, QStringLiteral("Answer"));
+            msg << cardId.mid(prefix.size()) << QVariant::fromValue(QDBusUnixFileDescriptor(fds[0]));
+            m_bus.asyncCall(msg);
+        }
+        ::close(fds[0]); // QDBusUnixFileDescriptor holds its own copy
         return;
     }
 }

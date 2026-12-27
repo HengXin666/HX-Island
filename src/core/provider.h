@@ -18,6 +18,8 @@ public:
     virtual QString id() const = 0;
     virtual QList<Card> cards() const = 0;
     virtual void activate(const QString &cardId, const QString &actionId) = 0;
+    // an approval card's input field was submitted; only providers whose cards carry input implement it
+    virtual void answer(const QString &cardId, const QString &text) { Q_UNUSED(cardId); Q_UNUSED(text); }
     // Default runs card.openApp as a detached command; providers with a better route (MPRIS Raise) override
     virtual void openApp(const QString &cardId);
     // Hub forwards the island's expanded state; providers that only read while expanded override this

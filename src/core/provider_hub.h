@@ -44,6 +44,7 @@ public:
         DurationMsRole,
         RateRole,
         PositionAtRole,
+        InputRole,
     };
     Q_ENUM(Role)
 
@@ -69,6 +70,8 @@ public:
     void setActiveOutput(const QString &name);
 
     Q_INVOKABLE void activate(const QString &cardId, const QString &actionId);
+    // the text an approval card's input field submitted (contract: input)
+    Q_INVOKABLE void answer(const QString &cardId, const QString &text);
     Q_INVOKABLE void openApp(const QString &cardId);
     Q_INVOKABLE QVariantMap get(int row) const;
     Q_INVOKABLE void setExpanded(bool expanded);
