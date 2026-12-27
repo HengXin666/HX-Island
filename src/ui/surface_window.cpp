@@ -1,5 +1,6 @@
 #include "ui/surface_window.h"
 
+#include <QQmlEngine>
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QScreen>
@@ -7,6 +8,9 @@
 #include <QSurfaceFormat>
 
 #include <cstdio>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 namespace island {
 
@@ -27,8 +31,16 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
 
     releaseTimer_.setSingleShot(true);
     releaseTimer_.setInterval(spec_.releaseAfterMs);
-    // collapsed and still: let the scene graph drop glyph caches and textures the expanded cards used
-    connect(&releaseTimer_, &QTimer::timeout, this, [this] { releaseResources(); });
+    // collapsed and still: drop what the expanded pages left behind (scene graph glyph caches and textures, JS
+    // garbage, compiled components nothing uses), then hand the freed heap pages back to the system
+    connect(&releaseTimer_, &QTimer::timeout, this, [this, engine] {
+        releaseResources();
+        engine->collectGarbage();
+        engine->trimComponentCache();
+#ifdef __GLIBC__
+        QTimer::singleShot(0, this, [] { malloc_trim(0); }); // after the deleteLater()s the collection queued
+#endif
+    });
 
     setInitialProperties(props);
     loadFromModule("IslandUi", spec_.component);
@@ -61,14 +73,6 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
     }
 }
 
-void SurfaceWindow::setActiveScreen(bool on) {
-    QQuickItem *root = rootObject();
-    if (!root || root->property("activeScreen").toBool() == on)
-        return;
-    root->setProperty("activeScreen", on);
-    qInfo("[window] %s %s live activities", output_ ? qPrintable(output_->name()) : "?", on ? "shows" : "hides");
-}
-
 LayerSpec SurfaceWindow::currentLayer() const {
     LayerSpec l = spec_.layer;
     if (!large_)
@@ -85,6 +89,14 @@ void SurfaceWindow::map() {
     syncSize(); // the scene may already want the full surface (hovered while a screen came back)
     qInfo("[window] %s on %s %dx%d dpr %.2f", qPrintable(spec_.component), qPrintable(output_->name()), width(),
           height(), output_->devicePixelRatio());
+}
+
+void SurfaceWindow::moveTo(QScreen *screen) {
+    if (output_ != screen) {
+        unmap();
+        output_ = screen;
+    }
+    map();
 }
 
 void SurfaceWindow::unmap() {

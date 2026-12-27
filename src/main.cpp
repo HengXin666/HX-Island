@@ -96,7 +96,8 @@ QVariantMap settingsOf(const IslandConfig &cfg) {
             {QStringLiteral("pillTop"), cfg.pillTop(ScreenManager::kPillHeight)},
             {QStringLiteral("inPanel"), cfg.inPanel},
             {QStringLiteral("hoverHoldMs"), cfg.hoverHoldMs},
-            {QStringLiteral("livelyBars"), cfg.livelyBars}};
+            {QStringLiteral("livelyBars"), cfg.livelyBars},
+            {QStringLiteral("frameLog"), qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0}};
 }
 
 // The tray drawer's model: fixtures/tray.json with --fixtures, else the session bus host; null when [tray] is off

@@ -2,8 +2,9 @@
 // in the top panel strip (pillTop px from the screen edge), growing downward only. Four states:
 //   idle      nothing ([island] alwaysShowPill=false, default): only a thin strip at the screen's top edge takes the
 //             pointer; or a small black "camera" pill (alwaysShowPill=true, or pinned tray icons)
-//   hint      nothing live and the pointer on the top edge (and 2.5 s after start): face + 灵动岛 + the time, so the
-//             island says what it is; holding there opens the dashboard
+//   hint      the first 2.5 s after start with nothing live: face + 灵动岛 + the time, so the island says what it is.
+//             Hovering never shows it: holding the pointer on the top edge grows the island straight from idle to
+//             expanded in one morph, with no stop at a pill size on the way
 //   compact   the top live activity, Apple's priority (hub.compact: approval > voice > reminder > media > progress;
 //             island.js liveRank), explained: face (or album art) + glyph and short label (♪ title, 需要授权, 该喝水啦,
 //             正在听写) + the live part (song bars, level, ring). Stats and toggles never show here. A second
@@ -30,9 +31,6 @@ Item {
     property var settings: ({})
     property string forcedState: "" // shots: idle | compact | expanded | focus
     property string forcedPage: ""  // shots: card id or "tray"
-    // set by ScreenManager: this screen is the focused window's output. Only the active screen's island shows live
-    // activities and interrupts; the others stay hidden (they still open on hover)
-    property bool activeScreen: true
     signal pointerEntered()
     // px above the pill inside the surface: (panel - pillH) / 2 centres it in the panel strip (settings.pillTop)
     property int pad: settings.pillTop !== undefined ? settings.pillTop : 7
@@ -40,6 +38,8 @@ Item {
     property string pageId: ""
     property int rev: 0
     property bool holdOpen: false   // collapsing: the shape keeps its open size while the content fades out
+    property real heldH: 0          // that size: the page under the fading content may still change (an answered
+                                    // approval leaves focus), which must not move the shape before it shrinks
     property bool closing: false    // collapsing: until the shape is back to pill size
     property bool introHint: false  // the first 2.5 s after start
     property string hintTime: ""
@@ -71,10 +71,10 @@ Item {
         return a
     }
     readonly property var compactKinds: hub && hub.compact !== undefined ? hub.compact : Island.compactDefault
-    readonly property var live: activeScreen ? Island.liveCards(cards, compactKinds) : []
-    readonly property var interrupt: activeScreen && controller && controller.card && controller.card.id ? controller.card : null
+    readonly property var live: Island.liveCards(cards, compactKinds)
+    readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
-    readonly property var approval: activeScreen ? cards.find(c => c.kind === "approval" && c.urgency >= 2) || null : null
+    readonly property var approval: cards.find(c => c.kind === "approval" && c.urgency >= 2) || null
     readonly property var focusCard: interrupt && !leaving ? interrupt : approval
     readonly property var main: live.length ? live[0] : null
     readonly property var second: live.length > 1 ? live[1] : null
@@ -86,8 +86,7 @@ Item {
     }
     readonly property var pinned: tray ? tray.pinned : []
 
-    readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main
-                                    && (introHint || hover.hovered)
+    readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
     readonly property string shown: forcedState !== "" ? forcedState : focusCard ? "focus"
                                   : mode === "expanded" ? "expanded" : main ? "compact" : hinting ? "hint" : "idle"
     readonly property bool open: shown === "expanded" || shown === "focus"
@@ -99,10 +98,10 @@ Item {
     readonly property bool bigShape: (open && pagesReady) || holdOpen
     readonly property bool split: settings.splitBubble === true && shown === "compact" && !!second
     readonly property bool hiddenIdle: shown === "idle" && !alwaysShowPill && pinned.length === 0
-    readonly property bool morphing: shell.morphing || bubbleX.running
     // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
-    // is back at pill size; the small surface is the panel strip
-    readonly property bool wantLarge: open || closing || morphing || menu.opened || hover.hovered
+    // is back at pill size; the small surface is the panel strip, which holds every pill-sized morph (hint, compact,
+    // idle, the bubble)
+    readonly property bool wantLarge: open || closing || menu.opened || hover.hovered
     readonly property rect inputRect: menu.opened ? Qt.rect(0, 0, width, height)
         : hiddenIdle ? Qt.rect(width / 2 - 80, 0, 160, 4) // the screen's top edge only: the panel stays clickable
         // from the screen's top edge down, so the pointer that opened it from the edge keeps it open
@@ -132,6 +131,7 @@ Item {
         } else {
             pagesReady = false
             if (expandedLoader.item && !Theme.reducedMotion) {
+                heldH = shell.height
                 holdOpen = true
                 closing = true
                 outro.target = expandedLoader.item
@@ -207,6 +207,9 @@ Item {
     readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : 104
     readonly property int idleH: pinned.length ? pillH : 26
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
+    // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
+    onOpenHChanged: if (settings.frameLog && expandedLoader.item)
+        console.info("[page]", expandedLoader.item.page ? expandedLoader.item.page.id : "", "openH", openH)
 
     // the second live activity: grows out from behind the pill and stops beside it
     IslandShape {
@@ -233,7 +236,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
         targetWidth: root.bigShape ? 420 : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
-        targetHeight: root.bigShape ? root.openH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
+        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
         radius: root.bigShape ? 34 : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
@@ -315,8 +318,6 @@ Item {
             onHoveredChanged: {
                 if (hovered) {
                     root.pointerEntered()
-                    if (root.shown === "idle" || root.shown === "hint")
-                        root.hintTime = Qt.formatTime(new Date(), "hh:mm")
                     leaveTimer.stop()
                     menuLeaveTimer.stop()
                     if (!root.open && root.hoverHoldMs > 0)
