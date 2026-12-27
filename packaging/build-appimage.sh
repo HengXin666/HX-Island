@@ -73,8 +73,7 @@ find_qmake() {
 # library), but QT_WAYLAND_SHELL_INTEGRATION=layer-shell then finds the bundled one instead of a mismatched system one
 deploy_wayland_integrations() {
     local plugdir="$1" qtlibs="$2" lsq_plugin="$3" dir lib
-    [[ -f "${APPDIR}/usr/plugins/platforms/libqwayland-egl.so" || -f "${APPDIR}/usr/plugins/platforms/libqwayland-generic.so" ]] \
-        || die "no wayland platform plugin was deployed"
+    compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null || die "no wayland platform plugin was deployed"
     for dir in wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client; do
         [[ -d "${plugdir}/${dir}" ]] || continue
         mkdir -p "${APPDIR}/usr/plugins/${dir}"
@@ -108,8 +107,8 @@ verify_appdir() {
         usr/share/systemd/user/hx-island.service usr/share/icons/hicolor/256x256/apps/hx-island.png; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done
-    [[ -e "${APPDIR}/usr/plugins/platforms/libqwayland-egl.so" || -e "${APPDIR}/usr/plugins/platforms/libqwayland-generic.so" ]] \
-        || { echo "missing: usr/plugins/platforms/libqwayland-*.so" >&2; missing=1; }
+    compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null \
+        || { echo "missing: usr/plugins/platforms/libqwayland*.so" >&2; missing=1; }
     bad="$(grep -cE '^(Plugins|Qml2Imports|QmlImports)' "${APPDIR}/usr/bin/qt.conf" || true)"
     [[ "${bad}" -ge 2 ]] || { echo "qt.conf does not name Plugins and QML imports:" >&2; cat "${APPDIR}/usr/bin/qt.conf" >&2; missing=1; }
     while IFS= read -r -d '' f; do
@@ -185,7 +184,8 @@ main() {
 
     log "linuxdeploy (Qt plugins, QML from qml/ and HX-UI-Qt)"
     local platforms="" hxui_qml
-    for p in libqwayland-egl.so libqwayland-generic.so libqxcb.so libqoffscreen.so; do
+    # Qt 6.10 merged wayland-egl and wayland-generic into libqwayland.so
+    for p in libqwayland.so libqwayland-egl.so libqwayland-generic.so libqxcb.so libqoffscreen.so; do
         [[ -f "${plugdir}/platforms/${p}" ]] && platforms="${platforms:+${platforms};}${p}"
     done
     hxui_qml="${FETCHCONTENT_SOURCE_DIR_HXUIQT:-${BUILD_DIR}/qt/_deps/hxuiqt-src}/src/qml"
