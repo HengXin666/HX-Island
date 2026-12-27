@@ -1,8 +1,10 @@
 // tray: item addresses, SNI pixmaps, GetAll properties, dbusmenu entries, the model and its backend calls, and the
 // Plasma takeover scripts; no bus (the sandbox and CI have no dbus-daemon), so the bus side is covered by the
 // parsers it feeds
+#include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -13,6 +15,41 @@
 using namespace island;
 
 namespace {
+
+// Plasma's desktop scripting API as these scripts use it: panels() -> widgets(type), desktopById(), and per object
+// readConfig / writeConfig / reloadConfig on the group named by currentConfigGroup. Each script gets fresh wrappers
+// (config group back at the root), as in plasmashell. print() lands in `log`
+const char *kFakePlasma = R"JS(
+var log = [];
+function print(s) { log.push(String(s)); }
+function Obj(id, cfg) { this.id = id; this.cfg = cfg; this.currentConfigGroup = []; }
+Obj.prototype.group = function () {
+  var k = this.currentConfigGroup.join("/");
+  if (!this.cfg[k]) this.cfg[k] = {};
+  return this.cfg[k];
+};
+Obj.prototype.readConfig = function (k) { return this.group()[k]; };
+Obj.prototype.writeConfig = function (k, v) { this.group()[k] = v; };
+Obj.prototype.reloadConfig = function () {};
+var desktops = {};
+function desktopById(id) { var d = desktops[id]; if (d) d.currentConfigGroup = []; return d || null; }
+var trays = [];
+function panels() {
+  return [{ widgets: function (t) {
+    if (t !== "org.kde.plasma.systemtray") return [];
+    trays.forEach(function (w) { w.currentConfigGroup = []; });
+    return trays;
+  } }];
+}
+function general(o) { var g = o.cfg["General"] || {}; return JSON.stringify([g.hiddenItems, g.shownItems, g.showAllItems]); }
+)JS";
+
+QString run(QJSEngine &js, const QString &script) {
+    const QJSValue r = js.evaluate(script);
+    if (r.isError())
+        qWarning() << r.toString();
+    return js.evaluate(QStringLiteral("log[log.length - 1]")).toString();
+}
 
 struct FakeBackend : TrayBackend {
     QStringList calls;
@@ -239,6 +276,47 @@ private slots:
         QVERIFY(plasma::restoreScript("{}").isEmpty());
         QVERIFY(plasma::restoreScript(R"([{"x":1}])").isEmpty());
         QVERIFY(plasma::backupPath().endsWith("/hx-island/plasma-tray-backup.json"));
+    }
+
+    // Plasma 6.8: the tray applet keeps hiddenItems in its own General group (no SystrayContainmentId); older Plasma
+    // keeps them in an inner containment the applet names by SystrayContainmentId. Both are hidden, then restored
+    void plasmaTakeoverBothLayouts() {
+        QJSEngine js;
+        js.evaluate(QString::fromLatin1(kFakePlasma));
+        js.evaluate(QStringLiteral(R"JS(
+var applet = new Obj(137, { "General": { hiddenItems: "Fcitx5 Tray Window", knownItems: "org.kde.plasma.volume" } });
+var old = new Obj(10, { "": { SystrayContainmentId: "11" } });
+desktops[11] = new Obj(11, { "General": { hiddenItems: ["x"], shownItems: ["steam", "TelegramDesktop"], showAllItems: true } });
+trays = [applet, old];
+)JS"));
+        const QString backup = run(js, plasma::backupScript());
+        const QJsonArray saved = QJsonDocument::fromJson(backup.toUtf8()).array();
+        QCOMPARE(saved.size(), 2);
+        QCOMPARE(saved[0].toObject().value("containment").toInt(), 137);
+        QCOMPARE(saved[0].toObject().value("hiddenItems").toArray(), QJsonArray({"Fcitx5 Tray Window"}));
+        QCOMPARE(saved[1].toObject().value("containment").toInt(), 11);
+        QCOMPARE(saved[1].toObject().value("shownItems").toArray(), QJsonArray({"steam", "TelegramDesktop"}));
+        QCOMPARE(saved[1].toObject().value("showAllItems").toString(), QStringLiteral("true"));
+
+        QCOMPARE(run(js, plasma::hideScript({"TelegramDesktop", "steam"}, {"steam"})), QStringLiteral("2"));
+        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window","TelegramDesktop"],[],false])"));
+        QCOMPARE(js.evaluate("general(desktops[11])").toString(), QStringLiteral(R"([["x","TelegramDesktop"],["steam"],false])"));
+        QVERIFY(js.evaluate("old.cfg.General === undefined").toBool());
+
+        QCOMPARE(run(js, plasma::restoreScript(backup.toUtf8())), QStringLiteral("2"));
+        QCOMPARE(js.evaluate("general(applet)").toString(), QStringLiteral(R"([["Fcitx5 Tray Window"],[],false])"));
+        QCOMPARE(js.evaluate("general(desktops[11])").toString(), QStringLiteral(R"([["x"],["steam","TelegramDesktop"],true])"));
+        QCOMPARE(js.evaluate("applet.cfg.General.knownItems").toString(), QStringLiteral("org.kde.plasma.volume"));
+    }
+
+    // with no system tray the backup is an empty array, which is not a backup: nothing to restore from it
+    void plasmaEmptyBackupIsNotABackup() {
+        QJSEngine js;
+        js.evaluate(QString::fromLatin1(kFakePlasma));
+        const QString backup = run(js, plasma::backupScript());
+        QCOMPARE(backup, QStringLiteral("[]"));
+        QVERIFY(plasma::restoreScript(backup.toUtf8()).isEmpty());
+        QCOMPARE(run(js, plasma::hideScript({"steam"})), QStringLiteral("0"));
     }
 };
 
