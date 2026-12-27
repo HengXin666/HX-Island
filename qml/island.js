@@ -44,6 +44,7 @@ const providerGlyph = {
     "sys": "activity",
     "reminder": "bell",
     "archguard": "shield",
+    "push": "bell",
     "voice": "hx:mic"
 }
 
@@ -84,7 +85,7 @@ function lead(c) {
 function liveGlyph(c) {
     switch (template(c)) {
     case "media": return "list-music"
-    case "approval": return "shield"
+    case "approval": return c.urgency >= 2 ? "shield" : "shield-check"
     case "reminder": return "bell"
     case "voice": return ""
     case "progress": return "loader-circle"
@@ -97,7 +98,7 @@ function liveLabel(c) {
         return ""
     switch (template(c)) {
     case "media": return c.title || "正在播放"
-    case "approval": return "需要授权"
+    case "approval": return c.urgency >= 2 ? "需要授权" : c.title || "已处理"
     case "reminder": return c.title || "提醒"
     case "voice": return ""
     case "progress": return c.title || "进行中"
@@ -119,7 +120,7 @@ function liveRank(c, kinds) {
     if (i < 0)
         return -1
     switch (t) {
-    case "approval": return c.urgency >= 2 ? i : -1
+    case "approval": return c.urgency >= 1 ? i : -1 // 1: a few seconds' notice that something was approved for you
     case "voice": return c.active || c.urgency >= 2 ? i : -1
     case "reminder": return c.urgency >= 3 || c.active ? i : -1
     case "media": return c.active ? i : -1

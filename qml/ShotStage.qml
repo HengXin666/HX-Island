@@ -84,6 +84,8 @@ Rectangle {
         { scene: "voice", state: "expanded", h: 330, name: "expanded-voice" },
         { scene: "approval", state: "focus", h: 330, name: "approval" },
         { scene: "approval-high", state: "focus", h: 330, name: "approval-high", interrupt: true },
+        { scene: "approval-password", state: "focus", h: 360, name: "approval-password" },
+        { scene: "trusted", state: "compact", h: 130, name: "compact-trusted" },
         { scene: "reminder", state: "focus", h: 330, name: "reminder", interrupt: true },
         { scene: "media", state: "expanded", page: "tray", h: 300, name: "tray" },
         { scene: "media", state: "expanded", page: "tray", h: 520, name: "tray-menu", menu: "t2" },

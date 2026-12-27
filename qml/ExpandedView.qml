@@ -38,6 +38,7 @@ Item {
     signal pageRequested(string id)
     signal pinRequested(string id) // toggles: the pinned page unpins
     signal act(var card, string actionId)
+    signal answer(var card, string text)
     signal menuRequested(string key, real sceneX, real sceneY)
 
     implicitWidth: 420
@@ -182,7 +183,12 @@ Item {
     Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }
     Component {
         id: approval
-        ApprovalPage { card: root.card || ({}); busy: root.focusBusy; onAct: id => root.act(root.card, id) }
+        ApprovalPage {
+            card: root.card || ({})
+            busy: root.focusBusy
+            onAct: id => root.act(root.card, id)
+            onAnswer: text => root.answer(root.card, text)
+        }
     }
     Component {
         id: reminder

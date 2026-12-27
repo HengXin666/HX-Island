@@ -226,6 +226,54 @@
       ]
     },
     {
+      "id": "dbus:archguard/c7",
+      "provider": "dbus:archguard",
+      "kind": "approval",
+      "title": "设置 DNS 服务器需要认证",
+      "subtitle": "mihomo",
+      "icon": "lock",
+      "value": "org.freedesktop.resolve1.set-dns-servers",
+      "progress": -1,
+      "active": true,
+      "urgency": 2,
+      "ageSec": 3,
+      "input": {
+        "prompt": "密码:",
+        "secret": true,
+        "error": "",
+        "identity": "hx",
+        "busy": false
+      },
+      "actions": [
+        {
+          "id": "deny",
+          "label": "拒绝",
+          "icon": "x",
+          "style": "danger"
+        },
+        {
+          "id": "allow",
+          "label": "授权",
+          "icon": "lock-open",
+          "style": "primary"
+        }
+      ]
+    },
+    {
+      "id": "dbus:push/archguard-trusted",
+      "provider": "dbus:push",
+      "kind": "approval",
+      "title": "已自动允许",
+      "subtitle": "hx-pxy 的 Mihomo 设置 TUN 网卡的 DNS",
+      "icon": "shield-check",
+      "value": "mihomo",
+      "progress": -1,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 1,
+      "actions": []
+    },
+    {
       "id": "webx/reminder/water",
       "provider": "webx",
       "kind": "reminder",
@@ -315,6 +363,20 @@
       "cards": [
         "dbus:archguard/pacman",
         "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "approval-password",
+      "cards": [
+        "dbus:archguard/c7",
+        "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "trusted",
+      "cards": [
+        "dbus:push/archguard-trusted",
+        "pxy/proxy"
       ]
     },
     {

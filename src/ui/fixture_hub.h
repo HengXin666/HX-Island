@@ -25,7 +25,9 @@ public:
     enum Role { IdRole = Qt::UserRole + 1, ProviderRole, KindRole, TitleRole, SubtitleRole, IconRole, ValueRole,
                 ProgressRole, ActiveRole, UrgencyRole, LevelRole, ActionsRole, OpenAppRole, UpdatedAtRole,
                 // media, as islandcore's Card: position (ms at positionAt), duration (ms), playback rate
-                PositionMsRole, DurationMsRole, RateRole, PositionAtRole };
+                PositionMsRole, DurationMsRole, RateRole, PositionAtRole,
+                // approval: the input field it asks for (polkit password)
+                InputRole };
 
     explicit FixtureHub(QObject *parent = nullptr);
     bool load(const QString &dir); // false: no readable DIR/cards.json (the hub stays empty)
@@ -42,6 +44,7 @@ public:
     QStringList compact() const { return compact_; }
 
     Q_INVOKABLE void activate(const QString &id, const QString &action);
+    Q_INVOKABLE void answer(const QString &id, const QString &text);
     Q_INVOKABLE void openApp(const QString &id);
     Q_INVOKABLE void setExpanded(bool expanded);
     Q_INVOKABLE void setScene(const QString &name);

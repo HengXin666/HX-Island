@@ -40,6 +40,8 @@ struct Card {
     qint64 durationMs = -1;
     double rate = 0.0;
     qint64 positionAt = 0;
+    // approval only: a text the card asks for (polkit password): prompt, secret, error, identity, busy; empty = none
+    QVariantMap input;
 
     bool operator==(const Card &) const = default;
     QVariantMap toVariantMap() const;

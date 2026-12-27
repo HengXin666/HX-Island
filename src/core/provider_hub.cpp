@@ -33,6 +33,7 @@ QList<int> changedRoles(const Card &a, const Card &b) {
     check(a.durationMs != b.durationMs, R::DurationMsRole);
     check(a.rate != b.rate, R::RateRole);
     check(a.positionAt != b.positionAt, R::PositionAtRole);
+    check(a.input != b.input, R::InputRole);
     return roles;
 }
 
@@ -128,6 +129,8 @@ QVariant ProviderHub::data(const QModelIndex &index, int role) const {
         return c.rate;
     case PositionAtRole:
         return c.positionAt;
+    case InputRole:
+        return c.input;
     default:
         return {};
     }
@@ -152,7 +155,8 @@ QHash<int, QByteArray> ProviderHub::roleNames() const {
             {PositionMsRole, "positionMs"},
             {DurationMsRole, "durationMs"},
             {RateRole, "rate"},
-            {PositionAtRole, "positionAt"}};
+            {PositionAtRole, "positionAt"},
+            {InputRole, "input"}};
 }
 
 QVariantMap ProviderHub::top() const { return m_rows.isEmpty() ? QVariantMap{} : m_rows.first().toVariantMap(); }
@@ -166,6 +170,11 @@ QVariantMap ProviderHub::get(int row) const {
 void ProviderHub::activate(const QString &cardId, const QString &actionId) {
     if (auto p = m_owner.value(cardId))
         p->activate(cardId, actionId);
+}
+
+void ProviderHub::answer(const QString &cardId, const QString &text) {
+    if (auto p = m_owner.value(cardId))
+        p->answer(cardId, text);
 }
 
 void ProviderHub::openApp(const QString &cardId) {

@@ -19,12 +19,14 @@
 | positionMs / durationMs | qint64 | 只在 media: 播放位置与总长, -1 表示不知道 |
 | rate | double | 只在 media: 播放速率, 暂停时为 0 |
 | positionAt | qint64 | 只在 media: positionMs 的读取时刻 (epoch ms) |
+| input | map | 只在 approval: 卡片要用户输入一段文字 (polkit 密码): `prompt`, `secret` (不回显), `error`, `identity`, `busy`; 空 = 没有输入框 |
 
 media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - positionAt) * rate`, 只在播放状态, 曲目或 Seeked 变化时收到新行
 
 ## Provider (C++ 抽象类 `island::Provider : QObject`)
 - `QString id() const`, `QList<Card> cards() const`
 - `void activate(const QString &cardId, const QString &actionId)`
+- `virtual void answer(const QString &cardId, const QString &text)`: approval 卡片输入框提交的文字, 默认什么都不做
 - `virtual void openApp(const QString &cardId)`: 默认把卡片的 openApp 当命令分离启动 (`~` 展开); mpris 先走 MPRIS `Raise`
 - `virtual void setExpanded(bool)`: 岛展开 / 收起, 默认什么都不做; 只在展开时读数据的 provider 覆盖它
 - signal `cardsChanged()`; 只有 voice 的 level 走单独的 `levelChanged(cardId, double)`, 不重建模型
@@ -34,9 +36,9 @@ media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - position
 - 行 = 所有 provider 的卡片, 按 urgency 降序, 再按 updatedAt 降序, 再按 config 里 provider 的顺序
 - 卡片变化按行增删移改 (`rowsInserted` / `rowsRemoved` / `rowsMoved` / 只带变了的 role 的 `dataChanged`), 从不 `modelReset`; level 只发 `dataChanged(level)`
 - roles 与 Card 字段同名, 另有 `cardId` (= id; QML delegate 里 `id` 是保留字, 用 `model.id` 或 `cardId`)
-- `Q_INVOKABLE activate(id, action)`, `Q_INVOKABLE openApp(id)`, `Q_INVOKABLE get(row) -> map`, `Q_INVOKABLE setExpanded(bool)`
+- `Q_INVOKABLE activate(id, action)`, `Q_INVOKABLE answer(id, text)` (approval 的输入框提交, 交给 provider 的 `answer`), `Q_INVOKABLE openApp(id)`, `Q_INVOKABLE get(row) -> map`, `Q_INVOKABLE setExpanded(bool)`
 - 属性 `top` (第一行的 map; level 变化不刷新它), `topLevel` (第一行的 level), `count`, `expanded`, `compact` (收起的岛可以显示的模板, 优先级从高到低, 来自 config 的 `compact`)
-- 收起的岛只显示「正在发生」的卡片 (界面 `qml/island.js` 的 `liveRank`): 模板在 `compact` 里, 且 approval urgency >= 2 / voice 正在录音 / reminder 正在响 (urgency 3 或 active) / media 正在播放 (active) / progress 进行中 (active); 用户另加进 `compact` 的模板 (proxy, stat) 要 urgency >= 1. 先按 `compact` 里的位置, 再按行序; 没有就什么都不显示. 统计卡 (pxy 节点, webx 在线/总数, hako, top) 默认只在展开里
+- 收起的岛只显示「正在发生」的卡片 (界面 `qml/island.js` 的 `liveRank`): 模板在 `compact` 里, 且 approval urgency >= 1 (1 是几秒的通知) / voice 正在录音 / reminder 正在响 (urgency 3 或 active) / media 正在播放 (active) / progress 进行中 (active); 用户另加进 `compact` 的模板 (proxy, stat) 要 urgency >= 1. 先按 `compact` 里的位置, 再按行序; 没有就什么都不显示. 统计卡 (pxy 节点, webx 在线/总数, hako, top) 默认只在展开里
 - signal `interrupt(card)`: 一张卡片进入 urgency 3 时发一次, 界面在每块屏弹自绘提醒
 - 接入: `auto *hub = island::createHub(island::Config::load(), &app); island::registerHubSingleton(hub);` (`src/core/bootstrap.h`, 等于 `qmlRegisterSingletonInstance("Island", 1, 0, "Hub", hub)`)
 
@@ -44,6 +46,8 @@ media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - position
 - 岛自己: 服务名 `org.hx.Island1`, 对象 `/org/hx/Island1`, 接口 `org.hx.Island1`
   - `Register(s busName, s objectPath)`: 不按前缀命名的 APP 手动登记; objectPath 空时用 `/org/hx/Island1/Provider`; 该名字下线自动移除
   - `Push(s cardJson) -> s cardId`: 一次性卡片, 字段同 Card, 另可带 `ttlMs`; 不带时 urgency < 3 的 10 秒后消失, urgency 3 留到用户点; 没带 actions 时补一个 `dismiss`; id 变成 `dbus:push/<id 或自动编号>`
+  - `Features() -> as`: 岛在基本契约之外支持什么; 现在是 `["input"]` (approval 卡片的 `input` 与 provider 的 `Answer`); provider 据此决定是否把需要输入的请求交给岛
   - 信号 `Activated(s cardId, s actionId)`: 用户点了 Push 卡片的某个动作, 卡片随即移除
-- APP 实现: 服务名 `org.hx.Island1.Provider.<name>`, 对象 `/org/hx/Island1/Provider`, 接口 `org.hx.Island1.Provider`, 方法 `Cards() -> s` (JSON 数组, 字段同 Card, id 是 APP 自己的本地 id), `Activate(s cardId, s actionId)` (收到的是本地 id), 信号 `Changed()`; 岛按前缀自动发现 (启动时 ListNames, 之后 NameOwnerChanged), 卡片在岛里叫 `dbus:<name>/<本地 id>`, APP 退出自动下岛
+- APP 实现: 服务名 `org.hx.Island1.Provider.<name>`, 对象 `/org/hx/Island1/Provider`, 接口 `org.hx.Island1.Provider`, 方法 `Cards() -> s` (JSON 数组, 字段同 Card, id 是 APP 自己的本地 id), `Activate(s cardId, s actionId)` (收到的是本地 id), 可选 `Answer(s cardId, h text)` (卡片带 `input` 时: 岛把文字写进管道, 关掉写端, 只把读端 fd 随调用传过去, 文字不进总线消息; provider 非阻塞读完), 信号 `Changed()`; 岛按前缀自动发现 (启动时 ListNames, 之后 NameOwnerChanged), 卡片在岛里叫 `dbus:<name>/<本地 id>`, APP 退出自动下岛
+- approval urgency 1 = 一条「已经替你处理了」的通知 (例如 ArchGuard 按白名单自动批准后 `Push` 的 `ttlMs` 2500 卡片): 只在收起的岛上显示标题几秒, 不展开, 不抢焦点; urgency >= 2 才是等用户回答的审批
 - JSON 缺省: kind `stat`, urgency 1 (超出 0..3 截断), progress -1, level 截到 0..1, 没有 id 的卡片和动作丢弃

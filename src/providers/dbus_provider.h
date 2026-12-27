@@ -24,6 +24,8 @@ public slots:
     // the output of the focused window, from the hx-island KWin script (kwin/hx-island): live activities show on
     // that screen's island only
     Q_SCRIPTABLE void SetActiveOutput(const QString &name);
+    // what this island does beyond the base contract: "input" (approval cards' input field, Provider.Answer)
+    Q_SCRIPTABLE QStringList Features();
 signals:
     Q_SCRIPTABLE void Activated(const QString &cardId, const QString &actionId);
 
@@ -49,6 +51,7 @@ public:
     QString id() const override { return QStringLiteral("dbus"); }
     QList<Card> cards() const override;
     void activate(const QString &cardId, const QString &actionId) override;
+    void answer(const QString &cardId, const QString &text) override;
 
     void registerRemote(const QString &busName, const QString &objectPath);
     QString push(const QByteArray &json);
