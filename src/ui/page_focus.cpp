@@ -7,24 +7,28 @@ namespace island {
 
 void PageSelection::sync(const QList<PageEntry> &cards, const QStringList &extra, qint64 now) {
     m_cards = cards;
+    m_extra = extra;
     m_rank.clear();
-    QStringList ids;
-    for (const auto &c : cards) {
+    for (const auto &c : cards)
         m_rank.insert(c.id, c.rank);
-        ids.append(c.id);
-    }
+    if (!m_open)
+        reorder();
+    settle(now);
+}
+
+// arrival order: pages already there keep their place, new cards after them, the extras last
+void PageSelection::reorder() {
     QStringList order;
     for (const auto &id : std::as_const(m_order))
         if (m_rank.contains(id))
             order.append(id);
-    for (const auto &id : std::as_const(ids))
-        if (!order.contains(id))
-            order.append(id);
-    for (const auto &id : extra)
+    for (const auto &c : std::as_const(m_cards))
+        if (!order.contains(c.id))
+            order.append(c.id);
+    for (const auto &id : std::as_const(m_extra))
         if (!order.contains(id))
             order.append(id);
     m_order = order;
-    settle(now);
 }
 
 void PageSelection::choose(const QString &id, qint64 now) {
@@ -56,6 +60,7 @@ void PageSelection::setOpen(bool open, qint64 now) {
         m_wantGoneAt = -1;
     } else {
         m_want.clear();
+        reorder(); // what arrived or left while open takes effect now
     }
     settle(now);
 }
@@ -81,7 +86,10 @@ QString PageSelection::openingPage() const {
         return m_chosen;
     if (has(m_compact))
         return m_compact;
-    return m_order.value(0);
+    for (const auto &id : m_order)
+        if (has(id))
+            return id;
+    return {};
 }
 
 void PageSelection::settle(qint64 now) {

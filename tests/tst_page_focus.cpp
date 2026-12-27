@@ -135,6 +135,36 @@ private slots:
         QCOMPARE(s.order(), QStringList({"mpris/a", "hako/job", "tray"}));
     }
 
+    // opened: the pages are a snapshot. Cards that arrive (the net rate, a backup job) wait for the next opening, a
+    // card that leaves keeps its spot, the hub's re-sorting moves nothing; after closing the order catches up
+    void pagesAreLockedWhileOpen() {
+        PageSelection s;
+        s.sync(cards({{"mpris/a", kMedia}, {"pxy/proxy", -1}}), tray, 0);
+        s.setOpen(true, 0);
+        const QStringList atOpen = s.order();
+        s.sync(cards({{"net/rate", -1}, {"pxy/proxy", -1}, {"mpris/a", kMedia}}), tray, 100);
+        s.sync(cards({{"top/cpu", -1}, {"net/rate", -1}, {"hako/job", kProgress}, {"mpris/a", kMedia}, {"pxy/proxy", -1}}),
+               tray, 200);
+        QCOMPARE(s.order(), atOpen);
+        s.sync(cards({{"net/rate", -1}, {"mpris/a", kMedia}}), tray, 300); // the proxy card went away
+        QCOMPARE(s.order(), atOpen);
+        QCOMPARE(s.page(), "mpris/a");
+        s.choose("net/rate", 400); // not a page yet: ignored
+        QCOMPARE(s.page(), "mpris/a");
+        s.setOpen(false, 500);
+        QCOMPARE(s.order(), QStringList({"mpris/a", "net/rate", "tray"}));
+    }
+
+    void leavingCardOfTheOpenPageIsCoveredWithoutReordering() {
+        PageSelection s;
+        s.sync(cards({{"mpris/a", kMedia}, {"pxy/proxy", -1}}), tray, 0);
+        s.setOpen(true, 0);
+        s.choose("pxy/proxy", 0);
+        s.sync(cards({{"mpris/a", kMedia}}), tray, 100);
+        QCOMPARE(s.page(), "mpris/a");
+        QCOMPARE(s.order(), QStringList({"mpris/a", "pxy/proxy", "tray"}));
+    }
+
     void pinIsKeptAcrossRestarts() {
         QTemporaryDir dir;
         const QString file = dir.filePath(QStringLiteral("hx-island.conf"));

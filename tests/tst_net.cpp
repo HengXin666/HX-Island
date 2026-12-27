@@ -41,7 +41,7 @@ private slots:
         QVERIFY(p.cards().isEmpty()); // collapsed: nothing read
         p.setExpanded(true);
         QVERIFY(p.cards().isEmpty()); // one sample is not a rate
-        QTest::qWait(250);
+        QTest::qWait(100); // before the quick second sample
         write(file, netDev(4 * 1024 * 1024, 64 * 1024));
         p.sample();
         const auto cards = p.cards();

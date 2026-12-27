@@ -2,9 +2,10 @@
 // tray drawer), ONE activity laid out at a time, dots under it; wheel or swipe sideways switches. In focus mode
 // (an interrupt or an approval) only the focused card shows, with no row and no dots. The pin at the end of the row
 // (or a right click / long press on a glyph) asks to keep that page: the island then always opens on it.
-//   ExpandedView { hub: Hub; tray: trayModel; pages: [...]; pageId: "mpris/x"; pinnedId: ""; onPageRequested: id => ...;
-//                  onPinRequested: id => ... }
-// pages: [{ id, card }] for cards, [{ id: "tray" }] for the drawer
+//   ExpandedView { hub: Hub; tray: trayModel; pageIds: pager.order; cardById: {...}; pageId: "mpris/x"; pinnedId: "";
+//                  onPageRequested: id => ...; onPinRequested: id => ... }
+// pageIds: the page ids, locked while open (PageFocus), "tray" for the drawer; cardById: id -> card. The glyph row is
+// built from the ids alone, so a card update changes a glyph or the page's values in place and rebuilds nothing
 import QtQuick
 import QtQuick.Layouts
 import HxUi
@@ -15,16 +16,17 @@ Item {
     id: root
     property QtObject hub
     property QtObject tray
-    property var pages: []
+    property var pageIds: []
+    property var cardById: ({})
     property string pageId: ""
     property string pinnedId: ""
     property var focusCard: null   // non-null: focus mode
     property bool focusBusy: false // the interrupt is leaving: actions are off
-    readonly property int index: Math.max(0, pages.findIndex(p => p.id === pageId))
-    readonly property var page: focusCard ? { id: "focus", card: focusCard } : pages[index] || null
-    readonly property var card: page ? page.card || null : null
-    readonly property string kind: !page ? "" : page.id === "tray" ? "tray" : Island.template(card)
-    readonly property bool multi: !focusCard && pages.length > 1
+    readonly property int index: Math.max(0, pageIds.indexOf(pageId))
+    readonly property string shownId: focusCard ? "focus" : pageIds[index] || ""
+    readonly property var card: focusCard ? focusCard : cardById[shownId] || null
+    readonly property string kind: shownId === "" ? "" : shownId === "tray" ? "tray" : Island.template(card)
+    readonly property bool multi: !focusCard && pageIds.length > 1
     signal pageRequested(string id)
     signal pinRequested(string id) // toggles: the pinned page unpins
     signal act(var card, string actionId)
@@ -55,9 +57,9 @@ Item {
     }
     function step(d) {
         if (multi)
-            pageRequested(pages[(index + d + pages.length) % pages.length].id)
+            pageRequested(pageIds[(index + d + pageIds.length) % pageIds.length])
     }
-    onPageChanged: if (!Theme.reducedMotion) { swap.restart() }
+    onShownIdChanged: if (!Theme.reducedMotion) { swap.restart() }
     ParallelAnimation {
         id: swap
         OpacityAnimator { target: content; from: 0.2; to: 1; duration: Theme.durBase }
@@ -76,15 +78,16 @@ Item {
             Layout.fillWidth: true
             spacing: 2
             Repeater {
-                model: root.pages
+                model: root.pageIds
                 Item {
-                    required property var modelData
-                    readonly property bool current: modelData.id === root.page.id
+                    objectName: "pageGlyph"
+                    required property string modelData
+                    readonly property bool current: modelData === root.shownId
                     implicitWidth: 28; implicitHeight: 24
                     opacity: current ? 1 : hover.hovered ? 0.7 : 0.38
                     CardIcon {
                         anchors.centerIn: parent
-                        icon: modelData.id === "tray" ? Island.face : Island.glyph(modelData.card)
+                        icon: modelData === "tray" ? Island.face : Island.glyph(root.cardById[modelData] || null)
                         size: picture ? 16 : 17
                         radius: 4
                     }
@@ -96,14 +99,14 @@ Item {
                         color: "#ffffff"
                     }
                     Icon { // the pinned page
-                        visible: modelData.id === root.pinnedId
+                        visible: modelData === root.pinnedId
                         anchors.right: parent.right
                         anchors.top: parent.top
                         name: "pin"; size: 9; color: Theme.brand
                     }
                     HoverHandler { id: hover }
-                    TapHandler { onTapped: root.pageRequested(modelData.id); onLongPressed: root.pinRequested(modelData.id) }
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.pinRequested(modelData.id) }
+                    TapHandler { onTapped: root.pageRequested(modelData); onLongPressed: root.pinRequested(modelData) }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.pinRequested(modelData) }
                 }
             }
             Item { Layout.fillWidth: true }
@@ -113,16 +116,17 @@ Item {
                 font.pixelSize: Theme.fontSmall
             }
             GlyphButton {
-                readonly property bool pinned: !!root.page && root.page.id === root.pinnedId
+                readonly property bool pinned: root.shownId !== "" && root.shownId === root.pinnedId
                 iconName: "pin"; size: 15
                 color: pinned ? Theme.brand : "#ffffff"
                 opacity: pinned ? 1 : 0.45
                 tip: pinned ? "取消固定" : "固定此页"
-                onClicked: if (root.page) root.pinRequested(root.page.id)
+                onClicked: if (root.shownId !== "") root.pinRequested(root.shownId)
             }
         }
         Loader {
             id: content
+            objectName: "pageContent"
             Layout.fillWidth: true
             Layout.topMargin: root.multi ? 2 : 0
             sourceComponent: root.kind === "tray" ? trayPage : root.kind === "media" ? media
@@ -135,12 +139,12 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             spacing: 6
             Repeater {
-                model: root.pages.length
+                model: root.pageIds.length
                 Rectangle {
                     required property int index
                     width: 6; height: 6; radius: 3
                     color: Qt.rgba(1, 1, 1, index === root.index ? 0.9 : 0.25)
-                    TapHandler { margin: 4; onTapped: root.pageRequested(root.pages[index].id) }
+                    TapHandler { margin: 4; onTapped: root.pageRequested(root.pageIds[index]) }
                 }
             }
         }

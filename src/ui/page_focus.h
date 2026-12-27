@@ -4,9 +4,11 @@
 //            rank goes live (an equal one never takes over); opening shows what the pill showed
 //   user     a page the user picked (tap, wheel, swipe): opening shows it again, the pill shows it while it is live
 //   pinned   固定此页, kept in hx-island.conf [island] pinnedPage: opening always starts there, the pill shows it
-// While open the page changes only by the user's hand. When the shown card goes away another page stands in, and the
-// user's page comes back if its card returns within kGraceMs (a player between two songs); after that the choice is
-// dropped. Urgent cards never pass through here: IslandSurface draws them over the page (focus) and the page under
+// While open the page changes only by the user's hand, and the pages themselves are locked: `order` is the snapshot
+// taken at opening, a card that goes live meanwhile waits for the next opening and a card that leaves keeps its spot
+// (its page shows a stand-in). The order follows the cards again once the island has closed. When the shown card goes
+// away another page stands in, and the user's page comes back if its card returns within kGraceMs (a player between
+// two songs); after that the choice is dropped. Urgent cards never pass through here: IslandSurface draws them over the page (focus) and the page under
 // them is untouched, so the island is back on the user's page when they are answered.
 //   PageFocus { sync([{ id, rank }], ["tray"]); choose(id); pin(id); unpin(); setOpen(bool) } -> page, compact, order
 #pragma once
@@ -49,7 +51,9 @@ public:
     QStringList order() const { return m_order; } // the pages in a stable order: arrival order, extras last
 
 private:
-    bool has(const QString &id) const { return m_order.contains(id); }
+    // a page that can be shown: in the (possibly locked) order and its card is here
+    bool has(const QString &id) const { return m_order.contains(id) && (isCard(id) || m_extra.contains(id)); }
+    void reorder();
     bool isCard(const QString &id) const { return m_rank.contains(id); }
     bool live(const QString &id) const { return m_rank.value(id, -1) >= 0; }
     QString autoCompact() const;
@@ -58,6 +62,7 @@ private:
 
     QList<PageEntry> m_cards;
     QHash<QString, int> m_rank;
+    QStringList m_extra;
     QStringList m_order;
     Mode m_mode = Mode::Auto;
     QString m_chosen;

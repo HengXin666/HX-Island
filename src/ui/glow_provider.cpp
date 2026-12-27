@@ -21,7 +21,7 @@ QImage glowImage(const QColor &color, int radius, int bleedX, int bleedY) {
     const int w = 2 * (radius + bleedX) + 2, h = 2 * (radius + bleedY) + 2;
     QImage img(w, h, QImage::Format_ARGB32_Premultiplied);
     const float cx = w / 2.f, cy = h / 2.f;
-    const float sx = bleedX / 2.4f, sy = bleedY / 2.4f; // the halo is near zero at the bleed's end
+    const float sx = bleedX / 3.f, sy = bleedY / 3.f; // the halo is gone at the bleed's end
     for (int y = 0; y < h; ++y) {
         auto *line = reinterpret_cast<QRgb *>(img.scanLine(y));
         for (int x = 0; x < w; ++x) {

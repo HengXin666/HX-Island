@@ -11,7 +11,7 @@
 namespace island {
 
 // The speaking indicator from wxv-ime src/wxime/level.py datagrams (one byte per 20 ms frame, 0..255 on a log scale):
-// an envelope that rises in ~60 ms and falls in ~350 ms, and a speaking gate with hysteresis (starts above 0.18, stops
+// an envelope that rises in ~100 ms and falls in ~350 ms, and a speaking gate with hysteresis (starts above 0.25, stops
 // after 300 ms under 0.1). level() is 0 while silent, so silence draws flat and speech stands out.
 //   SpeechMeter m; m.feed(datagram); m.level(); m.speaking
 struct SpeechMeter {

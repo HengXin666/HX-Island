@@ -15,9 +15,9 @@ const QString kCardId = QStringLiteral("voice/recording");
 }
 
 namespace {
-constexpr double kAttack = 0.28;  // 1 - exp(-20 ms / 60 ms)
+constexpr double kAttack = 0.18;  // 1 - exp(-20 ms / 100 ms): a single click never reaches kStart
 constexpr double kRelease = 0.055; // 1 - exp(-20 ms / 350 ms)
-constexpr double kStart = 0.18;
+constexpr double kStart = 0.25;
 constexpr double kStop = 0.10;
 constexpr int kStopFrames = 15; // 300 ms
 } // namespace

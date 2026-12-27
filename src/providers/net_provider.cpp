@@ -34,6 +34,11 @@ void NetProvider::setExpanded(bool expanded) {
     if (expanded) {
         sample();
         m_timer.start();
+        // a first rate within the hover before the island opens, so the card is there when its pages lock
+        QTimer::singleShot(250, this, [this] {
+            if (m_timer.isActive())
+                sample();
+        });
         return;
     }
     m_timer.stop();

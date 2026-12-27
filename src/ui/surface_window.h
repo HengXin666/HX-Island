@@ -3,6 +3,7 @@
 //              QtWayland sends as wl_surface.set_input_region; same as Studio's OverlayWindow::applyInputRegion)
 //   wantLarge  (island) the surface must be full size: hovering, open or morphing; false shrinks it to the pill
 //   expanded   (island) the island is expanded
+//   warm       (island) open, closing or about to open: the providers read their live data
 #pragma once
 
 #include "ui/layer_shell.h"
@@ -33,6 +34,7 @@ public:
     void setOverlay(bool on);
     QScreen *output() const { return output_; }
     bool expanded() const { return expanded_; }
+    bool warm() const { return warm_; } // the island wants its providers' live data (IslandSurface.warm)
 
 signals:
     void expandedChanged(bool expanded);
@@ -50,6 +52,7 @@ private:
     Spec spec_;
     bool large_ = true;
     bool expanded_ = false;
+    bool warm_ = false;
     QTimer releaseTimer_;
     static constexpr int kStartupReleaseMs = 4000; // after the start-up hint (2.5 s) has shrunk away
 };

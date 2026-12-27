@@ -11,7 +11,7 @@ namespace island {
 namespace {
 constexpr int kHues = 12;           // 30 degree buckets
 constexpr int kSample = 32;         // px the cover is decoded at
-constexpr float kMaxSaturation = 0.42f;
+constexpr float kMaxSaturation = 0.40f;
 constexpr int kCacheSize = 16;
 
 QColor soften(const QColor &c) {
@@ -67,8 +67,11 @@ QList<QColor> artPalette(const QImage &image, int count) {
             return {};
         out.append(soften(QColor::fromRgbF(grey.r / grey.weight, grey.g / grey.weight, grey.b / grey.weight)));
     }
-    for (int i = 0; out.size() < count; ++i) // fewer hues than halos: neighbours share, a touch lighter
-        out.append(out.at(i).lighter(108));
+    for (int i = 0; out.size() < count; ++i) { // fewer hues than halos: neighbours share, a touch lighter
+        float h, s, l, a;
+        out.at(i).getHslF(&h, &s, &l, &a);
+        out.append(QColor::fromHslF(std::max(h, 0.f), s, std::min(l + 0.05f, 0.77f)));
+    }
     return out;
 }
 
