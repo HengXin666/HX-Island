@@ -63,7 +63,9 @@ Item {
         anchors.fill: parent
         source: root.candidates.length && root.candidates[0].startsWith("app:")
                 ? "image://appicon/" + root.candidates[0].slice(4) : ""
-        sourceSize: Qt.size(root.size * 2, root.size * 2) // 2x screens
+        // fixed, not from `size`: callers size the icon by `picture` (ExpandedView), which follows this load, so a
+        // size-derived sourceSize reloads the image and loops; 128 covers the largest icon (56 px) on 2x screens
+        sourceSize: Qt.size(128, 128)
         asynchronous: false
         cache: true
         smooth: true
