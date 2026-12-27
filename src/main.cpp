@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include "ui/app_icon_provider.h"
+#include "ui/art_provider.h"
 #include "ui/app_options.h"
 #include "ui/fixture_hub.h"
 #include "ui/island_config.h"
@@ -36,6 +37,9 @@
 #include <QTimer>
 
 #include <cstdio>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 namespace {
 
@@ -145,6 +149,11 @@ int runShots(QGuiApplication &app, QQmlEngine &engine, const QVariantMap &props,
 } // namespace
 
 int main(int argc, char *argv[]) {
+#ifdef __GLIBC__
+    // one malloc arena: the D-Bus, network and Wayland threads allocate little, and each thread arena keeps its
+    // freed pages (several MB on the real machine after a few expands)
+    mallopt(M_ARENA_MAX, 1);
+#endif
 #ifdef ISLAND_REAL_HUB
     if (argc > 1 && qstrcmp(argv[1], "tray") == 0)
         return runTrayCli(argc, argv);
@@ -177,6 +186,7 @@ int main(int argc, char *argv[]) {
     hxui::init(app);
     QQmlEngine engine;
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
+    engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
     applyTheme(engine, cfg, opt.theme);
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);

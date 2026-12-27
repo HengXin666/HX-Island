@@ -44,11 +44,12 @@ Item {
     implicitWidth: drawable ? size : 0
     implicitHeight: size
 
-    RoundedImage {
+    Image { // decoded at the drawn size (2x screens), not the cover's own (src/ui/art_provider.h)
         visible: root.local
         anchors.fill: parent
-        source: root.local ? root.chosen : ""
-        radius: root.radius
+        source: root.local ? "image://art/" + encodeURIComponent(root.chosen) + "?r=" + (root.radius / root.size) : ""
+        sourceSize: Qt.size(root.size * 2, root.size * 2)
+        smooth: true
     }
     Image {
         visible: root.remote

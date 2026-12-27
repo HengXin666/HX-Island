@@ -42,6 +42,7 @@ private slots:
     void syncMask();
     void syncSize();
     void syncExpanded();
+    void release();
 
 private:
     LayerSpec currentLayer() const;
@@ -50,6 +51,7 @@ private:
     bool large_ = true;
     bool expanded_ = false;
     QTimer releaseTimer_;
+    static constexpr int kStartupReleaseMs = 4000; // after the start-up hint (2.5 s) has shrunk away
 };
 
 } // namespace island

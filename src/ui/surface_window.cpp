@@ -31,19 +31,11 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
 
     releaseTimer_.setSingleShot(true);
     releaseTimer_.setInterval(spec_.releaseAfterMs);
-    // collapsed and still: drop what the expanded pages left behind (scene graph glyph caches and textures, JS
-    // garbage, compiled components nothing uses), then hand the freed heap pages back to the system
-    connect(&releaseTimer_, &QTimer::timeout, this, [this, engine] {
-        releaseResources();
-        engine->collectGarbage();
-        engine->trimComponentCache();
-#ifdef __GLIBC__
-        QTimer::singleShot(0, this, [] { malloc_trim(0); }); // after the deleteLater()s the collection queued
-#endif
-    });
+    connect(&releaseTimer_, &QTimer::timeout, this, &SurfaceWindow::release);
 
     setInitialProperties(props);
     loadFromModule("IslandUi", spec_.component);
+    QTimer::singleShot(kStartupReleaseMs, this, &SurfaceWindow::release); // start-up leaves garbage too
     QQuickItem *root = rootObject();
     if (!root) {
         qWarning("[window] %s failed to load", qPrintable(spec_.component));
@@ -147,6 +139,19 @@ void SurfaceWindow::syncSize() {
               currentLayer().size.width(), currentLayer().size.height());
     }
     syncMask();
+}
+
+// collapsed and still: drop what the expanded pages left behind (scene graph glyph caches and textures, JS garbage,
+// compiled components nothing uses), then hand the freed heap pages back to the system
+void SurfaceWindow::release() {
+    if (large_)
+        return;
+    releaseResources();
+    engine()->collectGarbage();
+    engine()->trimComponentCache();
+#ifdef __GLIBC__
+    QTimer::singleShot(0, this, [] { malloc_trim(0); }); // after the deleteLater()s the collection queued
+#endif
 }
 
 void SurfaceWindow::syncExpanded() {
