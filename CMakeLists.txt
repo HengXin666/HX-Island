@@ -62,6 +62,9 @@ qt_add_executable(hx-island
     src/ui/spectrum.cpp src/ui/spectrum.h
     src/ui/audio_route.cpp src/ui/audio_route.h
     src/ui/audio_levels.cpp src/ui/audio_levels.h
+    src/ui/ambient.cpp src/ui/ambient.h
+    src/ui/art_palette.cpp src/ui/art_palette.h
+    src/ui/glow_provider.cpp src/ui/glow_provider.h
     src/ui/layer_shell.cpp src/ui/layer_shell.h
     src/ui/surface_window.cpp src/ui/surface_window.h
     src/ui/screen_manager.cpp src/ui/screen_manager.h
@@ -109,7 +112,8 @@ if(LayerShellQt_FOUND)
 else()
     message(STATUS "hx-island: no LayerShellQt, plain always-on-top windows")
 endif()
-# the song bars read the real output level from PipeWire; without it they are not drawn (src/ui/audio_levels.h)
+# the song bars and the ambient light read the real output level from PipeWire; without it neither is drawn
+# (src/ui/audio_levels.h)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)

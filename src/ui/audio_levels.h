@@ -1,11 +1,13 @@
 // AudioLevels: the real level of what is playing, for the song bars. A passive PipeWire capture stream (it never keeps
 // a suspended output awake) on the monitor of the output the song's player plays to, found in PipeWire's graph from the
 // player's pid (audio_route.h) and followed when the player moves; the default output while that is unknown. A Spectrum
-// of it gives 30 band frames a second while sound comes out. The stream exists only while some bars on screen ask for
+// of it gives 30 smoothed frames a second while sound comes out: band levels for the bars, loudness and bass, and the
+// ambient light's halos (ambient.h) as glow = [opacity, dx, dy, grow] x kGlowLayers. The stream exists only while some bars on screen ask for
 // it (request) and a song plays; with nothing asking it is torn down after a short delay, so a paused or hidden player
 // costs no thread, no wakeup, no redraw. Built without libpipewire, or with no PipeWire daemon, `available` stays
 // false and the bars are not drawn.
-//   AudioLevels { request(viewer, true, "mpris/hxloli_studio") } -> available, audible, bands [0..1] x Spectrum::kBands
+//   AudioLevels { request(viewer, true, "mpris/hxloli_studio") } -> available, audible, bands [0..1] x Spectrum::kBands,
+//                                                                    level, bass, glow
 #pragma once
 
 #include <QHash>
@@ -24,6 +26,9 @@ class AudioLevels : public QObject {
     Q_PROPERTY(bool available READ available NOTIFY availableChanged) // frames are arriving from PipeWire
     Q_PROPERTY(bool audible READ audible NOTIFY audibleChanged)       // and they are not silence
     Q_PROPERTY(QList<qreal> bands READ bands NOTIFY bandsChanged)
+    Q_PROPERTY(qreal level READ level NOTIFY frameChanged)
+    Q_PROPERTY(qreal bass READ bass NOTIFY frameChanged)
+    Q_PROPERTY(QList<qreal> glow READ glow NOTIFY frameChanged)
 public:
     explicit AudioLevels(QObject *parent = nullptr);
     ~AudioLevels() override;
@@ -31,10 +36,15 @@ public:
     bool available() const { return m_available; }
     bool audible() const { return m_audible; }
     QList<qreal> bands() const { return m_bands; }
+    qreal level() const { return m_level; }
+    qreal bass() const { return m_bass; }
+    QList<qreal> glow() const { return m_glow; }
 
     // a viewer (the bars of a playing song on screen) wants levels, or no longer does. source: the song's card id;
     // for "mpris/<name>" the stream listens to the output that player plays to, else to the default output
     Q_INVOKABLE void request(QObject *viewer, bool on, const QString &source = {});
+    // screenshots: one still frame of a song at this loudness, with no stream
+    void showStill(qreal level, qreal bass);
 
     struct Stream; // the PipeWire side (audio_levels.cpp), absent when built without it
 
@@ -42,6 +52,7 @@ signals:
     void availableChanged();
     void audibleChanged();
     void bandsChanged();
+    void frameChanged();
 
 private:
     friend struct Stream;
@@ -50,7 +61,8 @@ private:
     void start();
     void stop();
     // from the PipeWire thread, queued
-    void deliver(const QList<qreal> &bands, bool audible);
+    void deliver(const QList<qreal> &bands, qreal level, qreal bass, bool audible);
+    void setFrame(qreal level, qreal bass, double seconds);
     void failed();
 
     QHash<QObject *, QString> m_viewers; // viewer -> its song's card id
@@ -60,6 +72,10 @@ private:
     bool m_available = false;
     bool m_audible = false;
     QList<qreal> m_bands;
+    qreal m_level = 0;
+    qreal m_bass = 0;
+    QList<qreal> m_glow;
+    bool m_still = false;
     qint64 m_startedAt = 0;
     int m_frames = 0;
     qint64 m_lastLog = 0;

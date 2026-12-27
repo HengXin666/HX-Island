@@ -20,7 +20,6 @@ Item {
     property string pinnedId: ""
     property var focusCard: null   // non-null: focus mode
     property bool focusBusy: false // the interrupt is leaving: actions are off
-    property QtObject audio: null
     readonly property int index: Math.max(0, pages.findIndex(p => p.id === pageId))
     readonly property var page: focusCard ? { id: "focus", card: focusCard } : pages[index] || null
     readonly property var card: page ? page.card || null : null
@@ -165,7 +164,7 @@ Item {
         onActiveChanged: if (!active && Math.abs(translation.x) > 60) root.step(translation.x < 0 ? 1 : -1)
     }
 
-    Component { id: media; MediaPage { card: root.card || ({}); hub: root.hub; audio: root.audio } }
+    Component { id: media; MediaPage { card: root.card || ({}); hub: root.hub } }
     Component { id: proxy; ProxyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }
     Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }

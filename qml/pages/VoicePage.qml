@@ -1,5 +1,5 @@
-// VoicePage: dictation in progress: red audio glyph and title, the words so far in white, a wide live level
-// waveform, and the actions (完成 pill, 取消 label).
+// VoicePage: dictation in progress: red audio glyph and title, the words so far in white, a wide speaking indicator
+// (VoiceLevel), and the actions (完成 pill, 取消 label).
 //   VoicePage { card: activity; hub: Hub }
 import QtQuick
 import QtQuick.Layouts
@@ -28,12 +28,10 @@ ColumnLayout {
         maximumLineCount: 2
         elide: Text.ElideLeft
     }
-    LevelBars {
+    VoiceLevel {
         Layout.alignment: Qt.AlignHCenter
         level: root.card.level
-        active: !!root.card.active
         bars: 34; barWidth: 3; maxHeight: 30
-        color: "#ff5a5a"
         color2: Theme.brand
     }
     ActionBar {

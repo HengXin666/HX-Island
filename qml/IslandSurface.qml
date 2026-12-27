@@ -31,7 +31,8 @@ Item {
     required property QtObject pager // PageFocus (src/ui/page_focus.h), one for every screen
     property QtObject tray: null
     property QtObject controller: null
-    property QtObject audio: null    // AudioLevels (src/ui/audio_levels.h): the song bars' real levels
+    property QtObject audio: null    // AudioLevels (src/ui/audio_levels.h): the song bars' and the light's levels
+    property QtObject palette: null  // ArtPalette (src/ui/art_palette.h): the album art's colours
     property var settings: ({})
     property string forcedState: "" // shots: idle | compact | expanded | focus
     property string forcedPage: ""  // shots: card id or "tray"
@@ -229,6 +230,22 @@ Item {
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
         console.info("[page]", expandedLoader.item.page ? expandedLoader.item.page.id : "", "openH", openH)
 
+    // the song on screen while it plays (the compact pill's, or the open media page's): its light goes around the shape
+    readonly property var glowCard: {
+        const c = shown === "compact" ? main
+                : shown === "expanded" && expandedLoader.item ? expandedLoader.item.card : null
+        return c && Island.template(c) === "media" && c.active ? c : null
+    }
+    AmbientGlow {
+        z: -2
+        shape: shell
+        card: root.glowCard
+        audio: root.audio
+        palette: root.palette
+        roomX: (root.width - shell.width) / 2
+        roomY: root.height - shell.y - shell.height
+    }
+
     // the second live activity: grows out from behind the pill and stops beside it
     IslandShape {
         id: bubble
@@ -305,7 +322,7 @@ Item {
             CompactSlot {
                 id: trail
                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                card: root.main; role: "trailing"; audio: root.audio; shown: compact.visible
+                card: root.main; role: "trailing"; audio: root.audio; palette: root.palette; shown: compact.visible
             }
         }
         Loader {
@@ -321,7 +338,6 @@ Item {
                 pinnedId: root.pager.pinned
                 focusCard: root.shown === "focus" ? root.focusCard : null
                 focusBusy: root.leaving
-                audio: root.audio
                 onPageRequested: id => root.pager.choose(id)
                 onPinRequested: id => id === root.pager.pinned ? root.pager.unpin() : root.pager.pin(id)
                 onAct: (card, id) => root.act(card, id)

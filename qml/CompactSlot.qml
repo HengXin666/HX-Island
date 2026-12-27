@@ -11,6 +11,7 @@ Item {
     property var card: null
     property string role: "leading"
     property QtObject audio: null // AudioLevels: a playing song's bars
+    property QtObject palette: null // ArtPalette: the bars take the album art's first colour
     property bool shown: true     // on screen: the bars ask for levels only then
     readonly property string kind: Island.template(card)
     readonly property color accent: Theme.brand
@@ -50,16 +51,15 @@ Item {
             playing: !!root.card.active
             shown: root.shown
             barWidth: 3; maxHeight: 15
-            color: root.accent
+            readonly property var art: root.palette ? root.palette.colors(root.card.icon || "") : []
+            color: art.length ? art[0] : root.accent
         }
     }
     Component {
         id: level
-        LevelBars {
+        VoiceLevel {
             level: root.card.level
-            active: !!root.card.active
             bars: 9; barWidth: 2; maxHeight: 16
-            color: "#ff5a5a"
         }
     }
     Component {

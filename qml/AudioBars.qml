@@ -1,7 +1,8 @@
 // AudioBars: a playing song's bars, each the real level of one frequency band of what comes out of the speakers
 // (AudioLevels, PipeWire). Asks for levels only while the song plays and the bars are on screen; draws nothing when
 // there are none (no PipeWire, the stream not up yet), still dots while the output is silent. No easing: the levels
-// already rise at once and fall smoothly, so each frame is drawn once and nothing animates between them.
+// already follow an envelope (Spectrum: 100 ms up, 500 ms down), so each frame is drawn once and nothing animates
+// between them.
 //   AudioBars { audio: audioLevels; source: card.id; playing: card.active; shown: compact.visible; maxHeight: 15 }
 import QtQuick
 import HxUi

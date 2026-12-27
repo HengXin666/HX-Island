@@ -12,8 +12,16 @@ namespace {
 constexpr std::array<float, Spectrum::kBands + 1> kEdgesHz{45.f, 180.f, 500.f, 1400.f, 3500.f, 10000.f};
 constexpr float kFloorDb = -48.f; // 0 on the bar
 constexpr float kTopDb = -6.f;    // full bar
-constexpr float kFall = 0.72f;    // per frame: a bar loses 28 % of its height when the sound drops
+constexpr float kLevelFloorDb = -50.f; // loudness of the whole window: quiet passage .. mastered pop chorus
+constexpr float kLevelTopDb = -10.f;
 constexpr float kQuiet = 0.03f;
+
+float toUnit(float db, float floor, float top) { return std::clamp((db - floor) / (top - floor), 0.f, 1.f); }
+
+// one envelope step: rise by `attack` of the distance, fall by `release`
+float follow(float shown, float target, float attack, float release) {
+    return shown + (target - shown) * (target > shown ? attack : release);
+}
 
 void fft(std::vector<std::complex<float>> &a) {
     const std::size_t n = a.size();
@@ -46,6 +54,9 @@ void fft(std::vector<std::complex<float>> &a) {
 Spectrum::Spectrum(int rate, int framesPerSecond)
     : m_rate(rate), m_hop(std::max(1, rate / std::max(1, framesPerSecond))), m_ring(kSize, 0.f), m_window(kSize),
       m_fft(kSize) {
+    const float frameMs = 1000.f * float(m_hop) / float(rate);
+    m_attack = 1.f - std::exp(-frameMs / kAttackMs);
+    m_release = 1.f - std::exp(-frameMs / kReleaseMs);
     for (int i = 0; i < kSize; ++i)
         m_window[i] = 0.5f - 0.5f * std::cos(2.f * std::numbers::pi_v<float> * float(i) / float(kSize - 1));
     const float binHz = float(rate) / float(kSize);
@@ -70,27 +81,39 @@ void Spectrum::push(const float *samples, std::size_t n, const std::function<voi
 }
 
 void Spectrum::analyse() {
-    for (int i = 0; i < kSize; ++i)
-        m_fft[i] = {m_ring[(m_write + i) % kSize] * m_window[i], 0.f};
+    float sumSquares = 0.f;
+    for (int i = 0; i < kSize; ++i) {
+        const float x = m_ring[(m_write + i) % kSize];
+        sumSquares += x * x;
+        m_fft[i] = {x * m_window[i], 0.f};
+    }
     fft(m_fft);
     // a full-scale sine lands at 0 dB: the Hann peak bin is N/4, its two neighbours N/8
     const float norm = float(kSize / 4) * float(kSize / 4) * 1.5f;
     bool loud = false;
+    bool lit = false;
     for (int b = 0; b < kBands; ++b) {
         float power = 0.f;
         for (int k = m_edges[b]; k < m_edges[b + 1]; ++k)
             power += std::norm(m_fft[k]);
-        const float db = 10.f * std::log10(power / norm + 1e-12f);
-        const float level = std::clamp((db - kFloorDb) / (kTopDb - kFloorDb), 0.f, 1.f);
+        const float level = toUnit(10.f * std::log10(power / norm + 1e-12f), kFloorDb, kTopDb);
         float &shown = m_frame.bands[b];
-        shown = std::max(level, shown * kFall);
-        loud = loud || shown > kQuiet;
+        shown = follow(shown, level, m_attack, m_release);
+        loud = loud || level > kQuiet;
+        lit = lit || shown > kQuiet;
     }
+    // RMS of a full-scale sine is -3 dB
+    const float rmsDb = 10.f * std::log10(sumSquares / float(kSize) + 1e-12f) + 3.f;
+    m_frame.level = follow(m_frame.level, toUnit(rmsDb, kLevelFloorDb, kLevelTopDb), m_attack, m_release);
+    m_frame.bass = m_frame.bands[0];
+    lit = lit || m_frame.level > kQuiet;
     m_quiet = loud ? 0 : m_quiet + 1;
-    m_audible = m_quiet < kSilentFrames;
+    m_audible = m_quiet < kSilentFrames || lit;
     m_frame.audible = m_audible;
-    if (!m_audible)
+    if (!m_audible) {
         m_frame.bands.fill(0.f);
+        m_frame.level = m_frame.bass = 0.f;
+    }
 }
 
 } // namespace island

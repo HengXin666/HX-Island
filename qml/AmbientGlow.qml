@@ -1,0 +1,62 @@
+// AmbientGlow: the playing song's light around the island: three soft halos in the album art's colours (ArtPalette)
+// behind the black shape, breathing with the smoothed loudness and bass and drifting slowly (AudioLevels.glow, all
+// computed in C++ once per frame). Each halo is one cached nine-patch image (image://glow), so a frame only moves
+// and fades three images. It stays inside the surface: `roomX` / `roomY` are the px free beside and below the shape.
+// Asks for levels only while it has a playing song; fades out when the sound stops, draws nothing when paused.
+//   AmbientGlow { shape: shell; card: playingSong; audio: audioLevels; palette: artPalette; roomX: 30; roomY: 7 }
+import QtQuick
+import HxUi
+
+Item {
+    id: root
+    property QtObject audio: null
+    property QtObject palette: null
+    property Item shape: null
+    property var card: null // a playing song, or null
+    property real roomX: 30
+    property real roomY: 16
+    readonly property bool wanted: !!card && !!audio && !!shape
+    readonly property var colors: {
+        const c = wanted && palette ? palette.colors(card.icon || "") : []
+        const accent = Theme.brand.toString()
+        return c.length >= 3 ? c : [accent, accent, accent]
+    }
+    readonly property var glow: audio ? audio.glow : []
+    readonly property int bleedX: Math.max(1, Math.min(16, Math.floor(roomX * 0.5)))
+    readonly property int bleedY: Math.max(1, Math.min(16, Math.floor(roomY - 1)))
+    readonly property real kx: Math.max(0, Math.min(1, (roomX - bleedX) / 28))
+    readonly property real ky: Math.max(0, Math.min(1, (roomY - bleedY) / 8))
+    readonly property int r: shape ? Math.max(4, Math.floor(Math.min(shape.radius, shape.height / 2, shape.width / 2) / 4) * 4) : 4
+
+    x: shape ? shape.x : 0
+    y: shape ? shape.y : 0
+    width: shape ? shape.width : 0
+    height: shape ? shape.height : 0
+    opacity: wanted && audio.available && audio.audible ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: Theme.durSlow * 1.5 } }
+    visible: opacity > 0
+
+    onWantedChanged: if (audio) audio.request(root, wanted, wanted ? card.id || "" : "")
+    Component.onCompleted: if (wanted) audio.request(root, true, card.id || "")
+    Component.onDestruction: if (audio) audio.request(root, false)
+
+    Repeater {
+        model: root.visible ? 3 : 0
+        BorderImage {
+            required property int index
+            readonly property real growX: (root.glow[4 * index + 3] || 0) * root.kx
+            readonly property real growY: (root.glow[4 * index + 3] || 0) * root.ky
+            x: -root.bleedX - growX + (root.glow[4 * index + 1] || 0) * root.kx
+            y: -root.bleedY - growY + (root.glow[4 * index + 2] || 0) * root.ky
+            width: root.width + 2 * (root.bleedX + growX)
+            height: root.height + 2 * (root.bleedY + growY)
+            opacity: root.glow[4 * index] || 0
+            source: "image://glow/" + String(root.colors[index]).slice(1) + "?r=" + root.r + "&x=" + root.bleedX + "&y=" + root.bleedY
+            border.left: root.r + root.bleedX
+            border.right: root.r + root.bleedX
+            border.top: root.r + root.bleedY
+            border.bottom: root.r + root.bleedY
+            smooth: true
+        }
+    }
+}

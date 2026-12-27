@@ -76,10 +76,51 @@ private slots:
         s.push(zero.data(), zero.size(), [&](const Spectrum::Frame &f) { after.push_back(f); });
         QVERIFY(!s.audible());
         QVERIFY(!after.empty());
-        QVERIFY(after.size() < 30); // the fall and half a second of quiet, under a second, then nothing
+        QVERIFY(after.size() < 60); // the release fades out in under two seconds, then nothing
         QVERIFY(!after.back().audible);
         for (float b : after.back().bands)
             QCOMPARE(b, 0.f);
+    }
+
+    // a beat switching on and off every 60 ms: the bars and the light follow its envelope, never a frame's jump
+    void beatIsSmoothed() {
+        Spectrum s(48000);
+        std::vector<float> v;
+        for (int burst = 0; burst < 30; ++burst) {
+            const auto on = tone(900.f, 0.6f, 2880);
+            v.insert(v.end(), on.begin(), on.end());
+            v.insert(v.end(), 2880, 0.f);
+        }
+        std::vector<Spectrum::Frame> frames;
+        s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { frames.push_back(f); });
+        QVERIFY(frames.size() > 50);
+        float maxRise = 0.f, maxFall = 0.f, low = 1.f, high = 0.f;
+        for (std::size_t i = 1; i < frames.size(); ++i) {
+            const float d = frames[i].bands[2] - frames[i - 1].bands[2];
+            maxRise = std::max(maxRise, d);
+            maxFall = std::max(maxFall, -d);
+            if (i > frames.size() / 2) {
+                low = std::min(low, frames[i].level);
+                high = std::max(high, frames[i].level);
+            }
+        }
+        QVERIFY2(maxRise < 0.3f, qPrintable(QString::number(maxRise)));
+        QVERIFY2(maxFall < 0.1f, qPrintable(QString::number(maxFall)));
+        QVERIFY2(high - low < 0.25f, qPrintable(QString::number(high - low))); // the light breathes, it does not blink
+    }
+
+    void levelAndBassFollowTheSound() {
+        Spectrum quiet(48000), loud(48000), bass(48000), treble(48000);
+        Spectrum::Frame q, l, b, t;
+        const auto a = tone(300.f, 0.02f, 48000), c = tone(300.f, 0.5f, 48000);
+        const auto lo = tone(80.f, 0.5f, 48000), hi = tone(5000.f, 0.5f, 48000);
+        quiet.push(a.data(), a.size(), [&](const Spectrum::Frame &f) { q = f; });
+        loud.push(c.data(), c.size(), [&](const Spectrum::Frame &f) { l = f; });
+        bass.push(lo.data(), lo.size(), [&](const Spectrum::Frame &f) { b = f; });
+        treble.push(hi.data(), hi.size(), [&](const Spectrum::Frame &f) { t = f; });
+        QVERIFY(l.level > q.level + 0.3f);
+        QVERIFY(b.bass > 0.7f);
+        QVERIFY(t.bass < 0.1f);
     }
 };
 

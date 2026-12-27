@@ -1,8 +1,10 @@
-// Spectrum: mono float samples in, a few band levels out at a fixed rate, for the playing song's bars. A 1024-point
-// FFT (Hann window) of the newest samples every `hop` samples, power summed per band, dB mapped to 0..1, instant rise
-// and a short fall. Silent (every band near zero for kSilentFrames frames) stops the output: the caller stops
-// redrawing. No allocation after construction, no Qt: it runs on PipeWire's thread.
-//   Spectrum s(48000); s.push(samples, n, [](const Spectrum::Frame &f) { ... }); // f.bands, f.audible
+// Spectrum: mono float samples in, a few smoothed levels out at a fixed rate, for the song bars and the ambient light.
+// A 1024-point FFT (Hann window) of the newest samples every `hop` samples, power summed per band, dB mapped to 0..1,
+// then an envelope per value: it rises with kAttackMs and falls with kReleaseMs, so a frame never jumps. `level` is
+// the loudness of the whole window, `bass` the lowest band. Silent (the raw sound near zero for kSilentFrames frames
+// and every envelope faded out) stops the output: the caller stops redrawing. No allocation after construction, no
+// Qt: it runs on PipeWire's thread.
+//   Spectrum s(48000); s.push(samples, n, [](const Spectrum::Frame &f) { ... }); // f.bands, f.level, f.bass
 #pragma once
 
 #include <array>
@@ -18,8 +20,12 @@ public:
     static constexpr int kBands = 5;
     static constexpr int kSize = 1024;
     static constexpr int kSilentFrames = 15; // 0.5 s at 30 frames a second
+    static constexpr float kAttackMs = 100.f;
+    static constexpr float kReleaseMs = 500.f;
     struct Frame {
         std::array<float, kBands> bands{};
+        float level = 0.f;
+        float bass = 0.f;
         bool audible = false;
     };
 
@@ -41,6 +47,8 @@ private:
     std::vector<float> m_window;
     std::vector<std::complex<float>> m_fft;
     std::array<int, kBands + 1> m_edges{}; // FFT bins
+    float m_attack;  // envelope step per frame towards a louder value
+    float m_release; // and towards a quieter one
     Frame m_frame;
     int m_quiet = kSilentFrames;
     bool m_audible = false;
