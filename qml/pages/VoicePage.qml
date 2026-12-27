@@ -13,7 +13,7 @@ ColumnLayout {
 
     PageHeader {
         Layout.fillWidth: true
-        icon: "audio-lines"
+        icon: "hx:mic"
         tint: "#ff5a5a"
         title: root.card.title || ""
         subtitle: root.card.subtitle || ""

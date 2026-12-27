@@ -1,8 +1,12 @@
 // TrayModel (tray_model.h)
 #include "tray_model.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QIcon>
+#include <QPainter>
+#include <QSettings>
+#include <QStandardPaths>
 
 #include "tray_parse.h"
 
@@ -35,9 +39,55 @@ void addThemePath(const QString &path) {
     }
 }
 
+bool themeInstalled(const QString &name) {
+    for (const QString &dir : QIcon::themeSearchPaths())
+        if (QFileInfo::exists(dir + QLatin1Char('/') + name + QStringLiteral("/index.theme")))
+            return true;
+    return false;
+}
+
+// Without a platform theme (the systemd unit starts the island outside plasmashell's environment: no
+// QT_QPA_PLATFORMTHEME, no KDE theme plugin) QIcon::themeName() is "hicolor" or empty, where none of Breeze's tray
+// icons (network, volume, kdeconnect, fcitx...) exist: every IconName-only item came out blank. Use the icon theme
+// Plasma is set to (kdeglobals [Icons] Theme, default breeze) and its dark variant, since the island is black
+void ensureIconTheme() {
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    const QString current = QIcon::themeName();
+    if (!current.isEmpty() && current != QLatin1String("hicolor"))
+        return;
+    QString theme = QStringLiteral("breeze");
+    const QString kdeglobals = QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
+    if (!kdeglobals.isEmpty())
+        theme = QSettings(kdeglobals, QSettings::IniFormat).value(QStringLiteral("Icons/Theme"), theme).toString();
+    if (!theme.endsWith(QLatin1String("-dark")) && themeInstalled(theme + QStringLiteral("-dark")))
+        theme += QStringLiteral("-dark");
+    if (!themeInstalled(theme))
+        return;
+    QIcon::setThemeName(theme);
+    if (QIcon::fallbackThemeName().isEmpty() || QIcon::fallbackThemeName() == QLatin1String("hicolor"))
+        QIcon::setFallbackThemeName(QStringLiteral("breeze"));
+    qInfo("[tray] icon theme %s (was \"%s\")", qPrintable(theme), qPrintable(current));
+}
+
+bool symbolicName(const QString &name) {
+    return name.endsWith(QLatin1String("-symbolic")) || name.endsWith(QLatin1String("-panel"));
+}
+
+// QIcon::pixmap(QSize) multiplies by the app's devicePixelRatio in Qt 6: ask for device pixels at ratio 1, so the
+// image is exactly px wide instead of 2px (4x the memory, and a second downscale in the scene graph)
+QImage iconImage(const QIcon &icon, int px) {
+    QImage img = icon.pixmap(QSize(px, px), 1.0).toImage();
+    img.setDevicePixelRatio(1.0);
+    return img;
+}
+
 QImage fromIconName(const QString &name, const QString &themePath, int px) {
     if (name.isEmpty())
         return {};
+    ensureIconTheme();
     addThemePath(themePath);
     QIcon icon = QFileInfo(name).isAbsolute() ? QIcon(name) : QIcon::fromTheme(name);
     if (icon.isNull() && !themePath.isEmpty()) {
@@ -49,7 +99,19 @@ QImage fromIconName(const QString &name, const QString &themePath, int px) {
             }
         }
     }
-    return icon.isNull() ? QImage() : icon.pixmap(px, px).toImage();
+    if (icon.isNull())
+        return {};
+    return tray::forBlackBackground(iconImage(icon, px), symbolicName(name));
+}
+
+QImage fromPixmaps(const SniPixmapList &list, int px) {
+    const SniPixmap *p = tray::bestPixmap(list, px);
+    if (!p)
+        return {};
+    QImage img = tray::pixmapToImage(*p);
+    if (img.width() != px && img.height() != px)
+        img = img.scaled(px, px, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    return tray::forBlackBackground(img, false);
 }
 
 } // namespace
@@ -202,20 +264,30 @@ void TrayModel::setMenu(const QString &key, const DbusMenuLayout &layout) {
 QImage TrayModel::itemIcon(const TrayItem &item, int size, qreal dpr) const {
     const int px = qMax(1, qRound(size * dpr));
     const bool att = item.attention();
-    for (const QString &name : {att ? item.attentionIconName : QString(), item.iconName}) {
-        const QImage img = fromIconName(name, item.iconThemePath, px);
-        if (!img.isNull())
-            return img;
+    // NeedsAttention: the attention icon (name, then pixmap) first; then the normal name, then the normal pixmap
+    QImage img;
+    if (att) {
+        img = fromIconName(item.attentionIconName, item.iconThemePath, px);
+        if (img.isNull())
+            img = fromPixmaps(item.attentionPixmap, px);
     }
-    for (const SniPixmapList *list : {att ? &item.attentionPixmap : nullptr, &item.iconPixmap}) {
-        if (!list)
-            continue;
-        if (const SniPixmap *p = tray::bestPixmap(*list, px)) {
-            const QImage img = tray::pixmapToImage(*p);
-            return img.width() == px ? img : img.scaled(px, px, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        }
+    if (img.isNull())
+        img = fromIconName(item.iconName, item.iconThemePath, px);
+    if (img.isNull())
+        img = fromPixmaps(item.iconPixmap, px);
+    if (img.isNull())
+        return {};
+    // the overlay (an unread count, a status badge) over the bottom-right quarter, as Plasma draws it
+    QImage overlay = fromIconName(item.overlayIconName, item.iconThemePath, px / 2);
+    if (overlay.isNull())
+        overlay = fromPixmaps(item.overlayPixmap, px / 2);
+    if (!overlay.isNull()) {
+        img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(QRect(img.width() - px / 2, img.height() - px / 2, px / 2, px / 2), overlay);
     }
-    return {};
+    return img;
 }
 
 QImage TrayModel::icon(const QString &spec, int size, qreal dpr) const {

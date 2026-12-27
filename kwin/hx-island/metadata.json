@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Id": "hx-island",
+        "Name": "HX Island",
+        "Description": "Tell hx-island which screen holds the focused window, so live activities show on that screen only",
+        "Authors": [{ "Name": "HXLoLi" }],
+        "Category": "Windows and Tasks",
+        "License": "MIT",
+        "Version": "0.1.0",
+        "EnabledByDefault": false
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

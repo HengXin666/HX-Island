@@ -31,9 +31,12 @@ public:
     void setOverlay(bool on);
     QScreen *output() const { return output_; }
     bool expanded() const { return expanded_; }
+    // IslandSurface.activeScreen: whether this screen shows the live activities
+    void setActiveScreen(bool on);
 
 signals:
     void expandedChanged(bool expanded);
+    void pointerEntered(); // the pointer came onto this island (fallback for the active screen)
 
 private slots:
     void syncMask();

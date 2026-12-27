@@ -1,7 +1,17 @@
-// IslandSurface: the island on one screen, one black shape (HxUi IslandShape) in four states:
-//   idle      a small black pill (pinned tray icons in it, if any), or nothing ([island] alwaysShowPill=false)
-//   compact   the top live activity (urgency >= 1): leading art / glyph + trailing live part; a second live activity
-//             splits off as a small black bubble beside it
+// IslandSurface: the island on one screen, one black shape (HxUi IslandShape) on a fully transparent surface, centred
+// in the top panel strip (pillTop px from the screen edge), growing downward only. Four states:
+//   idle      nothing ([island] alwaysShowPill=false, default): only a thin strip at the screen's top edge takes the
+//             pointer; or a small black "camera" pill (alwaysShowPill=true, or pinned tray icons)
+//   hint      nothing live and the pointer on the top edge (and 2.5 s after start): face + 灵动岛 + the time, so the
+//             island says what it is; holding there opens the dashboard
+//   compact   the top live activity, Apple's priority (hub.compact: approval > voice > reminder > media > progress;
+//             island.js liveRank), explained: face (or album art) + glyph and short label (♪ title, 需要授权, 该喝水啦,
+//             正在听写) + the live part (song bars, level, ring). Stats and toggles never show here. A second
+//             activity as a bubble beside it only with [island] splitBubble=true
+// Expanding grows the same shape in place (top centre fixed, sideways symmetric, downward) with a small overshoot;
+// collapsing is the reverse: the content fades out (100 ms), then the shape shrinks back on the same curve, then the
+// pill's content fades in. The surface is made full size on hover (before it grows) and shrunk only after the shape
+// has settled, so no resize is ever visible.
 //   expanded  hover 300 ms or click: 420 px wide, one activity at a time, glyph row + dots, the tray drawer
 //   focus     an interrupt (urgency 3, every screen: the water reminder, a high-risk approval) or an approval
 //             (urgency >= 2): expanded on that card alone until it is answered
@@ -20,13 +30,22 @@ Item {
     property var settings: ({})
     property string forcedState: "" // shots: idle | compact | expanded | focus
     property string forcedPage: ""  // shots: card id or "tray"
-    property int pad: 16            // = ScreenManager::kPad
+    // set by ScreenManager: this screen is the focused window's output. Only the active screen's island shows live
+    // activities and interrupts; the others stay hidden (they still open on hover)
+    property bool activeScreen: true
+    signal pointerEntered()
+    // px above the pill inside the surface: (panel - pillH) / 2 centres it in the panel strip (settings.pillTop)
+    property int pad: settings.pillTop !== undefined ? settings.pillTop : 7
     property string mode: "rest"    // rest | expanded (what the pointer asked for)
     property string pageId: ""
     property int rev: 0
+    property bool holdOpen: false   // collapsing: the shape keeps its open size while the content fades out
+    property bool closing: false    // collapsing: until the shape is back to pill size
+    property bool introHint: false  // the first 2.5 s after start
+    property string hintTime: ""
 
     readonly property int pillH: 36 // = ScreenManager::kPillHeight
-    readonly property bool alwaysShowPill: settings.alwaysShowPill !== false
+    readonly property bool alwaysShowPill: !!settings.alwaysShowPill
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
     readonly property bool lively: !!settings.livelyBars
 
@@ -51,10 +70,11 @@ Item {
                 a.push(rows.objectAt(i).card)
         return a
     }
-    readonly property var live: cards.filter(c => c.urgency >= 1)
-    readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
+    readonly property var compactKinds: hub && hub.compact !== undefined ? hub.compact : Island.compactDefault
+    readonly property var live: activeScreen ? Island.liveCards(cards, compactKinds) : []
+    readonly property var interrupt: activeScreen && controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
-    readonly property var approval: cards.find(c => c.kind === "approval" && c.urgency >= 2) || null
+    readonly property var approval: activeScreen ? cards.find(c => c.kind === "approval" && c.urgency >= 2) || null : null
     readonly property var focusCard: interrupt && !leaving ? interrupt : approval
     readonly property var main: live.length ? live[0] : null
     readonly property var second: live.length > 1 ? live[1] : null
@@ -66,18 +86,24 @@ Item {
     }
     readonly property var pinned: tray ? tray.pinned : []
 
+    readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main
+                                    && (introHint || hover.hovered)
     readonly property string shown: forcedState !== "" ? forcedState : focusCard ? "focus"
-                                  : mode === "expanded" ? "expanded" : main ? "compact" : "idle"
+                                  : mode === "expanded" ? "expanded" : main ? "compact" : hinting ? "hint" : "idle"
     readonly property bool open: shown === "expanded" || shown === "focus"
     readonly property bool expanded: open
-    readonly property bool split: shown === "compact" && !!second
-    readonly property bool hiddenIdle: shown === "idle" && !alwaysShowPill && pinned.length === 0 && !hover.hovered
+    readonly property bool bigShape: open || holdOpen
+    readonly property bool split: settings.splitBubble === true && shown === "compact" && !!second
+    readonly property bool hiddenIdle: shown === "idle" && !alwaysShowPill && pinned.length === 0
     readonly property bool morphing: shell.morphing || bubbleX.running
-    readonly property bool wantLarge: open || morphing || menu.opened
+    // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
+    // is back at pill size; the small surface is the panel strip
+    readonly property bool wantLarge: open || closing || morphing || menu.opened || hover.hovered
     readonly property rect inputRect: menu.opened ? Qt.rect(0, 0, width, height)
-        : hiddenIdle ? Qt.rect(width / 2 - 70, pad, 140, pillH)
-        : split ? Qt.rect(shell.x, shell.y, bubble.x + bubble.width - shell.x, shell.height)
-        : Qt.rect(shell.x, shell.y, shell.width, shell.height)
+        : hiddenIdle ? Qt.rect(width / 2 - 80, 0, 160, 4) // the screen's top edge only: the panel stays clickable
+        // from the screen's top edge down, so the pointer that opened it from the edge keeps it open
+        : split ? Qt.rect(shell.x, 0, bubble.x + bubble.width - shell.x, shell.y + shell.height)
+        : Qt.rect(shell.x, 0, shell.width, shell.y + shell.height)
 
     implicitWidth: 480
     implicitHeight: 640
@@ -92,6 +118,45 @@ Item {
         else
             hub.activate(card.id, actionId)
     }
+    // collapse: fade the content out, then let the shape shrink (bigShape false), then drop the content
+    onOpenChanged: {
+        if (open) {
+            outro.stop()
+            holdOpen = false
+            closing = false
+            if (expandedLoader.item)
+                expandedLoader.item.opacity = 1
+        } else if (expandedLoader.item && !Theme.reducedMotion) {
+            holdOpen = true
+            closing = true
+            outro.target = expandedLoader.item
+            outro.restart()
+        }
+    }
+    OpacityAnimator {
+        id: outro
+        from: 1; to: 0
+        duration: 100
+        onFinished: root.holdOpen = false // the shape starts shrinking on the same curve it grew with
+    }
+    Connections {
+        target: shell
+        function onMorphingChanged() {
+            if (!shell.morphing && !root.holdOpen && root.closing)
+                root.closing = false
+        }
+    }
+    Timer { id: introTimer; interval: 2500; onTriggered: root.introHint = false }
+    Component.onCompleted: {
+        if (forcedState !== "")
+            return
+        hintTime = Qt.formatTime(new Date(), "hh:mm")
+        introHint = true
+        introTimer.start()
+    }
+    focus: true
+    Keys.onEscapePressed: if (open && !focusCard) mode = "rest" // keyboard only reaches the island while it is open
+
     function fadeIn(item) {
         if (Theme.reducedMotion || !item)
             return
@@ -110,8 +175,11 @@ Item {
     Timer { id: menuLeaveTimer; interval: 1200; onTriggered: menu.close() }
     onShownChanged: if (shown !== "expanded" && menu.opened) menu.close()
 
-    readonly property int compactW: Math.max(200, Math.min(340, 16 + lead.implicitWidth + 104 + trail.implicitWidth + 16))
-    readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : 128
+    readonly property int compactW: Math.max(120, Math.min(360, 10 + lead.implicitWidth + 8 + label.implicitWidth
+                                                           + (trail.implicitWidth > 0 ? 12 + trail.implicitWidth : 0) + 16))
+    readonly property int hintW: hintRow.implicitWidth + 26
+    readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : 104
+    readonly property int idleH: pinned.length ? pillH : 26
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
 
     // the second live activity: grows out from behind the pill and stops beside it
@@ -131,12 +199,16 @@ Item {
     IslandShape {
         id: shell
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.pad
-        visible: !root.hiddenIdle
-        targetWidth: root.open ? 420 : root.shown === "compact" ? root.compactW : root.idleW
-        targetHeight: root.open ? root.openH : root.pillH
-        radius: root.open ? 34 : root.pillH / 2
-        shadow: root.open
+        // centred on the panel strip while pill sized, then pinned to pillTop so it grows downward only
+        y: Math.max(root.pad, root.pad + (root.pillH - height) / 2)
+        // fades away into idle instead of vanishing; fades in from the small pill it then grows out of
+        opacity: root.hiddenIdle && !root.closing ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+        visible: opacity > 0
+        targetWidth: root.bigShape ? 420 : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        targetHeight: root.bigShape ? root.openH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
+        radius: root.bigShape ? 34 : targetHeight / 2
+        shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 
         TapHandler {
@@ -152,19 +224,35 @@ Item {
                 Item {
                     required property var modelData
                     width: 20; height: 20
-                    Image { anchors.fill: parent; visible: modelData.iconSource !== ""; source: modelData.iconSource; sourceSize: Qt.size(40, 40) }
+                    Image { anchors.fill: parent; visible: modelData.iconSource !== ""; source: modelData.iconSource; sourceSize: Qt.size(40, 40); fillMode: Image.PreserveAspectFit }
                     BrandIcon { anchors.fill: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("brand:"); brand: modelData.look.slice(6); size: 18; colored: true }
                     Icon { anchors.centerIn: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("glyph:"); name: modelData.look.slice(6); size: 17; color: "#ffffff" }
                     TapHandler { onTapped: root.tray.activate(modelData.key, 0, 0) }
                 }
             }
         }
-        Item { // compact: leading + trailing
+        Row { // hint: what this is, when nothing is live
+            id: hintRow
+            visible: root.shown === "hint" && !root.closing
+            onVisibleChanged: if (visible) root.fadeIn(hintRow)
+            anchors.verticalCenter: parent.verticalCenter
+            x: 8
+            spacing: 8
+            CardIcon { icon: Island.face; size: 22; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "灵动岛"; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: root.hintTime; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+        }
+        Item { // compact: face / art, the activity's glyph + short label, its live part
             id: compact
             anchors.fill: parent
-            visible: root.shown === "compact"
+            visible: root.shown === "compact" && !root.closing
             onVisibleChanged: if (visible) root.fadeIn(compact)
-            CompactSlot { id: lead; x: lead.implicitWidth >= 22 ? 7 : 12; anchors.verticalCenter: parent.verticalCenter; card: root.main; role: "leading" }
+            CompactSlot { id: lead; x: 7; anchors.verticalCenter: parent.verticalCenter; card: root.main; role: "leading" }
+            CompactSlot {
+                id: label
+                anchors.left: lead.right; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                card: root.main; role: "label"
+            }
             CompactSlot {
                 id: trail
                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
@@ -174,7 +262,7 @@ Item {
         Loader {
             id: expandedLoader
             width: 420
-            active: root.open // lazy: the pages exist only while open
+            active: root.open || root.closing // lazy: the pages exist only while open (and fading out)
             onLoaded: root.fadeIn(item)
             sourceComponent: ExpandedView {
                 hub: root.hub
@@ -199,6 +287,9 @@ Item {
             enabled: root.forcedState === ""
             onHoveredChanged: {
                 if (hovered) {
+                    root.pointerEntered()
+                    if (root.shown === "idle" || root.shown === "hint")
+                        root.hintTime = Qt.formatTime(new Date(), "hh:mm")
                     leaveTimer.stop()
                     menuLeaveTimer.stop()
                     if (!root.open && root.hoverHoldMs > 0)

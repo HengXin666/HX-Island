@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QMetaMethod>
+#include <QMetaProperty>
 
 namespace island::hub {
 
@@ -19,6 +20,17 @@ public slots:
 
 private:
     std::function<void(const QVariantMap &)> fn_;
+};
+
+class PropertyRelay : public QObject {
+    Q_OBJECT
+public:
+    PropertyRelay(QObject *parent, std::function<void()> fn) : QObject(parent), fn_(std::move(fn)) {}
+public slots:
+    void changed() { fn_(); }
+
+private:
+    std::function<void()> fn_;
 };
 
 } // namespace
@@ -53,6 +65,23 @@ bool onInterrupt(QObject *hub, QObject *context, std::function<void(const QVaria
     }
     qWarning("[hub] no interrupt(card) signal: reminders will not drop");
     return false;
+}
+
+void onActiveOutput(QObject *hub, QObject *context, std::function<void(const QString &)> fn) {
+    if (!hub)
+        return;
+    const QMetaObject *mo = hub->metaObject();
+    const int i = mo->indexOfProperty("activeOutput");
+    if (i < 0)
+        return;
+    const QMetaProperty prop = mo->property(i);
+    auto read = [hub, prop, fn] { fn(prop.read(hub).toString()); };
+    if (prop.hasNotifySignal()) {
+        auto *relay = new PropertyRelay(context, read);
+        const QMetaObject *rmo = relay->metaObject();
+        QObject::connect(hub, prop.notifySignal(), relay, rmo->method(rmo->indexOfSlot("changed()")));
+    }
+    read();
 }
 
 } // namespace island::hub

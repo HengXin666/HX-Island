@@ -29,8 +29,7 @@ public:
     ~ScreenManager() override;
     void start();
 
-    static constexpr int kPad = 16;          // room around the pill for the expanded shadow (IslandSurface.pad)
-    static constexpr int kIslandWidth = 480; // expanded island (420) + shadow, or the tray menu
+    static constexpr int kIslandWidth = 480; // expanded island (420) + room for the tray menu
     static constexpr int kIslandHeight = 640;
     static constexpr int kPillHeight = 36;   // IslandSurface.pillH
 
@@ -42,6 +41,7 @@ private:
     SurfaceWindow *makeIsland(QScreen *s);
     void setOverlay(bool on);
     void syncExpanded();
+    void syncActive();
 
     QQmlEngine *engine_;
     QVariantMap props_;
@@ -52,6 +52,9 @@ private:
     QList<QPointer<QScreen>> pending_;
     QTimer rebuildTimer_;
     bool expanded_ = false;
+    QString reported_; // KWin's word on the focused window's output
+    QString hovered_;  // the screen whose island the pointer last entered
+    QString active_;
 };
 
 } // namespace island

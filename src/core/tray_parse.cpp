@@ -43,6 +43,39 @@ const SniPixmap *bestPixmap(const SniPixmapList &list, int size) {
     return best;
 }
 
+QImage forBlackBackground(const QImage &src, bool symbolic) {
+    if (src.isNull())
+        return src;
+    QImage img = src.convertToFormat(QImage::Format_ARGB32);
+    // look at the visible pixels only: their spread of colour and their brightness
+    qint64 seen = 0, lumaSum = 0, colourful = 0;
+    for (int y = 0; y < img.height(); ++y) {
+        const auto *line = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb p = line[x];
+            if (qAlpha(p) < 48)
+                continue;
+            ++seen;
+            const int r = qRed(p), g = qGreen(p), b = qBlue(p);
+            lumaSum += (r * 299 + g * 587 + b * 114) / 1000;
+            if (qMax(r, qMax(g, b)) - qMin(r, qMin(g, b)) > 48)
+                ++colourful;
+        }
+    }
+    if (seen == 0)
+        return src;
+    const bool monochrome = colourful * 20 < seen; // under 5 % of the visible pixels carry colour
+    const bool dark = lumaSum / seen < 110;
+    if (!(monochrome && (symbolic || dark)))
+        return src;
+    for (int y = 0; y < img.height(); ++y) {
+        auto *line = reinterpret_cast<QRgb *>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x)
+            line[x] = qRgba(255, 255, 255, qAlpha(line[x]));
+    }
+    return img;
+}
+
 QString stripMarkup(const QString &text) {
     static const QRegularExpression br(QStringLiteral("<br\\s*/?>"), QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression tag(QStringLiteral("<[^>]*>"));
@@ -86,6 +119,8 @@ void applyProperties(TrayItem &item, const QVariantMap &props) {
         item.iconPixmap = props.value(QStringLiteral("IconPixmap")).value<SniPixmapList>();
     if (props.contains(QStringLiteral("AttentionIconPixmap")))
         item.attentionPixmap = props.value(QStringLiteral("AttentionIconPixmap")).value<SniPixmapList>();
+    if (props.contains(QStringLiteral("OverlayIconPixmap")))
+        item.overlayPixmap = props.value(QStringLiteral("OverlayIconPixmap")).value<SniPixmapList>();
     if (props.contains(QStringLiteral("ToolTip")))
         item.tooltip = toolTipText(props.value(QStringLiteral("ToolTip")).value<SniToolTip>());
     if (item.status.isEmpty())

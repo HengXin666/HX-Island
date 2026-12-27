@@ -63,10 +63,19 @@ QString Config::defaultPath() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/hx-island/config.json");
 }
 
+QStringList Config::defaultCompact() {
+    // Apple's priority: an approval waiting on the user, the live recording, a reminder firing, what is playing,
+    // a running job. Stats and toggles (pxy nodes, webx 在线/总数, hako, top) are never idle pill content
+    return {QStringLiteral("approval"), QStringLiteral("voice"), QStringLiteral("reminder"), QStringLiteral("media"),
+            QStringLiteral("progress")};
+}
+
 Config Config::defaults() {
     Config c;
-    c.order = {QStringLiteral("webx"), QStringLiteral("voice"), QStringLiteral("mpris"), QStringLiteral("pxy"),
-               QStringLiteral("hako"), QStringLiteral("top"), QStringLiteral("dbus")};
+    // live-activity sources first; order only breaks ties after urgency and updatedAt
+    c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
+               QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top")};
+    c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;
 }
@@ -81,6 +90,11 @@ Config Config::fromJson(const QByteArray &json) {
         c.order.clear();
         for (const auto &v : root.value(QLatin1String("order")).toArray())
             c.order.append(v.toString());
+    }
+    if (root.value(QLatin1String("compact")).isArray()) {
+        c.compact.clear();
+        for (const auto &v : root.value(QLatin1String("compact")).toArray())
+            c.compact.append(v.toString());
     }
     const auto given = root.value(QLatin1String("providers")).toObject();
     for (auto it = given.begin(); it != given.end(); ++it) {

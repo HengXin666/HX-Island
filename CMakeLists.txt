@@ -81,16 +81,23 @@ foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
+# the island's own mark (the blog mascot): face.png in the pill / tray toggle, hx-island.png the window icon
+set_source_files_properties(assets/face-128.png PROPERTIES QT_RESOURCE_ALIAS face.png)
 qt_add_qml_module(hx-island
     URI IslandUi
     VERSION 1.0
-    QML_FILES ${ISLAND_QML})
+    QML_FILES ${ISLAND_QML}
+    RESOURCES assets/face-128.png assets/hx-island.png)
 target_link_libraries(hx-island PRIVATE Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-island)
 
 if(LayerShellQt_FOUND)
     target_link_libraries(hx-island PRIVATE LayerShellQt::Interface)
     target_compile_definitions(hx-island PRIVATE HAS_LAYERSHELL)
+    # setScreen / setActivateOnShow / setDesiredSize arrived after 6.3 (Debian 13 ships 6.3.4, Plasma 6.8 has 6.8.x)
+    if(LayerShellQt_VERSION VERSION_LESS 6.4)
+        target_compile_definitions(hx-island PRIVATE HX_LAYERSHELL_OLD)
+    endif()
     message(STATUS "hx-island: LayerShellQt found, one layer-shell surface per screen")
 else()
     message(STATUS "hx-island: no LayerShellQt, plain always-on-top windows")
@@ -103,6 +110,7 @@ endif()
 include(GNUInstallDirs)
 install(TARGETS hx-island RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES packaging/hx-island.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES assets/hx-island.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
 configure_file(packaging/hx-island.service.in ${CMAKE_CURRENT_BINARY_DIR}/hx-island.service @ONLY)
 # <prefix>/share/systemd/user is on the user unit path for ~/.local and /usr alike
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/hx-island.service DESTINATION ${CMAKE_INSTALL_DATADIR}/systemd/user)

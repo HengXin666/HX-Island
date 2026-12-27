@@ -2,6 +2,7 @@
 
 #include "ui/hub_access.h"
 #include "ui/reminder_controller.h"
+#include "core/active_output.h"
 
 #include <QGuiApplication>
 #include <QQmlEngine>
@@ -20,6 +21,10 @@ ScreenManager::ScreenManager(QQmlEngine *engine, QVariantMap props, ReminderCont
     connect(reminder_, &ReminderController::shown, this, [this] { setOverlay(true); });
     connect(reminder_, &ReminderController::gone, this, [this] { setOverlay(config_.islandOverlay); });
     hub::onInterrupt(hub_, this, [this](const QVariantMap &card) { reminder_->show(card); });
+    hub::onActiveOutput(hub_, this, [this](const QString &name) {
+        reported_ = name;
+        syncActive();
+    });
 }
 
 ScreenManager::~ScreenManager() {
@@ -37,10 +42,11 @@ SurfaceWindow *ScreenManager::makeIsland(QScreen *s) {
     SurfaceWindow::Spec spec;
     spec.component = QStringLiteral("IslandSurface");
     spec.layer.overlay = config_.islandOverlay || reminder_->showing();
-    spec.layer.exclusiveZone = config_.exclusiveZone;
-    spec.layer.topMargin = config_.topMargin(kPad);
+    spec.layer.exclusiveZone = config_.effectiveExclusiveZone();
+    spec.layer.topMargin = config_.topMargin(kPillHeight);
     spec.layer.size = QSize(kIslandWidth, kIslandHeight);
-    spec.smallSize = QSize(kIslandWidth, kPillHeight + 2 * kPad);
+    // collapsed: just the strip the pill sits in (the panel's height in placement=panel)
+    spec.smallSize = QSize(kIslandWidth, kPillHeight + 2 * config_.pillTop(kPillHeight));
     spec.releaseAfterMs = config_.releaseAfterMs;
     auto *w = new SurfaceWindow(engine_, s, spec, props_);
     connect(w, &SurfaceWindow::expandedChanged, this, &ScreenManager::syncExpanded);
@@ -51,8 +57,13 @@ void ScreenManager::addScreen(QScreen *s) {
     if (slots_.contains(s))
         return;
     SurfaceWindow *w = makeIsland(s);
-    w->map();
+    connect(w, &SurfaceWindow::pointerEntered, this, [this, s] {
+        hovered_ = s->name();
+        syncActive();
+    });
     slots_.insert(s, w);
+    syncActive(); // before map: a new screen never flashes an activity it should not show
+    w->map();
     connect(s, &QScreen::geometryChanged, this, [this, s] { scheduleRebuild(s); });
     connect(s, &QScreen::physicalDotsPerInchChanged, this, [this, s] { scheduleRebuild(s); });
     connect(s, &QScreen::logicalDotsPerInchChanged, this, [this, s] { scheduleRebuild(s); });
@@ -64,6 +75,7 @@ void ScreenManager::removeScreen(QScreen *s) {
     delete slots_.take(s);
     disconnect(s, nullptr, this, nullptr);
     syncExpanded();
+    syncActive();
     qInfo("[screens] - %s", qPrintable(s->name()));
 }
 
@@ -88,6 +100,25 @@ void ScreenManager::rebuildPending() {
 void ScreenManager::setOverlay(bool on) {
     for (SurfaceWindow *w : std::as_const(slots_))
         w->setOverlay(on);
+}
+
+// Only the active screen's island shows live activities (voice, approval, reminder, media); the others stay hidden
+// and still open on hover. [island] allScreens=true shows them everywhere
+void ScreenManager::syncActive() {
+    QStringList names;
+    for (QScreen *s : slots_.keys())
+        names << s->name();
+    QScreen *primary = QGuiApplication::primaryScreen();
+    const QString active = pickActiveOutput({names, reported_, hovered_, primary ? primary->name() : QString()});
+    for (auto it = slots_.constBegin(); it != slots_.constEnd(); ++it)
+        it.value()->setActiveScreen(config_.allScreens || it.key()->name() == active);
+    if (active != active_) {
+        active_ = active;
+        const char *why = names.contains(reported_) && reported_ == active ? "kwin"
+                          : names.contains(hovered_) && hovered_ == active   ? "hover"
+                                                                              : "primary";
+        qInfo("[screens] active %s (%s)%s", qPrintable(active), why, config_.allScreens ? ", allScreens" : "");
+    }
 }
 
 void ScreenManager::syncExpanded() {

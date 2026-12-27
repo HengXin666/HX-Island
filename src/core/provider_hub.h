@@ -19,6 +19,10 @@ class ProviderHub : public QAbstractListModel {
     Q_PROPERTY(double topLevel READ topLevel NOTIFY topLevelChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(bool expanded READ expanded WRITE setExpanded NOTIFY expandedChanged)
+    // templates the collapsed pill may show, highest priority first (config `compact`, docs/providers.md)
+    Q_PROPERTY(QStringList compact READ compact WRITE setCompact NOTIFY compactChanged)
+    // the output (screen name) of the focused window as KWin reported it (D-Bus SetActiveOutput); empty until then
+    Q_PROPERTY(QString activeOutput READ activeOutput WRITE setActiveOutput NOTIFY activeOutputChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -59,6 +63,10 @@ public:
     double topLevel() const;
     int count() const { return int(m_rows.size()); }
     bool expanded() const { return m_expanded; }
+    QStringList compact() const { return m_compact; }
+    void setCompact(const QStringList &kinds);
+    QString activeOutput() const { return m_activeOutput; }
+    void setActiveOutput(const QString &name);
 
     Q_INVOKABLE void activate(const QString &cardId, const QString &actionId);
     Q_INVOKABLE void openApp(const QString &cardId);
@@ -70,6 +78,8 @@ signals:
     void topLevelChanged();
     void countChanged();
     void expandedChanged();
+    void compactChanged();
+    void activeOutputChanged();
     void interrupt(const QVariantMap &card);
 
 private:
@@ -89,6 +99,8 @@ private:
     QSet<QString> m_interrupted;
     QHash<QString, QPointer<Provider>> m_owner; // card id -> provider that made it
     bool m_expanded = false;
+    QStringList m_compact;
+    QString m_activeOutput;
 };
 
 } // namespace island

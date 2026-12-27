@@ -39,7 +39,8 @@ Item {
             visible: root.iconSource !== ""
             anchors.fill: parent
             source: root.iconSource
-            sourceSize: Qt.size(44, 44)
+            sourceSize: Qt.size(44, 44) // device px of a 22 px icon on a 2x screen (TrayIconProvider)
+            fillMode: Image.PreserveAspectFit // a wide pixmap keeps its shape
             asynchronous: false
             smooth: true
         }

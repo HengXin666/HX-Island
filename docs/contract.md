@@ -35,7 +35,8 @@ media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - position
 - 卡片变化按行增删移改 (`rowsInserted` / `rowsRemoved` / `rowsMoved` / 只带变了的 role 的 `dataChanged`), 从不 `modelReset`; level 只发 `dataChanged(level)`
 - roles 与 Card 字段同名, 另有 `cardId` (= id; QML delegate 里 `id` 是保留字, 用 `model.id` 或 `cardId`)
 - `Q_INVOKABLE activate(id, action)`, `Q_INVOKABLE openApp(id)`, `Q_INVOKABLE get(row) -> map`, `Q_INVOKABLE setExpanded(bool)`
-- 属性 `top` (第一行的 map, 岛收起时显示它; level 变化不刷新它), `topLevel` (第一行的 level), `count`, `expanded`
+- 属性 `top` (第一行的 map; level 变化不刷新它), `topLevel` (第一行的 level), `count`, `expanded`, `compact` (收起的岛可以显示的模板, 优先级从高到低, 来自 config 的 `compact`)
+- 收起的岛只显示「正在发生」的卡片 (界面 `qml/island.js` 的 `liveRank`): 模板在 `compact` 里, 且 approval urgency >= 2 / voice 正在录音 / reminder 正在响 (urgency 3 或 active) / media 正在播放 (active) / progress 进行中 (active); 用户另加进 `compact` 的模板 (proxy, stat) 要 urgency >= 1. 先按 `compact` 里的位置, 再按行序; 没有就什么都不显示. 统计卡 (pxy 节点, webx 在线/总数, hako, top) 默认只在展开里
 - signal `interrupt(card)`: 一张卡片进入 urgency 3 时发一次, 界面在每块屏弹自绘提醒
 - 接入: `auto *hub = island::createHub(island::Config::load(), &app); island::registerHubSingleton(hub);` (`src/core/bootstrap.h`, 等于 `qmlRegisterSingletonInstance("Island", 1, 0, "Hub", hub)`)
 

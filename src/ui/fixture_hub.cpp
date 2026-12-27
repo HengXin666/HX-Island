@@ -68,6 +68,12 @@ bool FixtureHub::load(const QString &dir) {
             c.insert(QStringLiteral("positionAt"), double(now));
         all_.append(c);
     }
+    if (root.value(QStringLiteral("compact")).isArray()) {
+        compact_.clear();
+        for (const QJsonValue &k : root.value(QStringLiteral("compact")).toArray())
+            compact_.append(k.toString());
+        emit compactChanged();
+    }
     const QJsonArray scenes = root.value(QStringLiteral("scenes")).toArray();
     for (const QJsonValue &v : scenes) {
         const QJsonObject s = v.toObject();

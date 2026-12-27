@@ -90,10 +90,10 @@
       "title": "HX-webx",
       "subtitle": "在线服务 · 2 个降级, 0 个崩溃",
       "icon": "server",
-      "value": "13/45",
+      "value": "12/45 在线",
       "progress": 0.289,
       "active": true,
-      "urgency": 0,
+      "urgency": 1,
       "ageSec": 40,
       "actions": [
         {
@@ -288,6 +288,7 @@
       "name": "split",
       "cards": [
         "mpris/hxloli_studio",
+        "hako/capture",
         "pxy/speed",
         "pxy/proxy",
         "webx/services"

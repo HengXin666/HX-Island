@@ -35,6 +35,18 @@ private slots:
         QCOMPARE(island::expandPath("$XDG_RUNTIME_DIR/x.sock"), m_home.filePath("x.sock"));
     }
 
+    void compactDefaultsToLiveActivities() {
+        // the pill never idles on a stat (webx 在线/总数, pxy nodes): only live activities, Apple's priority
+        const auto def = island::Config::fromJson("{}");
+        QCOMPARE(def.compact, QStringList({"approval", "voice", "reminder", "media", "progress"}));
+        QVERIFY(!def.compact.contains("stat"));
+        QVERIFY(!def.compact.contains("proxy"));
+        const auto over = island::Config::fromJson("{\"compact\":[\"media\",\"stat\"]}");
+        QCOMPARE(over.compact, QStringList({"media", "stat"}));
+        island::ProviderHub hub;
+        QCOMPARE(hub.compact(), def.compact);
+    }
+
     void allProvidersStartAgainstNothing() {
         QJsonObject providers{{"pxy", QJsonObject{{"ports", QJsonArray{1}}}},
                               {"webx", QJsonObject{{"url", "http://127.0.0.1:1"}}},

@@ -28,6 +28,7 @@
 
 #include <QColor>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickView>
@@ -91,6 +92,8 @@ QObject *makeHub(QQmlEngine &engine, const AppOptions &opt, FixtureHub **fixture
 
 QVariantMap settingsOf(const IslandConfig &cfg) {
     return {{QStringLiteral("alwaysShowPill"), cfg.alwaysShowPill},
+            {QStringLiteral("pillTop"), cfg.pillTop(ScreenManager::kPillHeight)},
+            {QStringLiteral("inPanel"), cfg.inPanel},
             {QStringLiteral("hoverHoldMs"), cfg.hoverHoldMs},
             {QStringLiteral("livelyBars"), cfg.livelyBars}};
 }
@@ -162,6 +165,8 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setApplicationVersion(QStringLiteral(HX_ISLAND_VERSION));
     QGuiApplication::setOrganizationName(QStringLiteral("HXLoLi"));
     QGuiApplication::setDesktopFileName(QStringLiteral("hx-island"));
+    // QIcon(file) reads the PNG only when something asks for a pixmap (a task switcher, a portal dialog)
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/IslandUi/assets/hx-island.png")));
     QGuiApplication::setQuitOnLastWindowClosed(false);
     const AppOptions opt = parseOptions(app.arguments());
     if (opt.noLayerShell)

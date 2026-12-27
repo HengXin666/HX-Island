@@ -19,6 +19,8 @@ class FixtureHub : public QAbstractListModel {
     Q_PROPERTY(double topLevel READ topLevel NOTIFY topLevelChanged)
     Q_PROPERTY(QString scene READ scene NOTIFY sceneChanged)
     Q_PROPERTY(QStringList scenes READ scenes CONSTANT)
+    // as ProviderHub::compact: templates the collapsed pill may show, highest priority first (cards.json "compact")
+    Q_PROPERTY(QStringList compact READ compact NOTIFY compactChanged)
 public:
     enum Role { IdRole = Qt::UserRole + 1, ProviderRole, KindRole, TitleRole, SubtitleRole, IconRole, ValueRole,
                 ProgressRole, ActiveRole, UrgencyRole, LevelRole, ActionsRole, OpenAppRole, UpdatedAtRole,
@@ -37,6 +39,7 @@ public:
     double topLevel() const;
     QString scene() const { return scene_; }
     QStringList scenes() const { return sceneNames_; }
+    QStringList compact() const { return compact_; }
 
     Q_INVOKABLE void activate(const QString &id, const QString &action);
     Q_INVOKABLE void openApp(const QString &id);
@@ -51,6 +54,7 @@ signals:
     void topChanged();
     void countChanged();
     void sceneChanged();
+    void compactChanged();
     void interrupt(const QVariantMap &card);
     void topLevelChanged();
 
@@ -65,6 +69,9 @@ private:
     QHash<QString, QStringList> sceneIds_;
     QStringList sceneNames_;
     QString scene_;
+    // = islandcore Config::defaultCompact()
+    QStringList compact_{QStringLiteral("approval"), QStringLiteral("voice"), QStringLiteral("reminder"),
+                         QStringLiteral("media"), QStringLiteral("progress")};
     QTimer levelTimer_;
     bool liveLevel_ = false;
     int levelStep_ = 0;

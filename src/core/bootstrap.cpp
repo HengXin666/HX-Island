@@ -37,6 +37,7 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
 
 ProviderHub *createHub(const Config &config, QObject *parent) {
     auto *hub = new ProviderHub(parent);
+    hub->setCompact(config.compact);
     QStringList ids = config.order;
     for (const auto &known : Config::defaults().order)
         if (!ids.contains(known))
@@ -44,8 +45,11 @@ ProviderHub *createHub(const Config &config, QObject *parent) {
     for (const auto &id : std::as_const(ids)) {
         if (!config.enabled(id))
             continue;
-        if (Provider *p = makeProvider(id, config, hub))
+        if (Provider *p = makeProvider(id, config, hub)) {
+            if (auto *d = qobject_cast<DbusProvider *>(p))
+                QObject::connect(d, &DbusProvider::activeOutputRequested, hub, &ProviderHub::setActiveOutput);
             hub->addProvider(p, config.orderOf(id));
+        }
     }
     return hub;
 }

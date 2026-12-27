@@ -37,6 +37,11 @@ void IslandService::Register(const QString &busName, const QString &objectPath) 
 
 QString IslandService::Push(const QString &cardJson) { return m_owner->push(cardJson.toUtf8()); }
 
+void IslandService::SetActiveOutput(const QString &name) {
+    if (!name.isEmpty())
+        emit m_owner->activeOutputRequested(name);
+}
+
 QList<Card> remoteCards(const QString &name, const QByteArray &json) {
     const QString provider = QStringLiteral("dbus:") + name;
     QList<Card> out = cardsFromJson(json);
@@ -72,6 +77,16 @@ DbusProvider::DbusProvider(QDBusConnection bus, QObject *parent) : Provider(pare
     m_bus.connect(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
                   QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameOwnerChanged"), this,
                   SLOT(onNameOwnerChanged(QString, QString, QString)));
+    // seed the active output: the KWin script only reports changes, and it may have reported before the island ran
+    const QDBusMessage ask = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"),
+                                                            QStringLiteral("org.kde.KWin"), QStringLiteral("activeOutputName"));
+    auto *seed = new QDBusPendingCallWatcher(m_bus.asyncCall(ask, 2000), this);
+    connect(seed, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<QString> reply = *call;
+        if (reply.isValid() && !reply.value().isEmpty())
+            emit activeOutputRequested(reply.value());
+    });
     auto *w = new QDBusPendingCallWatcher(m_bus.interface()->asyncCall(QStringLiteral("ListNames")), this);
     connect(w, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
         call->deleteLater();
