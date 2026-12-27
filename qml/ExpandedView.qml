@@ -61,7 +61,7 @@ Item {
                     opacity: current ? 1 : hover.hovered ? 0.7 : 0.38
                     CardIcon {
                         anchors.centerIn: parent
-                        icon: modelData.id === "tray" ? "inbox" : Island.glyph(modelData.card)
+                        icon: modelData.id === "tray" ? Island.face : Island.glyph(modelData.card)
                         size: picture ? 16 : 17
                         radius: 4
                     }

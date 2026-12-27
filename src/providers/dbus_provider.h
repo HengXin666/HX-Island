@@ -21,6 +21,9 @@ public:
 public slots:
     Q_SCRIPTABLE void Register(const QString &busName, const QString &objectPath);
     Q_SCRIPTABLE QString Push(const QString &cardJson);
+    // the output of the focused window, from the hx-island KWin script (kwin/hx-island): live activities show on
+    // that screen's island only
+    Q_SCRIPTABLE void SetActiveOutput(const QString &name);
 signals:
     Q_SCRIPTABLE void Activated(const QString &cardId, const QString &actionId);
 
@@ -49,6 +52,10 @@ public:
 
     void registerRemote(const QString &busName, const QString &objectPath);
     QString push(const QByteArray &json);
+
+signals:
+    // SetActiveOutput from the KWin script, or KWin's own activeOutputName() read once at start
+    void activeOutputRequested(const QString &name);
 
 private:
     friend class RemoteWatch;

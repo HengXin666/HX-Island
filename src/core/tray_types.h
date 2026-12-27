@@ -49,6 +49,7 @@ struct TrayItem {
     QString iconThemePath;
     SniPixmapList iconPixmap;
     SniPixmapList attentionPixmap;
+    SniPixmapList overlayPixmap; // drawn small over the bottom-right corner (unread badges)
     QString tooltip; // plain text: title, then text without markup
     QString menuPath;
     bool itemIsMenu = false;

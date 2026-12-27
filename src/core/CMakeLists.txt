@@ -9,6 +9,7 @@ add_library(islandcore STATIC
     http.h http.cpp
     provider.h provider.cpp
     provider_hub.h provider_hub.cpp
+    active_output.h
     sound_player.h sound_player.cpp
     sse_parser.h sse_parser.cpp
     bootstrap.h bootstrap.cpp

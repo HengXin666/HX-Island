@@ -22,6 +22,8 @@ void disableLayerShell();
 
 // Call before the first show(): layer-shell properties are read when the surface is created
 void placeWindow(QWindow *w, QScreen *screen, const LayerSpec &spec);
+// Keyboard on demand (the expanded island takes Esc after a click) or none (collapsed: never steals typing)
+void setKeyboardOnDemand(QWindow *w, bool on);
 // Resize a mapped window; the top centre stays put
 void resizeWindow(QWindow *w, QScreen *screen, const LayerSpec &spec);
 

@@ -2,6 +2,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "core/active_output.h"
 #include "core/provider_hub.h"
 #include "fake_provider.h"
 
@@ -18,6 +19,29 @@ class TstHub : public QObject {
     }
 
 private slots:
+    void picksTheActiveOutput() {
+        using island::pickActiveOutput;
+        const QStringList two{"DP-1", "eDP-1"};
+        // KWin's word wins
+        QCOMPARE(pickActiveOutput({two, "eDP-1", "DP-1", "DP-1"}), QString("eDP-1"));
+        // no script (or it named a screen that is gone): the screen last hovered, else the primary, else the first
+        QCOMPARE(pickActiveOutput({two, "", "eDP-1", "DP-1"}), QString("eDP-1"));
+        QCOMPARE(pickActiveOutput({two, "HDMI-A-1", "", "eDP-1"}), QString("eDP-1"));
+        QCOMPARE(pickActiveOutput({two, "", "", ""}), QString("DP-1"));
+        QCOMPARE(pickActiveOutput({{}, "DP-1", "", ""}), QString());
+        // focus moving to the other screen moves the activity
+        QCOMPARE(pickActiveOutput({two, "DP-1", "eDP-1", "eDP-1"}), QString("DP-1"));
+    }
+
+    void hubKeepsTheReportedOutput() {
+        island::ProviderHub hub;
+        QSignalSpy spy(&hub, &island::ProviderHub::activeOutputChanged);
+        hub.setActiveOutput("DP-1");
+        hub.setActiveOutput("DP-1");
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(hub.property("activeOutput").toString(), QString("DP-1"));
+    }
+
     void sortsByUrgencyThenUpdatedAt() {
         ProviderHub hub;
         auto *a = new FakeProvider("a");

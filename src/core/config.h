@@ -9,6 +9,9 @@ namespace island {
 
 struct Config {
     QStringList order;
+    // Templates the collapsed pill may show, highest priority first (island.js template(): approval, voice,
+    // reminder, media, progress, proxy, stat). Anything not listed lives only in the expanded view
+    QStringList compact;
     QJsonObject providers;
 
     bool enabled(const QString &id) const;
@@ -20,6 +23,7 @@ struct Config {
 
     static QString defaultPath();
     static Config defaults();
+    static QStringList defaultCompact();
     // Missing or broken file gives defaults; keys present in the file override the defaults one level deep
     static Config load(const QString &path = defaultPath());
     static Config fromJson(const QByteArray &json);

@@ -49,15 +49,32 @@ void placeWindow(QWindow *w, QScreen *screen, const LayerSpec &spec) {
     w->resize(spec.size);
     auto *ls = Ls::get(w);
     ls->setScope(QStringLiteral("hx-island"));
+#ifndef HX_LAYERSHELL_OLD
     ls->setScreen(screen);
+#endif
     ls->setLayer(spec.overlay ? Ls::LayerOverlay : Ls::LayerTop);
     ls->setKeyboardInteractivity(Ls::KeyboardInteractivityNone);
+#ifndef HX_LAYERSHELL_OLD
     ls->setActivateOnShow(false);
+#endif
     ls->setCloseOnDismissed(false);
     ls->setExclusiveZone(spec.exclusiveZone);
     ls->setAnchors(Ls::Anchors(Ls::AnchorTop)); // top only: the compositor centres it horizontally
     ls->setMargins(QMargins(0, spec.topMargin, 0, 0));
+#ifndef HX_LAYERSHELL_OLD
     ls->setDesiredSize(spec.size);
+#endif
+#endif
+}
+
+void setKeyboardOnDemand(QWindow *w, bool on) {
+    if (!layerShellAvailable())
+        return;
+#ifdef HAS_LAYERSHELL
+    using Ls = LayerShellQt::Window;
+    Ls::get(w)->setKeyboardInteractivity(on ? Ls::KeyboardInteractivityOnDemand : Ls::KeyboardInteractivityNone);
+#else
+    Q_UNUSED(w); Q_UNUSED(on);
 #endif
 }
 
@@ -67,7 +84,9 @@ void resizeWindow(QWindow *w, QScreen *screen, const LayerSpec &spec) {
         return;
     }
 #ifdef HAS_LAYERSHELL
+#ifndef HX_LAYERSHELL_OLD
     LayerShellQt::Window::get(w)->setDesiredSize(spec.size);
+#endif
     w->resize(spec.size);
 #endif
 }

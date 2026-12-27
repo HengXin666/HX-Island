@@ -39,6 +39,10 @@ using IconUrlFn = std::function<QString(int id, const QVariantMap &props)>;
 QVariantList menuEntries(const DbusMenuLayout &root, const IconUrlFn &iconFor = {});
 
 // HTML-ish tooltip text to plain text
+// The island is black: a monochrome dark icon (Breeze-light symbolic icons, black glyph pixmaps) or any icon whose
+// name ends in -symbolic is painted white, keeping its alpha. Colour icons come back unchanged
+QImage forBlackBackground(const QImage &img, bool symbolic);
+
 QString stripMarkup(const QString &text);
 
 } // namespace island::tray

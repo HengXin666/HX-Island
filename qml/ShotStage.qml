@@ -1,5 +1,6 @@
 // ShotStage: screenshot script for --screenshot-all. A desktop strip (wallpaper + a 50 px Plasma-like panel with a
-// clock and tray glyphs) with the island under the panel, in every state. Dark desktop for most shots, a light one
+// clock and tray glyphs) with the island in the panel strip (placement=panel: the surface's top is the screen's top,
+// the pill is settings.pillTop down), in every state. Dark desktop for most shots, a light one
 // for the contrast check. The C++ Shooter drives shotList / prepareShot / finishShot.
 import QtQuick
 import HxUi
@@ -57,7 +58,7 @@ Rectangle {
     IslandSurface {
         id: island
         anchors.horizontalCenter: parent.horizontalCenter
-        y: stage.panel + stage.gap - pad
+        y: stage.settings.inPanel === false ? stage.panel + stage.gap - pad : 0
         hub: stage.hub
         tray: stage.tray
         controller: shotController

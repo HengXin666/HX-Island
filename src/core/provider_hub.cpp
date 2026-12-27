@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "config.h"
+
 namespace island {
 
 namespace {
@@ -36,7 +38,21 @@ QList<int> changedRoles(const Card &a, const Card &b) {
 
 } // namespace
 
-ProviderHub::ProviderHub(QObject *parent) : QAbstractListModel(parent) {}
+ProviderHub::ProviderHub(QObject *parent) : QAbstractListModel(parent), m_compact(Config::defaultCompact()) {}
+
+void ProviderHub::setActiveOutput(const QString &name) {
+    if (m_activeOutput == name)
+        return;
+    m_activeOutput = name;
+    emit activeOutputChanged();
+}
+
+void ProviderHub::setCompact(const QStringList &kinds) {
+    if (m_compact == kinds)
+        return;
+    m_compact = kinds;
+    emit compactChanged();
+}
 
 void ProviderHub::addProvider(Provider *p, int order) {
     if (!p)

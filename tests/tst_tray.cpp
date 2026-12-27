@@ -78,6 +78,51 @@ private slots:
         QVERIFY(!tray::bestPixmap({}, 22));
     }
 
+    void paintsMonochromeIconsWhite() {
+        // a Breeze-light symbolic glyph: #232629 strokes on transparent -> white strokes, same alpha
+        QImage dark(4, 4, QImage::Format_ARGB32);
+        dark.fill(Qt::transparent);
+        dark.setPixel(1, 1, qRgba(0x23, 0x26, 0x29, 0xff));
+        dark.setPixel(2, 2, qRgba(0x23, 0x26, 0x29, 0x80));
+        const QImage w = tray::forBlackBackground(dark, false);
+        QCOMPARE(w.pixel(1, 1), qRgba(255, 255, 255, 0xff));
+        QCOMPARE(qAlpha(w.pixel(2, 2)), 0x80);
+        QCOMPARE(qAlpha(w.pixel(0, 0)), 0);
+        // a colour app icon stays as it is
+        QImage colour(4, 4, QImage::Format_ARGB32);
+        colour.fill(qRgba(0x20, 0x90, 0xe0, 0xff));
+        QCOMPARE(tray::forBlackBackground(colour, false).pixel(0, 0), qRgba(0x20, 0x90, 0xe0, 0xff));
+        // a light grey glyph only changes when its name says it is symbolic
+        QImage grey(2, 2, QImage::Format_ARGB32);
+        grey.fill(qRgba(0xc0, 0xc0, 0xc0, 0xff));
+        QCOMPARE(tray::forBlackBackground(grey, false).pixel(0, 0), qRgba(0xc0, 0xc0, 0xc0, 0xff));
+        QCOMPARE(tray::forBlackBackground(grey, true).pixel(0, 0), qRgba(255, 255, 255, 0xff));
+    }
+
+    void drawsPixmapIconsAtDeviceSize() {
+        // a 2x screen asks for 44 px: the 48 px pixmap is scaled to exactly 44, blue stays blue (no byte swap)
+        QByteArray px;
+        for (int i = 0; i < 48 * 48; ++i)
+            px.append(QByteArray::fromHex("ff2060e0"));
+        TrayModel m;
+        TrayItem t = item("t1", "blue");
+        t.iconPixmap = {{16, 16, QByteArray(16 * 16 * 4, 0)}, {48, 48, px}};
+        m.upsert(t);
+        const QImage img = m.icon("t1/0", 44);
+        QCOMPARE(img.size(), QSize(44, 44));
+        const QRgb c = img.pixel(22, 22);
+        QVERIFY(qBlue(c) > 200 && qRed(c) < 60 && qAlpha(c) == 255);
+        // an overlay badge lands in the bottom-right quarter
+        QByteArray red;
+        for (int i = 0; i < 22 * 22; ++i)
+            red.append(QByteArray::fromHex("ffff0000"));
+        t.overlayPixmap = {{22, 22, red}};
+        m.upsert(t);
+        const QImage withBadge = m.icon("t1/1", 44);
+        QVERIFY(qRed(withBadge.pixel(40, 40)) > 200);
+        QVERIFY(qBlue(withBadge.pixel(4, 4)) > 200);
+    }
+
     void appliesItemProperties() {
         TrayItem t;
         SniToolTip tip{QString(), {}, "Telegram", "3 条<b>未读</b><br/>消息 &amp; 通知"};

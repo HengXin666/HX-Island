@@ -77,11 +77,14 @@
 
 ## 配置 `~/.config/hx-island/config.json`
 
-文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面
+文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
+
+`compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛不显示 (窗口侧 `[island] alwaysShowPill=true` 留一颗小黑丸). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
 
 ```json
 {
-  "order": ["webx", "voice", "mpris", "pxy", "hako", "top", "dbus"],
+  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top"],
+  "compact": ["approval", "voice", "reminder", "media", "progress"],
   "providers": {
     "mpris": {"enabled": true},
     "pxy": {"enabled": true, "ports": [19090, 19390], "app": "~/Apps/HX-Pxy.AppImage"},

@@ -38,6 +38,16 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
         exp.connectNotifySignal(this, SLOT(syncExpanded()));
     if (wantLarge.isValid())
         large_ = wantLarge.read().toBool() || spec_.smallSize.isEmpty();
+    if (root->metaObject()->indexOfSignal("pointerEntered()") >= 0)
+        connect(root, SIGNAL(pointerEntered()), this, SIGNAL(pointerEntered()));
+}
+
+void SurfaceWindow::setActiveScreen(bool on) {
+    QQuickItem *root = rootObject();
+    if (!root || root->property("activeScreen").toBool() == on)
+        return;
+    root->setProperty("activeScreen", on);
+    qInfo("[window] %s %s live activities", output_ ? qPrintable(output_->name()) : "?", on ? "shows" : "hides");
 }
 
 LayerSpec SurfaceWindow::currentLayer() const {
@@ -109,6 +119,8 @@ void SurfaceWindow::syncExpanded() {
     if (e == expanded_)
         return;
     expanded_ = e;
+    if (isVisible())
+        setKeyboardOnDemand(this, e);
     emit expandedChanged(e);
 }
 

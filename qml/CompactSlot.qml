@@ -1,6 +1,6 @@
-// CompactSlot: one end of the compact island for a card, as the iPhone call and music pills: `leading` is the art
-// or app glyph, `trailing` the live part (song bars, recording level, ↑↓ speed, progress ring, approval shield),
-// `minimal` the glyph alone for the split-off bubble.
+// CompactSlot: one part of the compact island for a card, as the iPhone call and music pills: `leading` is the album
+// art or the island's face, `label` the activity's glyph and a few words (♪ title, 需要授权, 该喝水啦, 正在听写),
+// `trailing` the live part (song bars, recording level, progress ring), `minimal` the glyph alone for the bubble.
 //   CompactSlot { card: activity; role: "trailing"; level: card.level }
 import QtQuick
 import HxUi
@@ -24,17 +24,18 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: root.role === "trailing" ? parent.right : undefined
         anchors.horizontalCenter: root.role === "minimal" ? parent.horizontalCenter : undefined
-        sourceComponent: !root.card ? null : root.role !== "trailing" ? icon
+        sourceComponent: !root.card ? null : root.role === "label" ? (Island.liveLabel(root.card) !== "" ? label : null)
+                       : root.role !== "trailing" ? icon
                        : root.kind === "media" ? bars
                        : root.kind === "voice" ? level
-                       : root.kind === "approval" ? shield
                        : root.kind === "progress" && root.card.progress >= 0 ? ring
+                       : root.kind === "approval" || root.kind === "reminder" ? null // the label says it all
                        : root.card.value ? value : null
     }
     Component {
         id: icon
         CardIcon {
-            icon: Island.glyph(root.card)
+            icon: root.role === "leading" ? Island.lead(root.card) : Island.glyph(root.card)
             size: picture ? 22 : 19
             radius: 6
             tint: root.tint
@@ -61,12 +62,24 @@ Item {
         }
     }
     Component {
-        id: shield
-        Text {
-            text: "授权"
-            color: root.tint
-            font.pixelSize: Theme.fontSmall
-            font.weight: Font.DemiBold
+        id: label
+        Row {
+            spacing: 5
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: Island.liveGlyph(root.card)
+                size: 14
+                color: root.kind === "media" ? root.accent : root.tint
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Island.liveLabel(root.card)
+                color: root.kind === "approval" ? root.tint : "#ffffff"
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                width: Math.min(implicitWidth, 160)
+            }
         }
     }
     Component {

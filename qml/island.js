@@ -23,18 +23,94 @@ function speeds(v) {
     return m ? { up: m[1].trim(), down: m[2].trim() } : null
 }
 
+// the island's own mark: the mascot face (assets/face-128.png), drawn by CardIcon for this name
+const face = "hx:face"
+// a microphone (Lucide "mic", MicGlyph.qml): the voice activity's one glyph
+const mic = "hx:mic"
+
+function picture(icon) {
+    return /^(file|qrc|https?):/.test(icon || "")
+}
+
 // the glyph a card shows when its icon is not a picture
 function glyph(c) {
     if (!c)
-        return "sparkles"
+        return face
     const t = template(c)
     if (t === "voice")
-        return "audio-lines"
+        return mic
     if (t === "approval")
         return "shield"
-    if (t === "media" && !/^(file|qrc|https?):/.test(c.icon || ""))
-        return "list-music"
-    return c.icon || "sparkles"
+    if (t === "media" && !picture(c.icon))
+        return face
+    return c.icon || face
+}
+
+// the compact pill's leading spot: the album art when there is one, else the island's face
+function lead(c) {
+    if (c && template(c) === "voice")
+        return mic // voice is the mic + its level, nothing else (no words travel with it)
+    return c && template(c) === "media" && picture(c.icon) ? c.icon : face
+}
+
+// the compact pill's middle: a glyph and a few words saying what is going on
+function liveGlyph(c) {
+    switch (template(c)) {
+    case "media": return "list-music"
+    case "approval": return "shield"
+    case "reminder": return "bell"
+    case "voice": return ""
+    case "progress": return "loader-circle"
+    default: return c && c.icon && !picture(c.icon) ? c.icon : "activity"
+    }
+}
+
+function liveLabel(c) {
+    if (!c)
+        return ""
+    switch (template(c)) {
+    case "media": return c.title || "正在播放"
+    case "approval": return "需要授权"
+    case "reminder": return c.title || "提醒"
+    case "voice": return ""
+    case "progress": return c.title || "进行中"
+    default: return c.value || c.title || ""
+    }
+}
+
+// the pill's default priority (= islandcore Config::defaultCompact(), config.json "compact")
+const compactDefault = ["approval", "voice", "reminder", "media", "progress"]
+
+// Where a card ranks in the collapsed pill: its index in `kinds` while it is a live, time-sensitive activity, else -1.
+// approval waiting (urgency >= 2), recording, reminder firing, song playing, job running. Kinds a user adds to
+// config "compact" beyond these (proxy, stat) count while urgency >= 1
+function liveRank(c, kinds) {
+    if (!c)
+        return -1
+    const t = template(c)
+    const i = (kinds && kinds.length !== undefined ? kinds : compactDefault).indexOf(t)
+    if (i < 0)
+        return -1
+    switch (t) {
+    case "approval": return c.urgency >= 2 ? i : -1
+    case "voice": return c.active || c.urgency >= 2 ? i : -1
+    case "reminder": return c.urgency >= 3 || c.active ? i : -1
+    case "media": return c.active ? i : -1
+    case "progress": return c.active ? i : -1
+    default: return c.urgency >= 1 ? i : -1
+    }
+}
+
+// the live activities in pill order: by rank, then in the hub's order
+function liveCards(cards, kinds) {
+    const ranked = []
+    for (let i = 0; i < cards.length; ++i) {
+        const r = liveRank(cards[i], kinds)
+        if (r >= 0)
+            ranked.push({ r: r, i: i, c: cards[i] })
+    }
+    ranked.sort((a, b) => a.r - b.r || a.i - b.i)
+    return ranked.map(x => x.c)
 }
 
 function mmss(ms) {
