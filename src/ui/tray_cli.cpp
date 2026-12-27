@@ -74,25 +74,29 @@ int hide(const QStringList &keep, bool dryRun) {
         std::fprintf(stderr, "no tray items registered (is Plasma's StatusNotifierWatcher running?)\n");
         return 1;
     }
-    QString out;
+    QString live;
+    if (!evaluate(plasma::backupScript(), &live))
+        return 1;
+    if (plasma::restoreScript(live.toUtf8()).isEmpty()) {
+        std::fprintf(stderr, "found no system tray in Plasma's panels; nothing hidden, no backup written\n");
+        return 1;
+    }
     QFile old(path);
-    const bool haveBackup = old.open(QIODevice::ReadOnly) && !plasma::restoreScript(old.readAll()).isEmpty();
+    const QByteArray saved = old.open(QIODevice::ReadOnly) ? old.readAll() : QByteArray();
     old.close();
-    if (!haveBackup) { // keep the oldest usable backup: it is the config from before the island
-        if (!evaluate(plasma::backupScript(), &out))
-            return 1;
-        if (plasma::restoreScript(out.toUtf8()).isEmpty()) {
-            std::fprintf(stderr, "found no system tray in Plasma's panels; nothing hidden, no backup written\n");
-            return 1;
-        }
+    // keep the oldest usable backup: it is the config from before the island. One from before disabled lists were
+    // saved gets today's, which only the user has written so far
+    const QByteArray next = plasma::restoreScript(saved).isEmpty() ? live.toUtf8() : plasma::withDisabled(saved, live.toUtf8());
+    if (next != saved) {
         QDir().mkpath(QFileInfo(path).absolutePath());
         QSaveFile f(path);
-        if (!f.open(QIODevice::WriteOnly) || f.write(out.toUtf8()) < 0 || !f.commit()) {
+        if (!f.open(QIODevice::WriteOnly) || f.write(next) < 0 || !f.commit()) {
             std::fprintf(stderr, "cannot write %s\n", qPrintable(path));
             return 1;
         }
         QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
+    QString out;
     if (!evaluate(plasma::hideScript(ids, keep), &out))
         return 1;
     if (out.toInt() < 1) {
