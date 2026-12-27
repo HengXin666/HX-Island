@@ -92,7 +92,6 @@ Item {
     readonly property var second: live.find(c => c !== main) || null
     // the pages: PageFocus keeps this list fixed while the island is open (new activity waits for the next opening)
     readonly property list<string> pageIds: pager.order
-                                            .map(id => id === "tray" ? { id: id } : { id: id, card: cardById[id] })
     readonly property var pinned: tray ? tray.pinned : []
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
