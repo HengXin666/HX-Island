@@ -1,0 +1,12 @@
+#!/bin/sh
+# AppImage entry for hx-island. Qt finds its plugins and QML through usr/bin/qt.conf and its libraries through the
+# rpath linuxdeploy set, so nothing Qt-specific is exported: the commands a card action starts (provider.cpp) and
+# the sound player inherit this environment, and LD_LIBRARY_PATH / QT_PLUGIN_PATH pointing at the bundled Qt
+# would break any system Qt program among them.
+HERE="$(dirname "$(readlink -f "$0")")"
+# a global layer-shell integration would make every window (the tray menu too) a layer surface; the island turns
+# layer-shell on per window itself (LayerShellQt::Window::get)
+if [ "${QT_WAYLAND_SHELL_INTEGRATION:-}" = layer-shell ]; then
+    unset QT_WAYLAND_SHELL_INTEGRATION
+fi
+exec "$HERE/usr/bin/hx-island" "$@"
