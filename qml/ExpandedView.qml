@@ -14,6 +14,7 @@ import "island.js" as Island
 
 Item {
     id: root
+    objectName: "expandedView"
     property QtObject hub
     property QtObject tray
     property list<string> pageIds: []
@@ -95,6 +96,7 @@ Item {
                     implicitWidth: 28; implicitHeight: 24
                     opacity: current ? 1 : hover.hovered ? 0.7 : 0.38
                     CardIcon {
+                        objectName: "glyphIcon"
                         anchors.centerIn: parent
                         icon: modelData === "tray" ? Island.face : Island.glyph(root.cardById[modelData] || null)
                         size: picture ? 16 : 17
@@ -150,6 +152,7 @@ Item {
             Repeater {
                 model: root.pageIds.length
                 Rectangle {
+                    objectName: "pageDot"
                     required property int index
                     width: 6; height: 6; radius: 3
                     color: Qt.rgba(1, 1, 1, index === root.index ? 0.9 : 0.25)
