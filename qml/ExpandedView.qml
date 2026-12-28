@@ -1,6 +1,7 @@
-// ExpandedView: the inside of the expanded island: a row of small app glyphs to jump between activities (and the
-// tray drawer), ONE activity laid out at a time, dots under it; wheel or swipe sideways switches. In focus mode
-// (an interrupt or an approval) only the focused card shows, with no row and no dots. The pin at the end of the row
+// ExpandedView: the inside of the expanded island: a row of app glyphs to jump between activities (and the tray
+// drawer), ONE activity laid out at a time; the row is also the page indicator (the shown page's glyph is white and
+// underlined, the underline springs to the next one). Wheel or swipe sideways switches and the page slides in from
+// that side. In focus mode (an interrupt or an approval) only the focused card shows, with no row. The pin at the end of the row
 // (or a right click / long press on a glyph) asks to keep that page: the island then always opens on it.
 //   ExpandedView { hub: Hub; tray: trayModel; pageIds: pager.order; cardById: {...}; pageId: "mpris/x"; pinnedId: "";
 //                  onPageRequested: id => ...; onPinRequested: id => ... }
@@ -69,11 +70,17 @@ Item {
         if (multi)
             pageRequested(pageIds[(index + d + pageIds.length) % pageIds.length])
     }
-    onShownIdChanged: if (!Theme.reducedMotion) { swap.restart() }
+    property int lastIndex: index
+    onShownIdChanged: {
+        slide.from = index === lastIndex ? 0 : index > lastIndex ? 18 : -18
+        lastIndex = index
+        if (!Theme.reducedMotion)
+            swap.restart()
+    }
     ParallelAnimation {
         id: swap
-        OpacityAnimator { target: content; from: 0.2; to: 1; duration: Theme.durBase }
-        ScaleAnimator { target: content; from: 0.97; to: 1; duration: Theme.durBase; easing.type: Easing.OutCubic }
+        OpacityAnimator { target: content; from: 0; to: 1; duration: Theme.durBase; easing.type: Easing.OutQuad }
+        NumberAnimation { id: slide; target: shift; property: "x"; to: 0; duration: Theme.durSlow * 0.8; easing.type: Easing.OutCubic }
     }
 
     ColumnLayout {
@@ -84,30 +91,33 @@ Item {
         spacing: 12
 
         RowLayout {
+            id: glyphRow
             visible: root.multi
             Layout.fillWidth: true
-            spacing: 2
+            spacing: 4
             Repeater {
+                id: glyphs
                 model: root.pageIds
                 Item {
                     objectName: "pageGlyph"
                     required property string modelData
+                    required property int index
                     readonly property bool current: modelData === root.shownId
-                    implicitWidth: 28; implicitHeight: 24
-                    opacity: current ? 1 : hover.hovered ? 0.7 : 0.38
+                    implicitWidth: 32; implicitHeight: 30
+                    // the page shown is white, the rest stay readable
+                    opacity: current ? 1 : hover.hovered ? 0.85 : 0.6
+                    Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
                     CardIcon {
+                        id: glyphIcon
                         objectName: "glyphIcon"
                         anchors.centerIn: parent
+                        anchors.verticalCenterOffset: -2
                         icon: modelData === "tray" ? Island.face : Island.glyph(root.cardById[modelData] || null)
-                        size: picture ? 16 : 17
-                        radius: 4
-                    }
-                    Rectangle {
-                        visible: parent.current
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        width: 12; height: 2; radius: 1
-                        color: "#ffffff"
+                        size: 20
+                        glyphScale: 0.9
+                        radius: 5
+                        scale: parent.current ? 1.08 : hover.hovered ? 1.04 : 1
+                        Behavior on scale { SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.002 } }
                     }
                     Icon { // the pinned page
                         visible: modelData === root.pinnedId
@@ -115,7 +125,7 @@ Item {
                         anchors.top: parent.top
                         name: "pin"; size: 9; color: Theme.brand
                     }
-                    HoverHandler { id: hover }
+                    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.pageRequested(modelData); onLongPressed: root.pinRequested(modelData) }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.pinRequested(modelData) }
                 }
@@ -135,30 +145,31 @@ Item {
                 onClicked: if (root.shownId !== "") root.pinRequested(root.shownId)
             }
         }
+        Item { // the underline under the page's glyph: springs from glyph to glyph instead of jumping
+            visible: root.multi
+            Layout.fillWidth: true
+            Layout.topMargin: -14
+            implicitHeight: 2
+            readonly property Item at: glyphs.count > root.index ? glyphs.itemAt(root.index) : null
+            Rectangle {
+                objectName: "pageUnderline"
+                readonly property real target: parent.at ? parent.at.x + (parent.at.width - width) / 2 : 0
+                x: target
+                width: 14; height: 2; radius: 1
+                color: "#ffffff"
+                Behavior on x { enabled: !Theme.reducedMotion; SpringAnimation { spring: 3.2; damping: 0.3; epsilon: 0.25 } }
+            }
+        }
         Loader {
             id: content
             objectName: "pageContent"
             Layout.fillWidth: true
-            Layout.topMargin: root.multi ? 2 : 0
+            Layout.topMargin: root.multi ? -4 : 0
+            transform: Translate { id: shift }
             sourceComponent: root.kind === "tray" ? trayPage : root.kind === "media" ? media
                            : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
                            : root.kind !== "" ? stat : null
-        }
-        Row {
-            visible: root.multi
-            Layout.alignment: Qt.AlignHCenter
-            spacing: 6
-            Repeater {
-                model: root.pageIds.length
-                Rectangle {
-                    objectName: "pageDot"
-                    required property int index
-                    width: 6; height: 6; radius: 3
-                    color: Qt.rgba(1, 1, 1, index === root.index ? 0.9 : 0.25)
-                    TapHandler { margin: 4; onTapped: root.pageRequested(root.pageIds[index]) }
-                }
-            }
         }
     }
 

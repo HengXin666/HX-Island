@@ -52,6 +52,7 @@ ProviderHub *createHub(const Config &config, QObject *parent) {
             if (auto *d = qobject_cast<DbusProvider *>(p)) {
                 QObject::connect(d, &DbusProvider::activeOutputRequested, hub, &ProviderHub::setActiveOutput);
                 QObject::connect(d, &DbusProvider::fullscreenOutputsRequested, hub, &ProviderHub::setFullscreenOutputs);
+                QObject::connect(d, &DbusProvider::frontAppsRequested, hub, &ProviderHub::setFrontApps);
             }
             hub->addProvider(p, config.orderOf(id));
         }

@@ -2,6 +2,9 @@
 //   SetActiveOutput(name)        the output of the focused window (no window focused: KWin's active screen)
 //   SetFullscreenOutputs(names)  the outputs whose topmost window is fullscreen, comma separated ("" for none), so
 //                                the island hides there while a video (or anything) is fullscreen
+//   SetFrontApps(json)           the windows the user is looking at, [{ pid, app, cls }]: the focused one, and the
+//                                topmost one on the focused screen when it is fullscreen or maximised. The island
+//                                does not pop up an activity of these apps (a video playing in the player in front)
 const SERVICE = "org.hx.Island1";
 const PATH = "/org/hx/Island1";
 const IFACE = "org.hx.Island1";
@@ -9,6 +12,7 @@ const IFACE = "org.hx.Island1";
 let watched = null;
 let lastSent = "";
 let lastFullscreen = null;
+let lastFront = null;
 
 function outputName() {
     const w = workspace.activeWindow;
@@ -32,7 +36,7 @@ function onCurrentDesk(w) {
 
 // per output, the topmost shown normal window decides: fullscreen hides the island there
 function fullscreenOutputs() {
-    const order = workspace.stackingOrder;
+    const order = workspace.stackingOrder || workspace.windowList();
     const decided = {};
     const out = [];
     for (let i = order.length - 1; i >= 0; --i) {
@@ -57,32 +61,88 @@ function reportFullscreen(force) {
     callDBus(SERVICE, PATH, IFACE, "SetFullscreenOutputs", names);
 }
 
-function changed() { reportFullscreen(false); }
+function shown(w) {
+    return w && !w.deleted && !w.minimized && !w.hidden && onCurrentDesk(w);
+}
 
+function fills(w) {
+    if (w.fullScreen)
+        return true;
+    if (typeof workspace.clientArea !== "function" || typeof KWin === "undefined" || KWin.MaximizeArea === undefined)
+        return false;
+    const area = workspace.clientArea(KWin.MaximizeArea, w);
+    const g = w.frameGeometry;
+    return !!area && !!g && g.width >= area.width && g.height >= area.height;
+}
+
+function frontApps() {
+    const list = [];
+    const add = function (w) {
+        if (!shown(w) || list.some(function (x) { return x.w === w; }))
+            return;
+        list.push({ w: w, pid: Number(w.pid || 0), app: String(w.desktopFileName || ""), cls: String(w.resourceClass || "") });
+    };
+    const active = workspace.activeWindow;
+    if (active && !active.desktopWindow)
+        add(active);
+    const screen = outputName();
+    const order = workspace.stackingOrder || workspace.windowList();
+    for (let i = order.length - 1; i >= 0; --i) {
+        const w = order[i];
+        if (!w || !w.normalWindow || !shown(w) || !w.output || String(w.output.name || "") !== screen)
+            continue;
+        if (fills(w))
+            add(w);
+        break; // only the topmost window on that screen counts
+    }
+    return JSON.stringify(list.map(function (x) { return { pid: x.pid, app: x.app, cls: x.cls }; }));
+}
+
+function reportFront(force) {
+    const json = frontApps();
+    if (!force && json === lastFront)
+        return;
+    lastFront = json;
+    callDBus(SERVICE, PATH, IFACE, "SetFrontApps", json);
+}
+
+function changed() { reportFullscreen(false); reportFront(false); }
+
+// KWin unloads the whole script when its top level throws, and signals differ between KWin releases
+// (6.8 has no workspace.stackingOrderChanged), so only connect the ones this KWin has
+function on(obj, sig, fn) {
+    if (obj && obj[sig] && typeof obj[sig].connect === "function")
+        obj[sig].connect(fn);
+}
+
+function off(obj, sig, fn) {
+    if (obj && obj[sig] && typeof obj[sig].disconnect === "function")
+        obj[sig].disconnect(fn);
+}
+
+// raising a window comes with its activation; the rest of what changes the topmost window per screen is here
 function watch(w) {
     if (!w)
         return;
-    w.fullScreenChanged.connect(changed);
-    w.minimizedChanged.connect(changed);
-    w.outputChanged.connect(changed);
+    ["fullScreenChanged", "minimizedChanged", "outputChanged", "frameGeometryChanged", "desktopsChanged"]
+        .forEach(function (sig) { on(w, sig, changed); });
 }
 
 function onActivated(w) {
-    if (watched)
-        watched.outputChanged.disconnect(report); // the focused window dragged to the other screen
+    off(watched, "outputChanged", report); // the focused window dragged to the other screen
     watched = w || null;
-    if (watched)
-        watched.outputChanged.connect(report);
+    on(watched, "outputChanged", report);
     report();
     reportFullscreen(true); // also catches up an island that started after the last change
+    reportFront(true);
 }
 
-workspace.windowActivated.connect(onActivated);
-workspace.windowAdded.connect(function (w) { watch(w); changed(); });
-workspace.windowRemoved.connect(changed);
-workspace.stackingOrderChanged.connect(changed);
-workspace.currentDesktopChanged.connect(changed);
-workspace.currentActivityChanged.connect(changed);
-workspace.screensChanged.connect(function () { lastSent = ""; report(); reportFullscreen(true); });
+on(workspace, "windowActivated", onActivated);
+on(workspace, "windowAdded", function (w) { watch(w); changed(); });
+on(workspace, "windowRemoved", changed);
+on(workspace, "stackingOrderChanged", changed);
+on(workspace, "currentDesktopChanged", changed);
+on(workspace, "currentActivityChanged", changed);
+on(workspace, "screensChanged", function () { lastSent = ""; report(); reportFullscreen(true); reportFront(true); });
 workspace.windowList().forEach(watch);
 onActivated(workspace.activeWindow);

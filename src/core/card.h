@@ -34,6 +34,10 @@ struct Card {
     double level = 0.0;
     QList<Action> actions;
     QString openApp;
+    // the app the card is about, to tell when its window is already in front (KWin script SetFrontApps): a desktop
+    // entry or window class ("mpv", "firefox", "org.kde.elisa"), and its process when known (0 unknown)
+    QString app;
+    qint64 pid = 0;
     qint64 updatedAt = 0;
     // media only: QML extrapolates position = positionMs + (now - positionAt) * rate while active
     qint64 positionMs = -1;

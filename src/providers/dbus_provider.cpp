@@ -7,6 +7,7 @@
 #include <QDBusPendingReply>
 #include <QJsonDocument>
 #include <QDBusUnixFileDescriptor>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <cstring>
 #include <fcntl.h>
@@ -50,6 +51,24 @@ QStringList IslandService::Features() { return {QStringLiteral("input")}; }
 
 void IslandService::SetFullscreenOutputs(const QString &names) {
     emit m_owner->fullscreenOutputsRequested(names.split(QLatin1Char(','), Qt::SkipEmptyParts));
+}
+
+void IslandService::SetFrontApps(const QString &json) {
+    emit m_owner->frontAppsRequested(frontAppsFromJson(json.toUtf8()));
+}
+
+QVariantList frontAppsFromJson(const QByteArray &json) {
+    QVariantList out;
+    for (const QJsonValue &v : QJsonDocument::fromJson(json).array()) {
+        const QJsonObject o = v.toObject();
+        const QVariantMap w{{QStringLiteral("pid"), o.value(QLatin1String("pid")).toInteger(0)},
+                            {QStringLiteral("app"), o.value(QLatin1String("app")).toString()},
+                            {QStringLiteral("cls"), o.value(QLatin1String("cls")).toString()}};
+        if (w.value(QStringLiteral("pid")).toLongLong() > 0 || !w.value(QStringLiteral("app")).toString().isEmpty() ||
+            !w.value(QStringLiteral("cls")).toString().isEmpty())
+            out.append(w);
+    }
+    return out;
 }
 
 QList<Card> remoteCards(const QString &name, const QByteArray &json) {

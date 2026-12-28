@@ -84,6 +84,8 @@ Rectangle {
         { scene: "backup", state: "expanded", h: 300, name: "expanded-backup" },
         { scene: "voice", state: "expanded", h: 330, name: "expanded-voice" },
         { scene: "video", state: "expanded", h: 330, name: "expanded-video" },
+        { scene: "tabs", state: "expanded", page: "dbus:hx-tokei/today", h: 300, name: "tabs-tokei" },
+        { scene: "tabs", state: "expanded", page: "net/total", h: 300, name: "tabs-net" },
         { scene: "approval", state: "focus", h: 330, name: "approval" },
         { scene: "approval-high", state: "focus", h: 330, name: "approval-high", interrupt: true },
         { scene: "approval-password", state: "focus", h: 360, name: "approval-password" },

@@ -136,6 +136,7 @@ QList<Card> TopProvider::cards() const {
     c.title = QStringLiteral("HX-Top");
     c.icon = icon::top;
     c.openApp = m_app;
+    c.app = QStringLiteral("hx-top");
     c.updatedAt = m_updatedAt;
     c.value = m_cpu >= 0 ? QStringLiteral("CPU %1%").arg(qRound(m_cpu)) : QStringLiteral("CPU -");
     c.progress = m_cpu >= 0 ? m_cpu / 100.0 : -1.0;

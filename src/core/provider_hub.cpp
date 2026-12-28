@@ -34,6 +34,8 @@ QList<int> changedRoles(const Card &a, const Card &b) {
     check(a.rate != b.rate, R::RateRole);
     check(a.positionAt != b.positionAt, R::PositionAtRole);
     check(a.input != b.input, R::InputRole);
+    check(a.app != b.app, R::AppRole);
+    check(a.pid != b.pid, R::PidRole);
     return roles;
 }
 
@@ -46,6 +48,13 @@ void ProviderHub::setActiveOutput(const QString &name) {
         return;
     m_activeOutput = name;
     emit activeOutputChanged();
+}
+
+void ProviderHub::setFrontApps(const QVariantList &apps) {
+    if (m_frontApps == apps)
+        return;
+    m_frontApps = apps;
+    emit frontAppsChanged();
 }
 
 void ProviderHub::setFullscreenOutputs(const QStringList &names) {
@@ -138,6 +147,10 @@ QVariant ProviderHub::data(const QModelIndex &index, int role) const {
         return c.positionAt;
     case InputRole:
         return c.input;
+    case AppRole:
+        return c.app;
+    case PidRole:
+        return c.pid;
     default:
         return {};
     }
@@ -163,7 +176,9 @@ QHash<int, QByteArray> ProviderHub::roleNames() const {
             {DurationMsRole, "durationMs"},
             {RateRole, "rate"},
             {PositionAtRole, "positionAt"},
-            {InputRole, "input"}};
+            {InputRole, "input"},
+            {AppRole, "app"},
+            {PidRole, "pid"}};
 }
 
 QVariantMap ProviderHub::top() const { return m_rows.isEmpty() ? QVariantMap{} : m_rows.first().toVariantMap(); }

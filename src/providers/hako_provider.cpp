@@ -146,6 +146,7 @@ QList<Card> HakoProvider::cards() const {
     c.title = QStringLiteral("Hako 备份");
     c.icon = icon::hako;
     c.openApp = m_app;
+    c.app = QStringLiteral("hx-hako");
     c.updatedAt = m_updatedAt;
     const QString last = shortTime(s.lastAt);
     c.value = last.isEmpty() ? QStringLiteral("没有备份") : QStringLiteral("上次 ") + last;

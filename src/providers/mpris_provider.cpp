@@ -97,6 +97,12 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) 
     return changed;
 }
 
+QString mprisApp(const MprisPlayer &p) {
+    if (!p.desktopEntry.isEmpty())
+        return p.desktopEntry;
+    return p.service.mid(kPrefix.size()).section(QLatin1Char('.'), 0, 0);
+}
+
 QDBusMessage mprisSeekMessage(const MprisPlayer &p, qint64 targetMs, qint64 now) {
     const qint64 targetUs = qMax<qint64>(0, p.lengthUs >= 0 ? qMin(targetMs * 1000, p.lengthUs) : targetMs * 1000);
     if (!p.trackId.isEmpty() && p.trackId != QLatin1String("/org/mpris/MediaPlayer2/TrackList/NoTrack")) {
@@ -171,6 +177,16 @@ void MprisProvider::addPlayer(const QString &service) {
     m_bus.connect(service, kPath, kPlayer, QStringLiteral("Seeked"), watch, SLOT(onSeeked(qlonglong)));
     fetchAll(service, kRoot);
     fetchAll(service, kPlayer);
+    auto *call = new QDBusPendingCallWatcher(m_bus.interface()->asyncCall(QStringLiteral("GetConnectionUnixProcessID"), service), this);
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, service](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        const QDBusPendingReply<uint> reply = *w;
+        auto it = m_players.find(service);
+        if (reply.isError() || it == m_players.end() || it->pid == qint64(reply.value()))
+            return;
+        it->pid = reply.value();
+        emit cardsChanged();
+    });
 }
 
 void MprisProvider::removePlayer(const QString &service) {
@@ -275,6 +291,8 @@ QList<Card> MprisProvider::cards() const {
         c.durationMs = p.lengthUs >= 0 ? p.lengthUs / 1000 : -1;
         c.rate = playing ? p.rate : 0.0;
         c.openApp = p.launch;
+        c.app = mprisApp(p);
+        c.pid = p.pid;
         c.updatedAt = p.updatedAt;
         if (p.canPrev)
             c.actions.append({QStringLiteral("previous"), video ? QStringLiteral("上一个") : QStringLiteral("上一首"), QStringLiteral("skip-back"), QStringLiteral("plain")});

@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QFileInfo>
 
+#include "../core/icons.h"
 #include "pxy_parse.h"
 
 namespace island {
@@ -94,7 +95,7 @@ QList<Card> NetProvider::cards() const {
     c.kind = QStringLiteral("stat");
     c.title = QStringLiteral("网络");
     c.subtitle = m_names.join(QStringLiteral(" · "));
-    c.icon = QStringLiteral("network");
+    c.icon = icon::net;
     c.value = QStringLiteral("↑%1  ↓%2").arg(formatRate(m_up), formatRate(m_down));
     c.updatedAt = m_updatedAt;
     return {c};
