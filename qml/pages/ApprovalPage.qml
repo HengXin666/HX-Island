@@ -2,6 +2,8 @@
 // and the program asking, then 拒绝 as a label and 允许 as the white pill. High risk (urgency 3) turns the shield
 // and the heading red; the island behind it tints red too (IslandSurface). Nothing here approves by itself.
 // A card with input (a polkit password) adds a field; its primary action submits the text through answer.
+// A card with requester says who asked: icon and name (未验证 when the name could be made up), process and pid, the
+// package / unit id, and the process chain, which opens on a tap. Its strings are shown as plain text only.
 //   ApprovalPage { card: activity; onAct: id => hub.activate(card.id, id); onAnswer: t => hub.answer(card.id, t) }
 import QtQuick
 import QtQuick.Layouts
@@ -11,12 +13,19 @@ import "island.js" as Island
 
 ColumnLayout {
     id: root
+    objectName: "approvalPage" // ShotStage opens the chain by this name
     property var card
     property bool busy: false
     readonly property bool high: Island.highRisk(card)
     readonly property color tint: high ? "#ff5a5a" : Theme.warning
     readonly property var input: root.card.input && root.card.input.prompt !== undefined ? root.card.input : null
     readonly property bool waiting: root.busy || (!!root.input && root.input.busy === true)
+    readonly property var who: root.card.requester || ({})
+    readonly property string whoName: root.who.name || root.who.process || ""
+    readonly property string whoSub: [root.who.name ? [root.who.process || "", root.who.pid ? String(root.who.pid) : ""]
+                                          .filter(s => s !== "").join(" ") : (root.who.pid ? String(root.who.pid) : ""),
+                                      root.who.id || ""].filter(s => s !== "").join(" · ")
+    property bool chainOpen: false
     signal act(string actionId)
     signal answer(string text)
 
@@ -43,11 +52,69 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         Text {
+            visible: root.whoName === "" // the requester row below says it better
             text: root.card.subtitle || ""
+            textFormat: Text.PlainText
             color: Qt.rgba(1, 1, 1, 0.45)
             font.pixelSize: Theme.fontCaption
             elide: Text.ElideLeft
             Layout.maximumWidth: 170
+        }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: root.whoName !== ""
+        spacing: 10
+        CardIcon {
+            icon: (root.who.icon || "") + "|" + (root.who.kind === "terminal" ? "terminal" : "user")
+            size: 28
+            radius: 7
+            Layout.alignment: Qt.AlignTop
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: 1
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    text: root.whoName
+                    textFormat: Text.PlainText
+                    color: "#ffffff"
+                    font.pixelSize: Theme.fontBody
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                }
+                Rectangle {
+                    visible: root.who.unverified === true
+                    radius: height / 2
+                    color: Qt.rgba(1, 0.71, 0.25, 0.16)
+                    border.color: Qt.rgba(1, 0.71, 0.25, 0.4)
+                    implicitHeight: 18
+                    implicitWidth: unverified.implicitWidth + 12
+                    Text {
+                        id: unverified
+                        anchors.centerIn: parent
+                        text: "未验证"
+                        color: "#ffb840"
+                        font.pixelSize: Theme.fontCaption
+                    }
+                }
+            }
+            Text {
+                visible: text !== ""
+                text: root.whoSub
+                textFormat: Text.PlainText
+                color: Qt.rgba(1, 1, 1, 0.45)
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fontCaption
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
         }
     }
     Text {
@@ -70,6 +137,38 @@ ColumnLayout {
         maximumLineCount: 3
         elide: Text.ElideRight
         lineHeight: 1.15
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: (root.who.chain || "") !== ""
+        spacing: 4
+        Icon { name: root.chainOpen ? "chevron-down" : "chevron-right"; size: 12; color: Qt.rgba(1, 1, 1, 0.45) }
+        Text {
+            text: root.who.chain || ""
+            textFormat: Text.PlainText
+            color: Qt.rgba(1, 1, 1, 0.55)
+            font.pixelSize: Theme.fontCaption
+            elide: Text.ElideMiddle
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+        }
+        TapHandler { onTapped: root.chainOpen = !root.chainOpen }
+    }
+    Repeater {
+        model: root.chainOpen ? (root.who.nodes || []) : []
+        delegate: Text {
+            required property var modelData
+            required property int index
+            Layout.fillWidth: true
+            Layout.leftMargin: 16 + Math.min(index, 6) * 6
+            text: modelData.label + (modelData.pid ? " " + modelData.pid : "") + (modelData.cmd ? "  " + modelData.cmd : "")
+                  + (modelData.cwd ? "  @ " + modelData.cwd : "")
+            textFormat: Text.PlainText
+            color: Qt.rgba(1, 1, 1, 0.5)
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.fontCaption
+            elide: Text.ElideMiddle
+        }
     }
     Text {
         Layout.fillWidth: true

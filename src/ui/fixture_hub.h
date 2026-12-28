@@ -26,8 +26,8 @@ public:
                 ProgressRole, ActiveRole, UrgencyRole, LevelRole, ActionsRole, OpenAppRole, UpdatedAtRole,
                 // media, as islandcore's Card: position (ms at positionAt), duration (ms), playback rate
                 PositionMsRole, DurationMsRole, RateRole, PositionAtRole,
-                // approval: the input field it asks for (polkit password)
-                InputRole };
+                // approval: the input field it asks for (polkit password), who asked
+                InputRole, RequesterRole };
 
     explicit FixtureHub(QObject *parent = nullptr);
     bool load(const QString &dir); // false: no readable DIR/cards.json (the hub stays empty)

@@ -22,6 +22,7 @@
 | rate | double | 只在 media: 播放速率, 暂停时为 0 |
 | positionAt | qint64 | 只在 media: positionMs 的读取时刻 (epoch ms) |
 | input | map | 只在 approval: 卡片要用户输入一段文字 (polkit 密码): `prompt`, `secret` (不回显), `error`, `identity`, `busy`; 空 = 没有输入框 |
+| requester | map | 只在 approval: 谁在要权限 (HX-ArchGuard 的发起者): `name`, `icon` (file: 图片), `kind` (app / terminal / agent / unit / ssh), `process`, `pid`, `id` (desktop / 包 / 单元 id), `unverified` + `trustNote` (名字可被伪造), `chain` (一行「终端 Konsole › zsh › mkdir」), `nodes` (每节 `label`, `pid`, `cmd`, `cwd`); 只用于显示, provider 已清洗; 空 = 没给, 卡片照旧只看 subtitle |
 
 media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - positionAt) * rate`, 只在播放状态, 曲目或 Seeked 变化时收到新行
 

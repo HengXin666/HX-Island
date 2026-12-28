@@ -194,7 +194,7 @@ private slots:
         const auto names = hub.roleNames().values();
         for (const char *n : {"id", "provider", "kind", "title", "subtitle", "icon", "value", "progress", "active",
                               "urgency", "level", "actions", "openApp", "updatedAt", "positionMs", "durationMs", "rate",
-                              "positionAt", "cardId"})
+                              "positionAt", "input", "requester", "cardId"})
             QVERIFY2(names.contains(QByteArray(n)), n);
     }
 };
