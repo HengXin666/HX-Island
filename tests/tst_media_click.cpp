@@ -201,12 +201,15 @@ private:
         return nullptr;
     }
 
-    // the pointer arrives at the top of the island and rests there, as a person opening it would
+    // the pointer arrives at the top of the island and rests there, as a person opening it would, until the shape
+    // has stopped growing (a person clicks a button once it sits still)
     static bool hoverOpen(Rig &r) {
         QTest::mouseMove(r.view.get(), QPoint(240, 620)); // from below, so the move into the edge is a real one
         QTest::mouseMove(r.view.get(), QPoint(240, 2));
-        return QTest::qWaitFor([&] { return r.island->property("shown").toString() == QLatin1String("expanded")
-                                            && find(r.island, QStringLiteral("playPause")); }, 3000);
+        QQuickItem *shell = r.island->findChild<QQuickItem *>(QStringLiteral("islandShell"));
+        return shell && QTest::qWaitFor([&] { return r.island->property("shown").toString() == QLatin1String("expanded")
+                                                     && find(r.island, QStringLiteral("playPause"))
+                                                     && !shell->property("morphing").toBool(); }, 3000);
     }
 
     static QPoint centre(QQuickItem *item) {
