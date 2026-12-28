@@ -1,0 +1,190 @@
+{
+  "repo": "HengXin666/HX-Island",
+  "identity": {
+    "verb": "把各个 APP 的实时卡片一张张塞进屏幕顶上的黑岛",
+    "pose_key": "tuck-live-cards-into-black-pill",
+    "motif": "bubbles",
+    "layout": "portrait",
+    "why": "通知类: 卡片像气泡一样浮上去, 圆形头像就是那颗岛, 天蓝是 Plasma 夜里屏幕的光; 头像版式和别的仓库的整幅插画都不同"
+  },
+  "palette": {
+    "bg": "#0a0e15",
+    "card": "#121925",
+    "line": "#263244",
+    "fg": "#eef3fa",
+    "mute": "#9aa7ba",
+    "a1": "#7cc7ff",
+    "a2": "#ffb86b",
+    "a3": "#ff88ff"
+  },
+  "sticker": "docs/assets/art/sticker.png",
+  "hero": {
+    "layout": "portrait",
+    "motif": "bubbles",
+    "art": "docs/assets/art/hero-art.jpg",
+    "kicker": "DYNAMIC ISLAND · KDE PLASMA 6",
+    "title": "HX-Island",
+    "tagline": "自写 APP 的实时动静, 收进屏幕顶上一个黑岛",
+    "slogan": "有事才出现 · 页面不乱跳 · 空闲零定时器",
+    "seed": 5
+  },
+  "metrics": [
+    {
+      "value": "0 个",
+      "label": "空闲时的周期定时器"
+    },
+    {
+      "value": "8 个",
+      "label": "provider, 各有唤醒源"
+    },
+    {
+      "value": "300 ms",
+      "label": "悬停后展开"
+    }
+  ],
+  "features": {
+    "label": "HX-Island 特性",
+    "cols": 3,
+    "items": [
+      {
+        "icon": "bell",
+        "title": "有事才出现",
+        "sub": "授权 > 录音 > 提醒 > 播放 > 任务",
+        "points": [
+          "空闲时透明, 顶边中间 160x4 px 接住鼠标",
+          "悬停 300 ms 展开成 420 宽的面板"
+        ]
+      },
+      {
+        "icon": "layers",
+        "title": "页面不自己换",
+        "sub": "src/ui/page_focus.h",
+        "points": [
+          "卡片更新, 新卡出现都不换页",
+          "图钉固定一页, 下次展开还从它开始"
+        ]
+      },
+      {
+        "icon": "chart",
+        "title": "真实声音的音乐条",
+        "sub": "PipeWire monitor · FFT 5 段",
+        "points": [
+          "每秒 30 帧, 暂停 0.8 s 后整条流拆掉",
+          "没有 PipeWire 就不画, 不拿假动画充数"
+        ]
+      },
+      {
+        "icon": "shield",
+        "title": "在岛上审批",
+        "sub": "Features() = [\"input\"]",
+        "points": [
+          "HX-ArchGuard 的 polkit 请求在岛上允许",
+          "密码经管道 fd 交给 provider, 不进总线"
+        ]
+      },
+      {
+        "icon": "puzzle",
+        "title": "8 个 provider",
+        "sub": "mpris · pxy · webx · dbus …",
+        "points": [
+          "D-Bus 前缀自动发现, APP 退出自动下岛",
+          "Push 一张一次性卡片, 默认 10 秒后消失"
+        ]
+      },
+      {
+        "icon": "window",
+        "title": "托盘也收进来",
+        "sub": "StatusNotifierItem · HX Tray",
+        "points": [
+          "展开后最后一页是托盘图标与菜单",
+          "面板小部件按点击次数排出常用项"
+        ]
+      }
+    ]
+  },
+  "flow": {
+    "label": "HX-Island 数据流: 播放器, 自写服务与 D-Bus APP 的卡片进 ProviderHub 排序, 再分给收起的黑丸, 展开面板和每屏的打断提醒",
+    "style": "hub",
+    "hub": {
+      "title": "ProviderHub",
+      "sub": "按 urgency 排 · 只增删改行"
+    },
+    "nodes": [
+      {
+        "title": "MPRIS 播放器",
+        "sub": "PropertiesChanged · Seeked"
+      },
+      {
+        "title": "收起的黑丸",
+        "sub": "只显示正在发生的事",
+        "out": true
+      },
+      {
+        "title": "hx-pxy · HX-webx · hako",
+        "sub": "SSE · 快照 · inotify"
+      },
+      {
+        "title": "展开面板",
+        "sub": "一次一张卡 · 最后一页托盘",
+        "out": true
+      },
+      {
+        "title": "D-Bus APP",
+        "sub": "org.hx.Island1.Provider.*"
+      },
+      {
+        "title": "每屏打断",
+        "sub": "urgency 3 · 提醒与高风险审批",
+        "out": true
+      }
+    ]
+  },
+  "signature": {
+    "file": "states.svg",
+    "label": "HX-Island 的真实界面: 收起时的四种黑丸, 展开后的播放, 代理, 托盘, 审批, 密码与到点提醒 (fixtures 离屏截图)",
+    "kicker": "REAL SHOTS · ctest 离屏截图 · fixtures/",
+    "rows": [
+      {
+        "title": "收起",
+        "sub": "只显示正在发生的一件事",
+        "max_scale": 1.25,
+        "items": [
+          {"img": "docs/assets/shots/03-compact-media.png", "caption": "播放: 封面, 歌名, 真实音量条"},
+          {"img": "docs/assets/shots/04-compact-voice.png", "caption": "录音: 麦克风与电平"},
+          {"img": "docs/assets/shots/07-compact-backup.png", "caption": "任务: 进度环"},
+          {"img": "docs/assets/shots/18-compact-trusted.png", "caption": "已按 trust.toml 自动允许"}
+        ]
+      },
+      {
+        "title": "展开",
+        "sub": "悬停 300 ms 或点一下, 顶上小图标切页",
+        "items": [
+          {"img": "docs/assets/shots/08-expanded-media.png", "caption": "播放器卡片"},
+          {"img": "docs/assets/shots/09-expanded-proxy.png", "caption": "hx-pxy 系统代理与网速"},
+          {"img": "docs/assets/shots/20-tray.png", "caption": "托盘图标页"}
+        ]
+      },
+      {
+        "title": "聚焦",
+        "sub": "等你回答才收起",
+        "items": [
+          {"img": "docs/assets/shots/15-approval.png", "caption": "HX-ArchGuard 的 polkit 审批"},
+          {"img": "docs/assets/shots/17-approval-password.png", "caption": "要密码时岛上直接输入"},
+          {"img": "docs/assets/shots/19-reminder.png", "caption": "到点提醒, 10 分钟后再响"}
+        ]
+      }
+    ]
+  },
+  "stats": {
+    "exclude": [
+      "docs/assets/*",
+      "fixtures/*",
+      "assets/*"
+    ],
+    "sticker": "docs/assets/art/sticker.png",
+    "labels": {
+      "title": "HX-Island 进展",
+      "chart": "净代码行 (折线) 与提交 (柱), 时间轴从第一次提交到今天"
+    }
+  }
+}
