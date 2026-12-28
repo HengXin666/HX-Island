@@ -34,14 +34,20 @@ function onCurrentDesk(w) {
     return desk && acts;
 }
 
-// per output, the topmost shown normal window decides: fullscreen hides the island there
+// an application window. KWin 6.8 also counts layer-shell surfaces (the island itself, on top of everything) as
+// normal windows; they skip the taskbar, so they never decide what is in front
+function appWindow(w) {
+    return !!w && !!w.normalWindow && (!w.skipTaskbar || !!w.fullScreen);
+}
+
+// per output, the topmost shown application window decides: fullscreen hides the island there
 function fullscreenOutputs() {
     const order = workspace.stackingOrder || workspace.windowList();
     const decided = {};
     const out = [];
     for (let i = order.length - 1; i >= 0; --i) {
         const w = order[i];
-        if (!w || w.deleted || !w.normalWindow || w.minimized || w.hidden || !w.output || !onCurrentDesk(w))
+        if (!appWindow(w) || w.deleted || w.minimized || w.hidden || !w.output || !onCurrentDesk(w))
             continue;
         const name = String(w.output.name || "");
         if (name === "" || decided[name])
@@ -89,7 +95,7 @@ function frontApps() {
     const order = workspace.stackingOrder || workspace.windowList();
     for (let i = order.length - 1; i >= 0; --i) {
         const w = order[i];
-        if (!w || !w.normalWindow || !shown(w) || !w.output || String(w.output.name || "") !== screen)
+        if (!appWindow(w) || !shown(w) || !w.output || String(w.output.name || "") !== screen)
             continue;
         if (fills(w))
             add(w);
