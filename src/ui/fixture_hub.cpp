@@ -23,7 +23,7 @@ const QList<QPair<int, QByteArray>> kRoles = {
     {FixtureHub::OpenAppRole, "openApp"}, {FixtureHub::UpdatedAtRole, "updatedAt"},
     {FixtureHub::PositionMsRole, "positionMs"}, {FixtureHub::DurationMsRole, "durationMs"},
     {FixtureHub::RateRole, "rate"},       {FixtureHub::PositionAtRole, "positionAt"},
-    {FixtureHub::InputRole, "input"},
+    {FixtureHub::InputRole, "input"},     {FixtureHub::RequesterRole, "requester"},
 };
 
 QVariant defaultOf(const QByteArray &name) {
@@ -39,7 +39,7 @@ QVariant defaultOf(const QByteArray &name) {
         return 0.0;
     if (name == "actions")
         return QVariantList();
-    if (name == "input")
+    if (name == "input" || name == "requester")
         return QVariantMap();
     return QString();
 }
@@ -67,6 +67,12 @@ bool FixtureHub::load(const QString &dir) {
         const QString icon = c.value(QStringLiteral("icon")).toString();
         if (icon.startsWith(QLatin1String("fixture:")))
             c.insert(QStringLiteral("icon"), QUrl::fromLocalFile(QDir(dir).absoluteFilePath(icon.mid(8))).toString());
+        QJsonObject who = c.value(QStringLiteral("requester")).toObject();
+        const QString whoIcon = who.value(QStringLiteral("icon")).toString();
+        if (whoIcon.startsWith(QLatin1String("fixture:"))) {
+            who.insert(QStringLiteral("icon"), QUrl::fromLocalFile(QDir(dir).absoluteFilePath(whoIcon.mid(8))).toString());
+            c.insert(QStringLiteral("requester"), who);
+        }
         if (c.contains(QStringLiteral("positionMs")))
             c.insert(QStringLiteral("positionAt"), double(now));
         all_.append(c);

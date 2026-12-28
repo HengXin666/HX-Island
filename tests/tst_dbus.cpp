@@ -83,6 +83,17 @@ private slots:
         QCOMPARE(cards[0].toVariantMap().value("input").toMap().value("prompt").toString(), QString("密码:"));
     }
 
+    // who asked (HX-ArchGuard's requester) is kept on approvals only and reaches QML as its own role
+    void requesterOnlyOnApprovals() {
+        const auto cards = island::cardsFromJson(
+            R"([{"id":"a","kind":"approval","requester":{"name":"微信","process":"wechat","pid":42}},)"
+            R"({"id":"s","requester":{"name":"x"}}])");
+        QCOMPARE(cards[0].requester.value("name").toString(), QString("微信"));
+        QCOMPARE(cards[0].requester.value("pid").toInt(), 42);
+        QVERIFY(cards[1].requester.isEmpty());
+        QCOMPARE(cards[0].toVariantMap().value("requester").toMap().value("process").toString(), QString("wechat"));
+    }
+
     void answerTravelsThroughAPipe() {
         const QString daemon = QStandardPaths::findExecutable("dbus-daemon");
         if (daemon.isEmpty())

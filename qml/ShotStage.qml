@@ -89,6 +89,7 @@ Rectangle {
         { scene: "approval", state: "focus", h: 330, name: "approval" },
         { scene: "approval-high", state: "focus", h: 330, name: "approval-high", interrupt: true },
         { scene: "approval-password", state: "focus", h: 360, name: "approval-password" },
+        { scene: "approval-high", state: "focus", h: 440, name: "approval-chain", interrupt: true, chain: true },
         { scene: "trusted", state: "compact", h: 130, name: "compact-trusted" },
         { scene: "reminder", state: "focus", h: 330, name: "reminder", interrupt: true },
         { scene: "media", state: "expanded", page: "tray", h: 300, name: "tray" },
@@ -97,12 +98,13 @@ Rectangle {
         { scene: "media", state: "compact", h: 130, name: "light-compact-media", light: true },
         { scene: "media", state: "expanded", h: 330, name: "light-expanded-media", light: true },
         { scene: "approval", state: "focus", h: 330, name: "light-approval", light: true },
+        { scene: "approval-high", state: "focus", h: 440, name: "light-approval-chain", interrupt: true, chain: true, light: true },
         { scene: "media", state: "expanded", page: "tray", h: 520, name: "light-tray-menu", menu: "t2", light: true }
     ]
 
     function shotList() {
         return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
-            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.menu ? 500 : 350 }))
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.menu || s.chain ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
@@ -118,6 +120,27 @@ Rectangle {
         height = shot.h
         if (shot.menu)
             Qt.callLater(() => openMenu(shot))
+        if (shot.chain)
+            Qt.callLater(openChain)
+    }
+    // the requester's process chain, as a tap on it opens it
+    function openChain() {
+        const page = findByName(island, "approvalPage")
+        if (page)
+            page.chainOpen = true
+    }
+    function findByName(item, name) {
+        if (!item)
+            return null
+        if (item.objectName === name)
+            return item
+        const kids = item.children || []
+        for (let i = 0; i < kids.length; ++i) {
+            const hit = findByName(kids[i], name)
+            if (hit)
+                return hit
+        }
+        return null
     }
     function openMenu(shot) {
         // right click on the second tray icon, where a pointer would be

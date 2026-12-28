@@ -46,6 +46,9 @@ struct Card {
     qint64 positionAt = 0;
     // approval only: a text the card asks for (polkit password): prompt, secret, error, identity, busy; empty = none
     QVariantMap input;
+    // approval only: who asked (HX-ArchGuard's requester: name, icon, kind, process, pid, id, unverified, trustNote,
+    // chain, nodes), display only and already sanitized by the provider; empty = not given
+    QVariantMap requester;
 
     bool operator==(const Card &) const = default;
     QVariantMap toVariantMap() const;

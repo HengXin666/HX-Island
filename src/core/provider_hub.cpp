@@ -36,6 +36,7 @@ QList<int> changedRoles(const Card &a, const Card &b) {
     check(a.input != b.input, R::InputRole);
     check(a.app != b.app, R::AppRole);
     check(a.pid != b.pid, R::PidRole);
+    check(a.requester != b.requester, R::RequesterRole);
     return roles;
 }
 
@@ -151,6 +152,8 @@ QVariant ProviderHub::data(const QModelIndex &index, int role) const {
         return c.app;
     case PidRole:
         return c.pid;
+    case RequesterRole:
+        return c.requester;
     default:
         return {};
     }
@@ -178,7 +181,8 @@ QHash<int, QByteArray> ProviderHub::roleNames() const {
             {PositionAtRole, "positionAt"},
             {InputRole, "input"},
             {AppRole, "app"},
-            {PidRole, "pid"}};
+            {PidRole, "pid"},
+            {RequesterRole, "requester"}};
 }
 
 QVariantMap ProviderHub::top() const { return m_rows.isEmpty() ? QVariantMap{} : m_rows.first().toVariantMap(); }
