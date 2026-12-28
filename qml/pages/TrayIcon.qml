@@ -7,6 +7,7 @@ import HxUi
 
 Item {
     id: root
+    objectName: "trayIcon"
     required property string key
     required property string title
     required property string name
