@@ -3,11 +3,11 @@
     "KPlugin": {
         "Id": "hx-island",
         "Name": "HX Island",
-        "Description": "Tell hx-island which screen holds the focused window, so live activities show on that screen only",
+        "Description": "Tell hx-island which screen holds the focused window (live activities show there only) and which screens show a fullscreen window (the island hides there)",
         "Authors": [{ "Name": "HXLoLi" }],
         "Category": "Windows and Tasks",
         "License": "MIT",
-        "Version": "0.1.0",
+        "Version": "0.2.0",
         "EnabledByDefault": false
     },
     "X-Plasma-API": "javascript",

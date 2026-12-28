@@ -26,6 +26,10 @@ public slots:
     Q_SCRIPTABLE void SetActiveOutput(const QString &name);
     // what this island does beyond the base contract: "input" (approval cards' input field, Provider.Answer)
     Q_SCRIPTABLE QStringList Features();
+    // the outputs showing a fullscreen window, comma separated, from the same script: the island hides there
+    Q_SCRIPTABLE void SetFullscreenOutputs(const QString &names);
+    // the windows in front, a JSON array [{ "pid": 12, "app": "mpv", "cls": "mpv" }], from the same script
+    Q_SCRIPTABLE void SetFrontApps(const QString &json);
 signals:
     Q_SCRIPTABLE void Activated(const QString &cardId, const QString &actionId);
 
@@ -35,6 +39,8 @@ private:
 
 // Turns one remote Cards() reply into island cards: provider dbus:<name>, id dbus:<name>/<remote id>
 QList<Card> remoteCards(const QString &name, const QByteArray &json);
+// SetFrontApps' JSON: [{ pid, app, cls }], entries with nothing to match on are dropped
+QVariantList frontAppsFromJson(const QByteArray &json);
 // Card for Push(): defaults to urgency 1 and a dismiss action when it brings none
 Card pushedCard(const QByteArray &json, const QString &fallbackId, qint64 now);
 
@@ -59,6 +65,8 @@ public:
 signals:
     // SetActiveOutput from the KWin script, or KWin's own activeOutputName() read once at start
     void activeOutputRequested(const QString &name);
+    void fullscreenOutputsRequested(const QStringList &names);
+    void frontAppsRequested(const QVariantList &apps);
 
 private:
     friend class RemoteWatch;

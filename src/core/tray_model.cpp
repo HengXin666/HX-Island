@@ -20,7 +20,7 @@ const QHash<int, QByteArray> kRoles = {
     {TrayModel::StatusRole, "status"},   {TrayModel::AttentionRole, "attention"},
     {TrayModel::PassiveRole, "passive"}, {TrayModel::IconSourceRole, "iconSource"},
     {TrayModel::LookRole, "look"},       {TrayModel::PinnedRole, "pinned"},
-    {TrayModel::HasMenuRole, "hasMenu"},
+    {TrayModel::HasMenuRole, "hasMenu"},     {TrayModel::NameRole, "name"},
 };
 
 // An item's IconThemePath joins the theme and fallback search paths once, so QIcon::fromTheme finds its icons
@@ -142,7 +142,7 @@ QHash<int, QByteArray> TrayModel::roleNames() const {
 
 QString TrayModel::iconSource(const TrayItem &item) const {
     const bool any = !item.iconName.isEmpty() || !item.iconPixmap.isEmpty() || !item.attentionIconName.isEmpty() ||
-                     !item.attentionPixmap.isEmpty();
+                     !item.attentionPixmap.isEmpty() || !item.appIcon.isEmpty();
     if (!any)
         return {};
     return QStringLiteral("image://tray/%1/%2").arg(item.key).arg(item.revision);
@@ -156,7 +156,8 @@ QVariant TrayModel::data(const QModelIndex &index, int role) const {
     case KeyRole: return it.key;
     case ItemIdRole: return it.id;
     case TitleRole: return it.title.isEmpty() ? it.id : it.title;
-    case TooltipRole: return it.tooltip.isEmpty() ? (it.title.isEmpty() ? it.id : it.title) : it.tooltip;
+    case NameRole: return it.name();
+    case TooltipRole: return it.hoverText();
     case StatusRole: return it.status;
     case AttentionRole: return it.attention();
     case PassiveRole: return it.status == QLatin1String("Passive");
@@ -174,7 +175,7 @@ QVariantList TrayModel::pinned() const {
         for (const TrayItem &it : items_) {
             if (it.id != id)
                 continue;
-            out.append(QVariantMap{{QStringLiteral("key"), it.key}, {QStringLiteral("title"), it.title},
+            out.append(QVariantMap{{QStringLiteral("key"), it.key}, {QStringLiteral("title"), it.name()},
                                    {QStringLiteral("iconSource"), iconSource(it)}, {QStringLiteral("look"), it.look},
                                    {QStringLiteral("attention"), it.attention()}});
             break;
@@ -275,6 +276,8 @@ QImage TrayModel::itemIcon(const TrayItem &item, int size, qreal dpr) const {
         img = fromIconName(item.iconName, item.iconThemePath, px);
     if (img.isNull())
         img = fromPixmaps(item.iconPixmap, px);
+    if (img.isNull()) // nothing of its own draws: its app's icon
+        img = fromIconName(item.appIcon, {}, px);
     if (img.isNull())
         return {};
     // the overlay (an unread count, a status badge) over the bottom-right quarter, as Plasma draws it

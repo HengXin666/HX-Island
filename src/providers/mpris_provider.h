@@ -22,6 +22,7 @@ struct MprisPlayer {
     QString title;
     QString artist;
     QString artUrl;
+    QString url; // xesam:url, what tells a video from a song (media_kind.h)
     qint64 lengthUs = -1;
     qint64 positionUs = 0;
     qint64 positionAt = 0;
@@ -32,7 +33,12 @@ struct MprisPlayer {
     QString trackId; // mpris:trackid, what SetPosition names
     qint64 updatedAt = 0;
     QString launch; // cached open command
+    qint64 pid = 0; // the bus name's owner process (GetConnectionUnixProcessID), 0 until known
 };
+
+// The app an MPRIS player belongs to, to match it with the window in front: its DesktopEntry, else the bus name's
+// first part ("org.mpris.MediaPlayer2.firefox.instance_1_23" -> "firefox")
+QString mprisApp(const MprisPlayer &p);
 
 // Applies one a{sv} of org.mpris.MediaPlayer2.Player or org.mpris.MediaPlayer2 properties; true when something changed
 bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now);

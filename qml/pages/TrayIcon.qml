@@ -1,5 +1,6 @@
 // TrayIcon: one tray item in the drawer: its icon (image://tray, or a brand mark / glyph in fixtures), dimmed while
-// Passive, an accent dot while NeedsAttention, a soft white disc under the pointer. Emits clicks in global pixels.
+// Passive, an accent dot while NeedsAttention, a soft white disc under the pointer, and its name (and the app it
+// belongs to) in a tooltip on hover and as its accessible name. Emits clicks in global pixels.
 //   TrayIcon { onActivated: (x, y) => tray.activate(key, x, y) }   (delegate of a TrayModel)
 import QtQuick
 import HxUi
@@ -8,12 +9,16 @@ Item {
     id: root
     required property string key
     required property string title
+    required property string name
     required property string tooltip
     required property string iconSource
     required property string look
     required property bool attention
     required property bool passive
     readonly property bool hovered: hover.hovered
+    Accessible.role: Accessible.Button
+    Accessible.name: name
+    Accessible.description: tooltip
     signal activated(int x, int y)
     signal secondary(int x, int y)
     signal context(real sceneX, real sceneY) // the pointer in window (scene) coordinates
@@ -68,6 +73,7 @@ Item {
         color: Theme.brand
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    Tooltip { text: root.tooltip; shown: root.hovered && !tap.pressed }
     TapHandler {
         id: tap
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton

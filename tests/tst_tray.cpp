@@ -8,6 +8,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "core/app_lookup.h"
 #include "core/tray_model.h"
 #include "core/tray_parse.h"
 #include "core/tray_plasma.h"
@@ -129,11 +130,15 @@ private slots:
         QImage colour(4, 4, QImage::Format_ARGB32);
         colour.fill(qRgba(0x20, 0x90, 0xe0, 0xff));
         QCOMPARE(tray::forBlackBackground(colour, false).pixel(0, 0), qRgba(0x20, 0x90, 0xe0, 0xff));
-        // a light grey glyph only changes when its name says it is symbolic
+        // a mid grey glyph (hx-pxy's bars) would be lost on black too: white
         QImage grey(2, 2, QImage::Format_ARGB32);
-        grey.fill(qRgba(0xc0, 0xc0, 0xc0, 0xff));
-        QCOMPARE(tray::forBlackBackground(grey, false).pixel(0, 0), qRgba(0xc0, 0xc0, 0xc0, 0xff));
-        QCOMPARE(tray::forBlackBackground(grey, true).pixel(0, 0), qRgba(255, 255, 255, 0xff));
+        grey.fill(qRgba(0x80, 0x80, 0x80, 0xff));
+        QCOMPARE(tray::forBlackBackground(grey, false).pixel(0, 0), qRgba(255, 255, 255, 0xff));
+        // a near white glyph only changes when its name says it is symbolic
+        QImage light(2, 2, QImage::Format_ARGB32);
+        light.fill(qRgba(0xe0, 0xe0, 0xe0, 0xff));
+        QCOMPARE(tray::forBlackBackground(light, false).pixel(0, 0), qRgba(0xe0, 0xe0, 0xe0, 0xff));
+        QCOMPARE(tray::forBlackBackground(light, true).pixel(0, 0), qRgba(255, 255, 255, 0xff));
     }
 
     void drawsPixmapIconsAtDeviceSize() {
@@ -346,7 +351,59 @@ trays = [applet];
         QVERIFY(plasma::restoreScript(backup.toUtf8()).isEmpty());
         QCOMPARE(run(js, plasma::hideScript({"steam"})), QStringLiteral("0"));
     }
+
+    // an item with no title of its own is named by its app (desktop entry), then its Id, then its program; the
+    // hover text adds the app when the title does not say it
+    void namesEveryItem() {
+        TrayItem t;
+        t.id = QStringLiteral("BotArk_status_icon_1");
+        t.program = QStringLiteral("botark");
+        QCOMPARE(t.name(), QStringLiteral("BotArk_status_icon_1"));
+        t.appName = QStringLiteral("BotArk");
+        QCOMPARE(t.name(), QStringLiteral("BotArk"));
+        t.title = QStringLiteral("ROG: gpu mode = Ultimate");
+        t.appName = QStringLiteral("ROG Control Center");
+        QCOMPARE(t.name(), t.title);
+        QCOMPARE(t.hoverText(), QStringLiteral("ROG: gpu mode = Ultimate\nROG Control Center"));
+        TrayItem bare;
+        bare.program = QStringLiteral("magpie-linux-amd64");
+        QCOMPARE(bare.name(), QStringLiteral("magpie-linux-amd64"));
+        TrayModel m;
+        t.key = QStringLiteral("t9");
+        m.upsert(t);
+        QCOMPARE(m.data(m.index(0), TrayModel::NameRole).toString(), t.title);
+    }
+
+    void findsTheAppOfAProcess() {
+        const QString zh = QStringLiteral("zh_CN");
+        const QList<DesktopEntry> entries{
+            parseDesktopEntry(QStringLiteral("botark"), "[Desktop Entry]\nName=BotArk\nIcon=botark\nExec=/opt/BotArk/botark %U\n", zh),
+            parseDesktopEntry(QStringLiteral("rog-control-center"),
+                              "[Desktop Entry]\nName=ROG Control Center\nName[zh_CN]=ROG 控制中心\nExec=rog-control-center\nIcon=rog-control-center\n[Desktop Action x]\nName=Other\n", zh),
+            parseDesktopEntry(QStringLiteral("org.kde.discover.notifier"),
+                              "[Desktop Entry]\nName=Discover\nName[zh]=发现\nExec=env A=1 DiscoverNotifier\nIcon=plasmadiscover\n", zh),
+            parseDesktopEntry(QStringLiteral("magpie"), "[Desktop Entry]\nName=Magpie\nIcon=magpie\nExec=magpie-linux-amd64\n", zh)};
+        QCOMPARE(appFromEntries(entries, {"botark"}), (AppInfo{"BotArk", "botark", {}}));
+        QCOMPARE(appFromEntries(entries, {"rog-control-center"}).name, QStringLiteral("ROG 控制中心"));
+        QCOMPARE(appFromEntries(entries, {"DiscoverNotifier"}).name, QStringLiteral("发现"));
+        QCOMPARE(appFromEntries(entries, {"nothing", "magpie"}).icon, QStringLiteral("magpie"));
+        QVERIFY(appFromEntries(entries, {"plasmashell"}).name.isEmpty());
+    }
+
+    // an item whose own icon draws nothing shows its app's icon
+    void fallsBackToTheAppIcon() {
+        TrayModel m;
+        TrayItem t = item("t1", "noicon");
+        t.iconName.clear();
+        t.iconPixmap.clear();
+        m.upsert(t);
+        QCOMPARE(m.data(m.index(0), TrayModel::IconSourceRole).toString(), QString());
+        t.appIcon = QStringLiteral(ISLAND_TEST_ICON);
+        m.upsert(t);
+        QVERIFY(!m.data(m.index(0), TrayModel::IconSourceRole).toString().isEmpty());
+        QVERIFY(!m.icon("t1/1", 22).isNull());
+    }
 };
 
-QTEST_GUILESS_MAIN(TstTray)
+QTEST_MAIN(TstTray) // QIcon (the app icon fallback) draws only in a GUI app
 #include "tst_tray.moc"

@@ -6,6 +6,7 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDBusServiceWatcher>
 #include <QDBusVariant>
 #include <QTimer>
@@ -135,6 +136,7 @@ void TrayHost::addItem(const QString &address) {
 void TrayHost::removeItem(const QString &address) {
     const QString key = keys_.take(address);
     delete watches_.take(address);
+    apps_.remove(address);
     if (!key.isEmpty())
         model_->remove(key);
 }
@@ -161,6 +163,37 @@ void TrayHost::fetch(const QString &address) {
         item.service = service;
         item.path = path;
         tray::applyProperties(item, tray::normalizeItemProps(raw));
+        if (const auto app = apps_.constFind(address); app != apps_.constEnd()) {
+            item.appName = app->name;
+            item.appIcon = app->icon;
+            item.program = app->program;
+        } else {
+            lookUpApp(address, service, item.id);
+        }
+        model_->upsert(std::move(item));
+    });
+}
+
+// the item's owner process -> its desktop entry (name, icon), so an item without a title or a drawable icon still
+// says what it is
+void TrayHost::lookUpApp(const QString &address, const QString &service, const QString &itemId) {
+    apps_.insert(address, {}); // once per item, even when the bus does not answer
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    auto *w = new QDBusPendingCallWatcher(bus.interface()->asyncCall(QStringLiteral("GetConnectionUnixProcessID"), service), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, address, itemId](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<uint> reply = *call;
+        if (reply.isError() || !apps_.contains(address))
+            return;
+        const AppInfo app = appForProcess(reply.value(), itemId);
+        apps_.insert(address, app);
+        const TrayItem *found = model_->find(keys_.value(address));
+        if (!found)
+            return;
+        TrayItem item = *found;
+        item.appName = app.name;
+        item.appIcon = app.icon;
+        item.program = app.program;
         model_->upsert(std::move(item));
     });
 }

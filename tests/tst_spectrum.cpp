@@ -109,6 +109,45 @@ private slots:
         QVERIFY2(high - low < 0.25f, qPrintable(QString::number(high - low))); // the light breathes, it does not blink
     }
 
+    // a kick (80 Hz, 100 ms on, 400 ms off) over two seconds: the low light flashes on each kick and goes dark
+    // between them, the mid and high lights stay dark; it rises within two frames
+    void lightPulsesWithTheBeat() {
+        Spectrum s(48000);
+        std::vector<float> v;
+        for (int kick = 0; kick < 4; ++kick) {
+            const auto on = tone(80.f, 0.6f, 4800);
+            v.insert(v.end(), on.begin(), on.end());
+            v.insert(v.end(), 19200, 0.f);
+        }
+        std::vector<Spectrum::Frame> frames;
+        s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { frames.push_back(f); });
+        QVERIFY(frames.size() > 40);
+        float peak = 0.f, trough = 1.f, other = 0.f;
+        for (std::size_t i = 15; i < 45 && i < frames.size(); ++i) { // the second half second to the 1.5 s mark
+            peak = std::max(peak, frames[i].light[0]);
+            trough = std::min(trough, frames[i].light[0]);
+            other = std::max({other, frames[i].light[1], frames[i].light[2]});
+        }
+        QVERIFY2(peak > 0.5f, qPrintable(QString::number(peak)));
+        QVERIFY2(trough < 0.15f, qPrintable(QString::number(trough)));
+        QVERIFY2(other < 0.25f, qPrintable(QString::number(other)));
+        int risen = -1;
+        for (std::size_t i = 0; i < frames.size() && risen < 0; ++i)
+            if (frames[i].light[0] > 0.4f)
+                risen = int(i);
+        QVERIFY2(risen >= 0 && risen <= 3, qPrintable(QString::number(risen)));
+    }
+
+    // a steady tone: once the slow average has caught up, the light settles low instead of staying lit
+    void steadySoundSettlesLow() {
+        Spectrum s(48000);
+        Spectrum::Frame last;
+        const auto v = tone(900.f, 0.5f, 48000 * 4);
+        s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { last = f; });
+        QVERIFY(last.light[1] > 0.1f);  // still there
+        QVERIFY(last.light[1] < 0.45f); // but calm
+    }
+
     void levelAndBassFollowTheSound() {
         Spectrum quiet(48000), loud(48000), bass(48000), treble(48000);
         Spectrum::Frame q, l, b, t;

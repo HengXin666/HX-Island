@@ -11,8 +11,9 @@
 namespace island::icon {
 
 inline const QString hako = QStringLiteral("app:hx-hako");
-inline const QString media = QStringLiteral("list-music"); // a player without album art
-inline const QString pxy = QStringLiteral("network");
+inline const QString media = QStringLiteral("music"); // a song without album art
+inline const QString video = QStringLiteral("film");  // a video without a thumbnail
+inline const QString pxy = QStringLiteral("globe"); // the proxy; net (arrow-up-down) is the line rate
 inline const QString webx = QStringLiteral("server");
 inline const QString top = QStringLiteral("activity");
 inline const QString voice = QStringLiteral("hx:mic");
@@ -23,7 +24,7 @@ inline const QString net = QStringLiteral("arrow-up-down");
 
 // every icon a provider can put on a card or an action (the test walks this list)
 inline QStringList all() {
-    return {hako, media, pxy, webx, top, voice, reminder, audio, audioMuted, net,
+    return {hako, media, video, pxy, webx, top, voice, reminder, audio, audioMuted, net,
             // actions
             QStringLiteral("skip-back"), QStringLiteral("skip-forward"), QStringLiteral("play"), QStringLiteral("pause"),
             QStringLiteral("zap"), QStringLiteral("volume-x"), QStringLiteral("clock"), QStringLiteral("check"),

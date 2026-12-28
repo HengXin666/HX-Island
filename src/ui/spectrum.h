@@ -1,7 +1,9 @@
 // Spectrum: mono float samples in, a few smoothed levels out at a fixed rate, for the song bars and the ambient light.
 // A 1024-point FFT (Hann window) of the newest samples every `hop` samples, power summed per band, dB mapped to 0..1,
 // then an envelope per value: it rises with kAttackMs and falls with kReleaseMs, so a frame never jumps. `level` is
-// the loudness of the whole window, `bass` the lowest band. Silent (the raw sound near zero for kSilentFrames frames
+// the loudness of the whole window, `bass` the lowest band. `light` is the ambient light's drive for three band
+// groups (low, mid, high): a steady part plus how far the band is over its own slow average (a beat stands out even in
+// loud mastered music), rising in kLightAttackMs and falling in kLightReleaseMs, so it pulses with the song. Silent (the raw sound near zero for kSilentFrames frames
 // and every envelope faded out) stops the output: the caller stops redrawing. No allocation after construction, no
 // Qt: it runs on PipeWire's thread.
 //   Spectrum s(48000); s.push(samples, n, [](const Spectrum::Frame &f) { ... }); // f.bands, f.level, f.bass
@@ -22,10 +24,15 @@ public:
     static constexpr int kSilentFrames = 15; // 0.5 s at 30 frames a second
     static constexpr float kAttackMs = 100.f;
     static constexpr float kReleaseMs = 500.f;
+    static constexpr int kLights = 3;               // low (bass, low mid), mid, high (presence, air)
+    static constexpr float kLightAttackMs = 30.f;
+    static constexpr float kLightReleaseMs = 180.f;
+    static constexpr float kLightAverageMs = 1200.f; // what "over its average" is measured against
     struct Frame {
         std::array<float, kBands> bands{};
         float level = 0.f;
         float bass = 0.f;
+        std::array<float, kLights> light{};
         bool audible = false;
     };
 
@@ -49,6 +56,10 @@ private:
     std::array<int, kBands + 1> m_edges{}; // FFT bins
     float m_attack;  // envelope step per frame towards a louder value
     float m_release; // and towards a quieter one
+    float m_lightAttack;
+    float m_lightRelease;
+    float m_lightAverage;
+    std::array<float, kLights> m_average{}; // slow average of each light group's raw level
     Frame m_frame;
     int m_quiet = kSilentFrames;
     bool m_audible = false;

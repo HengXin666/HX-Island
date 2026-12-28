@@ -5,8 +5,10 @@
 #   ~/.local/share/icons/hicolor/256x256/apps/hx-island.png     icon, from the AppImage (fallback: assets/hx-island.png)
 #   ~/.local/share/applications/hx-island.desktop               Exec= the AppImage
 #   ~/.config/systemd/user/hx-island.service                    ExecStart= the AppImage; shadows the native unit in
-#                                                               ~/.local/share/systemd/user, then daemon-reload,
-#                                                               enable, restart
+#                                                               ~/.local/share/systemd/user; daemon-reload and
+#                                                               reenable only when the unit changed; restart
+#   ~/.local/share/kwin/scripts/hx-island                       the KWin script (focused and fullscreen outputs);
+#                                                               when it changed, KWin reloads that one script
 # Usage: packaging/install-appimage.sh [HX-Island-<ver>-x86_64.AppImage]   (default: newest HX-Island-*.AppImage in
 #        the current directory, then in dist/)
 # Environment: APPS_DIR (default ~/Apps)
@@ -102,17 +104,45 @@ awk -v exec="ExecStart=${DEST}" -v fuse="${fuse_env}" '
     /^Environment=APPIMAGE_EXTRACT_AND_RUN=/ { next }
     { print }' "${unit_src}" > "${UNIT_DEST}.new"
 grep -q "^ExecStart=${DEST}\$" "${UNIT_DEST}.new" || die "could not set ExecStart in ${unit_src}"
+unit_changed=1
+cmp -s "${UNIT_DEST}.new" "${UNIT_DEST}" 2>/dev/null && unit_changed=0
 mv -f "${UNIT_DEST}.new" "${UNIT_DEST}"
+
+kwin_src="${ext}/usr/share/kwin/scripts/hx-island"
+kwin_dest="${DATA_HOME}/kwin/scripts/hx-island"
+if [[ -d "${kwin_src}" ]] && command -v kpackagetool6 >/dev/null; then
+    if diff -rq "${kwin_src}" "${kwin_dest}" >/dev/null 2>&1; then
+        log "KWin script unchanged"
+    else
+        log "KWin script -> ${kwin_dest}"
+        if [[ -d "${kwin_dest}" ]]; then
+            kpackagetool6 --type KWin/Script -u "${kwin_src}" >/dev/null
+        else
+            kpackagetool6 --type KWin/Script -i "${kwin_src}" >/dev/null
+        fi
+        command -v kwriteconfig6 >/dev/null && kwriteconfig6 --file kwinrc --group Plugins --key hx-islandEnabled true
+        # reload only this script: unload it, then start() loads the enabled scripts that are not running
+        if command -v gdbus >/dev/null; then
+            gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+                --method org.kde.kwin.Scripting.unloadScript hx-island >/dev/null 2>&1 || true
+            gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+                --method org.kde.kwin.Scripting.start >/dev/null 2>&1 || warn "KWin did not reload the script; it loads at the next login"
+        fi
+    fi
+fi
 
 if [[ -x "${HOME}/.local/bin/hx-island" ]]; then
     warn "a native ~/.local/bin/hx-island is still installed; the unit above no longer uses it (remove it when happy)"
 fi
 
 if systemctl --user show-environment >/dev/null 2>&1; then
-    log "systemctl --user: daemon-reload, enable, restart hx-island"
-    systemctl --user daemon-reload
-    # reenable: a wants/ link made by the native install may name the old unit file
-    systemctl --user reenable hx-island.service
+    if [[ "${unit_changed}" == 1 ]]; then
+        log "systemctl --user: unit changed: daemon-reload, reenable"
+        systemctl --user daemon-reload
+        # reenable: a wants/ link made by the native install may name the old unit file
+        systemctl --user reenable hx-island.service
+    fi
+    log "systemctl --user: restart hx-island"
     systemctl --user restart hx-island.service \
         || warn "restart failed (outside a graphical session the unit is Requisite=graphical-session.target)"
     systemctl --user --no-pager --lines=0 status hx-island.service || true

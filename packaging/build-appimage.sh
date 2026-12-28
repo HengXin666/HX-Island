@@ -75,7 +75,9 @@ find_qmake() {
 deploy_wayland_integrations() {
     local plugdir="$1" qtlibs="$2" lsq_plugin="$3" dir lib
     compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null || die "no wayland platform plugin was deployed"
-    for dir in wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client; do
+    # iconengines: the SVG icon engine, without which QIcon::fromTheme draws nothing for SVG themes (Breeze): tray
+    # items that name a theme icon came out blank
+    for dir in wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client iconengines; do
         [[ -d "${plugdir}/${dir}" ]] || continue
         mkdir -p "${APPDIR}/usr/plugins/${dir}"
         cp -L "${plugdir}/${dir}"/*.so "${APPDIR}/usr/plugins/${dir}/"
@@ -84,7 +86,7 @@ deploy_wayland_integrations() {
         mkdir -p "${APPDIR}/usr/plugins/wayland-shell-integration"
         cp -L "${lsq_plugin}" "${APPDIR}/usr/plugins/wayland-shell-integration/"
     fi
-    for dir in wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client; do
+    for dir in wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client iconengines; do
         [[ -d "${APPDIR}/usr/plugins/${dir}" ]] || continue
         patchelf --set-rpath '$ORIGIN/../../lib' "${APPDIR}/usr/plugins/${dir}"/*.so
     done
@@ -104,7 +106,7 @@ verify_appdir() {
         usr/lib/libQt6DBus.so.6 usr/lib/libQt6WaylandClient.so.6 \
         usr/plugins/wayland-shell-integration/libxdg-shell.so \
         usr/plugins/wayland-shell-integration/liblayer-shell.so \
-        usr/plugins/platforms/libqoffscreen.so usr/qml/QtQuick/Controls/Basic \
+        usr/plugins/platforms/libqoffscreen.so usr/plugins/iconengines/libqsvgicon.so usr/qml/QtQuick/Controls/Basic \
         usr/share/systemd/user/hx-island.service usr/share/icons/hicolor/256x256/apps/hx-island.png; do
         if [[ ! -e "${APPDIR}/${f}" ]]; then echo "missing: ${f}" >&2; missing=1; fi
     done

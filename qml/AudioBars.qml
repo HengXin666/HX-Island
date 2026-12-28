@@ -16,7 +16,8 @@ Item {
     property int barWidth: 3
     property int maxHeight: 15
     property color color: Theme.brand
-    readonly property bool wanted: playing && shown && !!audio
+    // a hidden island (a fullscreen window on its screen) listens to nothing
+    readonly property bool wanted: playing && shown && !!audio && (!Window.window || Window.window.visible)
     readonly property var levels: audio ? audio.bands : []
     readonly property int count: levels.length
     readonly property int gap: Math.max(2, Math.round(barWidth * 0.8))

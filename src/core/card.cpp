@@ -41,6 +41,8 @@ QVariantMap Card::toVariantMap() const {
             {QStringLiteral("level"), level},
             {QStringLiteral("actions"), acts},
             {QStringLiteral("openApp"), openApp},
+            {QStringLiteral("app"), app},
+            {QStringLiteral("pid"), pid},
             {QStringLiteral("updatedAt"), updatedAt},
             {QStringLiteral("positionMs"), positionMs},
             {QStringLiteral("durationMs"), durationMs},
@@ -68,6 +70,8 @@ Card Card::fromJson(const QJsonObject &o) {
             c.actions.append(a);
     }
     c.openApp = o.value(QLatin1String("openApp")).toString();
+    c.app = o.value(QLatin1String("app")).toString();
+    c.pid = o.value(QLatin1String("pid")).toInteger(0);
     c.updatedAt = o.value(QLatin1String("updatedAt")).toInteger(0);
     c.positionMs = o.value(QLatin1String("positionMs")).toInteger(-1);
     c.durationMs = o.value(QLatin1String("durationMs")).toInteger(-1);

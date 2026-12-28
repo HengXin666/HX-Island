@@ -37,6 +37,36 @@
       "openApp": "~/Apps/HXLoLi_Studio.AppImage"
     },
     {
+      "id": "mpris/mpv",
+      "provider": "mpris",
+      "kind": "video",
+      "title": "葬送的芙莉莲 第 12 集",
+      "subtitle": "",
+      "icon": "film",
+      "progress": 0.31,
+      "positionMs": 441000,
+      "durationMs": 1420000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 2,
+      "actions": [
+        {
+          "id": "play-pause",
+          "label": "暂停",
+          "icon": "pause",
+          "style": "primary"
+        },
+        {
+          "id": "seek",
+          "label": "跳转",
+          "icon": "",
+          "style": "plain"
+        }
+      ],
+      "openApp": ""
+    },
+    {
       "id": "pxy/proxy",
       "provider": "pxy",
       "kind": "toggle",
@@ -75,7 +105,7 @@
       "kind": "stat",
       "title": "香港 02",
       "subtitle": "HX-Pxy · 38 ms",
-      "icon": "network",
+      "icon": "gauge",
       "value": "↑1.2 MB/s  ↓8.6 MB/s",
       "progress": -1,
       "active": true,
@@ -305,6 +335,41 @@
           "style": "plain"
         }
       ]
+    },
+    {
+      "id": "dbus:hx-tokei/today",
+      "provider": "dbus:hx-tokei",
+      "kind": "stat",
+      "title": "今日",
+      "subtitle": "其他 1 小时 13 分 · 浏览 32 分 · 系统 30 分",
+      "icon": "clock",
+      "value": "2 小时 15 分",
+      "progress": 0.03,
+      "urgency": 0,
+      "openApp": "konsole --hold -e hx-tokei today",
+      "actions": []
+    },
+    {
+      "id": "top/top",
+      "provider": "top",
+      "kind": "stat",
+      "title": "系统",
+      "subtitle": "CPU 12% · 内存 9.8 / 31 GiB",
+      "icon": "activity",
+      "value": "67 °C",
+      "urgency": 0,
+      "actions": []
+    },
+    {
+      "id": "net/total",
+      "provider": "net",
+      "kind": "stat",
+      "title": "网络",
+      "subtitle": "↑ 120 KB/s ↓ 2.4 MB/s",
+      "icon": "arrow-up-down",
+      "value": "",
+      "urgency": 0,
+      "actions": []
     }
   ],
   "scenes": [
@@ -392,6 +457,25 @@
       "cards": [
         "hako/capture",
         "hako/last"
+      ]
+    },
+    {
+      "name": "video",
+      "cards": [
+        "mpris/mpv",
+        "pxy/proxy",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "tabs",
+      "cards": [
+        "dbus:hx-tokei/today",
+        "hako/last",
+        "webx/services",
+        "pxy/speed",
+        "top/top",
+        "net/total"
       ]
     }
   ]

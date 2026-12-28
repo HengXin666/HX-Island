@@ -37,7 +37,7 @@ class TrayModel : public QAbstractListModel {
     Q_PROPERTY(bool hosting READ hosting NOTIFY hostingChanged)
 public:
     enum Role { KeyRole = Qt::UserRole + 1, ItemIdRole, TitleRole, TooltipRole, StatusRole, AttentionRole,
-                PassiveRole, IconSourceRole, LookRole, PinnedRole, HasMenuRole };
+                PassiveRole, IconSourceRole, LookRole, PinnedRole, HasMenuRole, NameRole };
 
     explicit TrayModel(QObject *parent = nullptr);
     void setBackend(TrayBackend *backend) { backend_ = backend; }

@@ -14,7 +14,7 @@
 // collapsing is the reverse: the content fades out (100 ms), then the shape shrinks back on the same curve, then the
 // pill's content fades in. The surface is made full size on hover (before it grows) and shrunk only after the shape
 // has settled, so no resize is ever visible.
-//   expanded  hover 300 ms or click: 420 px wide, one activity at a time, glyph row + dots, the tray drawer. The page
+//   expanded  hover 300 ms or click: 420 px wide, one activity at a time, the glyph row (also the page indicator), the tray drawer. The page
 //             is pager.page: it changes only by the user's hand (tap, wheel, swipe), never by a card update
 //   focus     an interrupt (urgency 3, every screen: the water reminder, a high-risk approval) or an approval
 //             (urgency >= 2): expanded on that card alone until it is answered
@@ -60,10 +60,14 @@ Item {
         onObjectAdded: root.rev++
         onObjectRemoved: root.rev++
     }
+    // a move is re-read once the Instantiator has caught up with the hub: read at the hub's rowsMoved, its row
+    // objects still sit at their old rows and read another card's roles, so a page id mapped onto the wrong card
+    // (the owner's Tokei page under the network glyph)
+    function recount() { Qt.callLater(() => root.rev++) }
     Connections {
         target: root.hub
-        function onRowsMoved() { root.rev++ }
-        function onModelReset() { root.rev++ }
+        function onRowsMoved() { root.recount() }
+        function onModelReset() { root.recount() }
     }
     readonly property var cards: {
         rev
@@ -74,7 +78,9 @@ Item {
         return a
     }
     readonly property var compactKinds: hub && hub.compact !== undefined ? hub.compact : Island.compactDefault
-    readonly property var live: Island.liveCards(cards, compactKinds)
+    // the windows the user is looking at: an activity of theirs is not live (no pill, no bubble) while in front
+    readonly property var frontApps: hub && hub.frontApps !== undefined ? hub.frontApps : []
+    readonly property var live: Island.liveCards(cards, compactKinds, frontApps)
     readonly property var cardById: {
         const m = {}
         for (const c of cards)
@@ -82,7 +88,7 @@ Item {
         return m
     }
     // re-evaluated when a card's kind, activity or urgency changes, not only when rows come and go
-    readonly property var pagerInput: cards.map(c => ({ id: c.id, rank: Island.liveRank(c, compactKinds) }))
+    readonly property var pagerInput: cards.map(c => ({ id: c.id, rank: Island.liveRank(c, compactKinds, frontApps) }))
     onPagerInputChanged: pager.sync(pagerInput, tray ? ["tray"] : [])
     readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
@@ -236,11 +242,12 @@ Item {
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
         console.info("[page]", expandedLoader.item.shownId, "openH", openH)
 
-    // the song on screen while it plays (the compact pill's, or the open media page's): its light goes around the shape
+    // the song on screen while it plays (the compact pill's, or the open media page's): its light shines out of the
+    // shape. Music only: a video has its own picture
     readonly property var glowCard: {
         const c = shown === "compact" ? main
                 : shown === "expanded" && expandedLoader.item ? expandedLoader.item.card : null
-        return c && Island.template(c) === "media" && c.active ? c : null
+        return c && Island.template(c) === "media" && !Island.video(c) && c.active ? c : null
     }
     AmbientGlow {
         z: -2

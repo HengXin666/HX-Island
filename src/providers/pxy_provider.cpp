@@ -218,6 +218,7 @@ QList<Card> PxyProvider::cards() const {
     c.title = QStringLiteral("HX-Pxy");
     c.icon = icon::pxy;
     c.openApp = m_app;
+    c.app = QStringLiteral("hx-pxy");
     c.updatedAt = m_updatedAt;
     c.active = m_connected && (s.systemProxy || s.tun);
     if (!m_connected)

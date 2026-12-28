@@ -37,7 +37,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        v0.5.0
+    GIT_TAG        v0.8.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
@@ -135,6 +135,8 @@ include(GNUInstallDirs)
 install(TARGETS hx-island RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES packaging/hx-island.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES assets/hx-island.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
+# the KWin script (focused and fullscreen outputs); packaging/install-appimage.sh installs it for the user
+install(DIRECTORY kwin/hx-island DESTINATION ${CMAKE_INSTALL_DATADIR}/kwin/scripts)
 configure_file(packaging/hx-island.service.in ${CMAKE_CURRENT_BINARY_DIR}/hx-island.service @ONLY)
 # <prefix>/share/systemd/user is on the user unit path for ~/.local and /usr alike
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/hx-island.service DESTINATION ${CMAKE_INSTALL_DATADIR}/systemd/user)

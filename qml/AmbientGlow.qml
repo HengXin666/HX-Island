@@ -1,8 +1,9 @@
-// AmbientGlow: the playing song's light around the island: three soft halos in the album art's colours (ArtPalette)
-// behind the black shape, breathing with the smoothed loudness and bass and drifting slowly (AudioLevels.glow, all
-// computed in C++ once per frame). Each halo is one cached nine-patch image (image://glow), so a frame only moves
-// and fades three images. It stays inside the surface: `roomX` / `roomY` are the px free beside and below the shape.
-// Asks for levels only while it has a playing song; fades out when the sound stops, draws nothing when paused.
+// AmbientGlow: the playing song's light shining out of the island: three soft halos in the album art's colours
+// (ArtPalette) behind the black shape, each lit by one band of the sound (AudioLevels.glow from Spectrum's light
+// envelopes: under = low, left = mid, right = high). A hit brightens its halo and pushes it outward; a quiet band
+// is dark, silence is dark. Each halo is one cached nine-patch image (image://glow), so a frame only moves and
+// fades three images. It stays inside the surface: `roomX` / `roomY` are the px free beside and below the shape.
+// Asks for levels only while it has a playing song and its window is on screen; draws nothing when paused.
 //   AmbientGlow { shape: shell; card: playingSong; audio: audioLevels; palette: artPalette; roomX: 30; roomY: 7 }
 import QtQuick
 import HxUi
@@ -15,7 +16,7 @@ Item {
     property var card: null // a playing song, or null
     property real roomX: 30
     property real roomY: 16
-    readonly property bool wanted: !!card && !!audio && !!shape
+    readonly property bool wanted: !!card && !!audio && !!shape && (!Window.window || Window.window.visible)
     readonly property var colors: {
         const c = wanted && palette ? palette.colors(card.icon || "") : []
         const accent = Theme.brand.toString()

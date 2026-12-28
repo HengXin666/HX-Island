@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QPointer>
 
+#include "app_lookup.h"
 #include "tray_model.h"
 
 class QDBusServiceWatcher;
@@ -52,6 +53,8 @@ private:
     QDBusServiceWatcher *watcher_ = nullptr;
     QHash<QString, QString> keys_; // address -> model key
     QHash<QString, TrayItemWatch *> watches_;
+    QHash<QString, AppInfo> apps_; // address -> the app of the process that owns the item, looked up once
+    void lookUpApp(const QString &address, const QString &service, const QString &itemId);
     QPointer<TrayMenuClient> menu_;
     int nextKey_ = 1;
 };

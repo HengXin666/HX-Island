@@ -9,6 +9,7 @@
 #include "ui/surface_window.h"
 
 #include <QHash>
+#include <QSet>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -33,6 +34,7 @@ public:
     static constexpr int kIslandWidth = 480; // expanded island (420) + room for the tray menu
     static constexpr int kIslandHeight = 640;
     static constexpr int kPillHeight = 36;   // IslandSurface.pillH
+    static constexpr int kLightRoom = 18;    // px below the strip where a song's light shines out of the pill
 
 private:
     void addScreen(QScreen *s);
@@ -43,6 +45,7 @@ private:
     void setOverlay(bool on);
     void syncExpanded();
     void syncActive();
+    void syncShown();
 
     QQmlEngine *engine_;
     QVariantMap props_;
@@ -56,6 +59,8 @@ private:
     QString reported_; // KWin's word on the focused window's output
     QString hovered_;  // the screen whose island the pointer last entered
     QString active_;
+    QStringList fullscreen_; // outputs whose topmost window is fullscreen (the KWin script)
+    QSet<QString> hidden_;   // outputs whose island is unmapped for it
 };
 
 } // namespace island

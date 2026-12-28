@@ -75,8 +75,10 @@ struct AudioLevels::Stream {
                 const QList<qreal> bands = have ? QList<qreal>(last.bands.begin(), last.bands.end()) : QList<qreal>();
                 const bool audible = have && last.audible;
                 const qreal level = last.level, bass = last.bass;
+                const std::array<float, 3> light = last.light;
                 QMetaObject::invokeMethod(
-                    s->owner, [o = s->owner, bands, level, bass, audible] { o->deliver(bands, level, bass, audible); },
+                    s->owner,
+                    [o = s->owner, bands, level, bass, light, audible] { o->deliver(bands, level, bass, light, audible); },
                     Qt::QueuedConnection);
             }
         }
@@ -345,7 +347,7 @@ void AudioLevels::stop() {
     qInfo("[levels] stop after %.1f s, %d buffers, %d frames drawn", secs, buffers, m_frames);
     m_bands = QList<qreal>(Spectrum::kBands, 0.0);
     emit bandsChanged();
-    setFrame(0, 0, 0);
+    setFrame(0, 0, {});
     if (m_audible) {
         m_audible = false;
         emit audibleChanged();
@@ -361,20 +363,20 @@ void AudioLevels::failed() {
     stop();
 }
 
-void AudioLevels::showStill(qreal level, qreal bass) {
+void AudioLevels::showStill(qreal level, qreal bass, const std::array<float, 3> &light) {
     m_still = true;
     m_available = m_audible = true;
     m_bands = {0.55, 0.8, 0.6, 0.4, 0.25};
-    setFrame(level, bass, 1.5);
+    setFrame(level, bass, light);
     emit availableChanged();
     emit audibleChanged();
     emit bandsChanged();
 }
 
-void AudioLevels::setFrame(qreal level, qreal bass, double seconds) {
+void AudioLevels::setFrame(qreal level, qreal bass, const std::array<float, 3> &light) {
     m_level = level;
     m_bass = bass;
-    const auto layers = ambientLayers(float(level), float(bass), seconds);
+    const auto layers = ambientLayers(light);
     for (int i = 0; i < kGlowLayers; ++i) {
         m_glow[4 * i] = layers[i].opacity;
         m_glow[4 * i + 1] = layers[i].dx;
@@ -384,7 +386,8 @@ void AudioLevels::setFrame(qreal level, qreal bass, double seconds) {
     emit frameChanged();
 }
 
-void AudioLevels::deliver(const QList<qreal> &bands, qreal level, qreal bass, bool audible) {
+void AudioLevels::deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light,
+                          bool audible) {
     if (!m_stream)
         return;
     if (!m_available) {
@@ -395,8 +398,9 @@ void AudioLevels::deliver(const QList<qreal> &bands, qreal level, qreal bass, bo
         m_bands = bands;
         ++m_frames;
         emit bandsChanged();
-        setFrame(level, bass, (QDateTime::currentMSecsSinceEpoch() - m_startedAt) / 1000.0);
     }
+    if (!bands.isEmpty())
+        setFrame(level, bass, light);
     if (audible != m_audible) {
         m_audible = audible;
         emit audibleChanged();

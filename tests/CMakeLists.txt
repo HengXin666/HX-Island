@@ -18,6 +18,7 @@ island_test(tst_voice)
 island_test(tst_dbus)
 island_test(tst_bootstrap fake_provider.h)
 island_test(tst_tray)
+target_compile_definitions(tst_tray PRIVATE ISLAND_TEST_ICON="${CMAKE_CURRENT_SOURCE_DIR}/../assets/hx-island.png")
 island_test(tst_mpris)
 island_test(tst_net)
 
@@ -83,3 +84,27 @@ island_test(tst_ambient ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ambient.cpp ${CMAK
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/glow_provider.cpp)
 target_include_directories(tst_ambient PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_ambient PRIVATE Qt6::Quick)
+
+# the KWin script loads against KWin 6.8's real signals and reports the focused and fullscreen outputs
+find_package(Qt6 6.8 REQUIRED COMPONENTS Qml)
+island_test(tst_kwin_script)
+target_link_libraries(tst_kwin_script PRIVATE Qt6::Qml)
+target_compile_definitions(tst_kwin_script PRIVATE
+    ISLAND_KWIN_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/../kwin/hx-island/contents/code/main.js")
+
+# the glyph row, the underlined glyph and the page shown stay the same card while the hub re-sorts
+island_test(tst_tab_sync fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+add_dependencies(tst_tab_sync tst_media_click_qml)
+target_include_directories(tst_tab_sync PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_tab_sync PRIVATE Qt6::Quick)
+hxui_link(tst_tab_sync)
+target_compile_definitions(tst_tab_sync PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
+
+# never pop the island for what the user already looks at: an activity of the app in front is not live
+island_test(tst_front_apps fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+add_dependencies(tst_front_apps tst_media_click_qml)
+target_include_directories(tst_front_apps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_front_apps PRIVATE Qt6::Quick)
+hxui_link(tst_front_apps)
+target_compile_definitions(tst_front_apps PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml"
+    ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js")

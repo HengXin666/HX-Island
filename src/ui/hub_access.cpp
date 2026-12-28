@@ -90,15 +90,15 @@ void onInterruptEnded(QObject *hub, QObject *context, std::function<void(const Q
     QObject::connect(hub, mo->method(i), relay, rmo->method(rmo->indexOfSlot("onId(QString)")));
 }
 
-void onActiveOutput(QObject *hub, QObject *context, std::function<void(const QString &)> fn) {
+void onProperty(QObject *hub, const char *name, QObject *context, std::function<void(const QVariant &)> fn) {
     if (!hub)
         return;
     const QMetaObject *mo = hub->metaObject();
-    const int i = mo->indexOfProperty("activeOutput");
+    const int i = mo->indexOfProperty(name);
     if (i < 0)
         return;
     const QMetaProperty prop = mo->property(i);
-    auto read = [hub, prop, fn] { fn(prop.read(hub).toString()); };
+    auto read = [hub, prop, fn] { fn(prop.read(hub)); };
     if (prop.hasNotifySignal()) {
         auto *relay = new PropertyRelay(context, read);
         const QMetaObject *rmo = relay->metaObject();

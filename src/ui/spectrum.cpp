@@ -57,6 +57,9 @@ Spectrum::Spectrum(int rate, int framesPerSecond)
     const float frameMs = 1000.f * float(m_hop) / float(rate);
     m_attack = 1.f - std::exp(-frameMs / kAttackMs);
     m_release = 1.f - std::exp(-frameMs / kReleaseMs);
+    m_lightAttack = 1.f - std::exp(-frameMs / kLightAttackMs);
+    m_lightRelease = 1.f - std::exp(-frameMs / kLightReleaseMs);
+    m_lightAverage = 1.f - std::exp(-frameMs / kLightAverageMs);
     for (int i = 0; i < kSize; ++i)
         m_window[i] = 0.5f - 0.5f * std::cos(2.f * std::numbers::pi_v<float> * float(i) / float(kSize - 1));
     const float binHz = float(rate) / float(kSize);
@@ -92,11 +95,13 @@ void Spectrum::analyse() {
     const float norm = float(kSize / 4) * float(kSize / 4) * 1.5f;
     bool loud = false;
     bool lit = false;
+    std::array<float, kBands> raw{};
     for (int b = 0; b < kBands; ++b) {
         float power = 0.f;
         for (int k = m_edges[b]; k < m_edges[b + 1]; ++k)
             power += std::norm(m_fft[k]);
         const float level = toUnit(10.f * std::log10(power / norm + 1e-12f), kFloorDb, kTopDb);
+        raw[b] = level;
         float &shown = m_frame.bands[b];
         shown = follow(shown, level, m_attack, m_release);
         loud = loud || level > kQuiet;
@@ -106,12 +111,21 @@ void Spectrum::analyse() {
     const float rmsDb = 10.f * std::log10(sumSquares / float(kSize) + 1e-12f) + 3.f;
     m_frame.level = follow(m_frame.level, toUnit(rmsDb, kLevelFloorDb, kLevelTopDb), m_attack, m_release);
     m_frame.bass = m_frame.bands[0];
+    const std::array<float, kLights> group{std::max(raw[0], raw[1]), raw[2], std::max(raw[3], raw[4])};
+    for (int g = 0; g < kLights; ++g) {
+        m_average[g] += (group[g] - m_average[g]) * m_lightAverage;
+        const float drive = std::clamp(0.3f * group[g] + 2.f * std::max(0.f, group[g] - m_average[g]), 0.f, 1.f);
+        m_frame.light[g] = follow(m_frame.light[g], drive, m_lightAttack, m_lightRelease);
+        lit = lit || m_frame.light[g] > kQuiet;
+    }
     lit = lit || m_frame.level > kQuiet;
     m_quiet = loud ? 0 : m_quiet + 1;
     m_audible = m_quiet < kSilentFrames || lit;
     m_frame.audible = m_audible;
     if (!m_audible) {
         m_frame.bands.fill(0.f);
+        m_frame.light.fill(0.f);
+        m_average.fill(0.f);
         m_frame.level = m_frame.bass = 0.f;
     }
 }
