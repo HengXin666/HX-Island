@@ -10,6 +10,7 @@
   <img alt="Qt 6.8+ QML" src="https://img.shields.io/badge/Qt-6.8%2B_QML-41CD52?style=flat-square&logo=qt&logoColor=white">
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square&logo=cplusplus&logoColor=white">
   <img alt="idle timers 0" src="https://img.shields.io/badge/空闲定时器-0-7cc7ff?style=flat-square&labelColor=0a0e15">
+  <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-7cc7ff?style=flat-square&labelColor=0a0e15"></a>
 </p>
 
 <p align="center"><b>灵动岛: 把自写 APP 的能力收进屏幕顶部一个岛</b><br>
@@ -277,7 +278,7 @@ plasmoid/tools/shell.sh /tmp/shots                                          # �
 
 ## 许可
 
-仓库暂未附带许可证文件 (LICENSE).
+[MIT](LICENSE)
 
 ---
 
