@@ -3,8 +3,10 @@
 #pragma once
 
 #include <QImage>
+#include <QList>
 #include <QPair>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 
 #include <functional>
@@ -22,8 +24,26 @@ QImage pixmapToImage(const SniPixmap &p);
 // the smallest pixmap at least size wide, else the largest; nullptr when none is usable
 const SniPixmap *bestPixmap(const SniPixmapList &list, int size);
 
-// "Title\ntext" with tags and entities of the text removed
-QString toolTipText(const SniToolTip &tip);
+// the ToolTip as plain text: (title, text) with tags and entities removed; text is empty when it only repeats the
+// title
+QPair<QString, QString> toolTipParts(const SniToolTip &tip);
+
+// whether an item whose GetAll failed with this D-Bus error is gone for good: its owner or object is gone
+// (ServiceUnknown, NameHasNoOwner, UnknownObject, UnknownInterface, UnknownMethod, Disconnected) always; no answer
+// in time (NoReply, Timeout) only for an item never read, a ghost the watcher still lists
+bool dropOnError(const QString &errorName, bool everRead);
+
+// one registered item as dedupe sees it: an app that registers its item twice (a second path, a restarted
+// connection that kept the first) shows it twice
+struct ItemOwner {
+    QString key;
+    qint64 pid = 0;
+    QString id;
+    int order = 0; // registration order, higher is newer
+};
+// the keys to drop: of the items with the same owning process and the same Id, all but the newest. Items with no
+// pid or no Id yet are never duplicates
+QStringList staleDuplicates(const QList<ItemOwner> &items);
 
 // Applies a GetAll(org.kde.StatusNotifierItem) map whose IconPixmap / AttentionIconPixmap hold SniPixmapList and
 // ToolTip holds SniToolTip (tray_dbus_types normalizes them); keys missing from the map keep their values
@@ -38,11 +58,11 @@ QString prettyShortcut(const QString &chord);
 using IconUrlFn = std::function<QString(int id, const QVariantMap &props)>;
 QVariantList menuEntries(const DbusMenuLayout &root, const IconUrlFn &iconFor = {});
 
-// HTML-ish tooltip text to plain text
 // The island is black: a monochrome dark icon (Breeze-light symbolic icons, black glyph pixmaps) or any icon whose
 // name ends in -symbolic is painted white, keeping its alpha. Colour icons come back unchanged
 QImage forBlackBackground(const QImage &img, bool symbolic);
 
+// HTML-ish tooltip text to plain text: <br> as a line break, other tags dropped, entities decoded
 QString stripMarkup(const QString &text);
 
 } // namespace island::tray

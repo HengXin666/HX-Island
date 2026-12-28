@@ -1,6 +1,7 @@
 // Pure tray conversions (tray_parse.h)
 #include "tray_parse.h"
 
+#include <QHash>
 #include <QRegularExpression>
 #include <QStringList>
 #include <QtEndian>
@@ -92,11 +93,48 @@ QString stripMarkup(const QString &text) {
     return s.trimmed();
 }
 
-QString toolTipText(const SniToolTip &tip) {
+QPair<QString, QString> toolTipParts(const SniToolTip &tip) {
     const QString title = stripMarkup(tip.title), text = stripMarkup(tip.text);
-    if (title.isEmpty())
-        return text;
-    return text.isEmpty() || text == title ? title : title + QLatin1Char('\n') + text;
+    return {title, text == title ? QString() : text};
+}
+
+bool dropOnError(const QString &errorName, bool everRead) {
+    static const QStringList gone = {
+        QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown"),
+        QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner"),
+        QStringLiteral("org.freedesktop.DBus.Error.UnknownObject"),
+        QStringLiteral("org.freedesktop.DBus.Error.UnknownInterface"),
+        QStringLiteral("org.freedesktop.DBus.Error.UnknownMethod"),
+        QStringLiteral("org.freedesktop.DBus.Error.Disconnected"),
+    };
+    static const QStringList silent = {
+        QStringLiteral("org.freedesktop.DBus.Error.NoReply"),
+        QStringLiteral("org.freedesktop.DBus.Error.Timeout"),
+        QStringLiteral("org.freedesktop.DBus.Error.TimedOut"),
+    };
+    if (gone.contains(errorName))
+        return true;
+    return !everRead && silent.contains(errorName);
+}
+
+QStringList staleDuplicates(const QList<ItemOwner> &items) {
+    QHash<QString, const ItemOwner *> newest; // "<pid>\n<id>" -> the newest item
+    for (const ItemOwner &o : items) {
+        if (o.pid <= 0 || o.id.isEmpty())
+            continue;
+        const QString k = QString::number(o.pid) + QLatin1Char('\n') + o.id;
+        const ItemOwner *&n = newest[k];
+        if (!n || o.order > n->order)
+            n = &o;
+    }
+    QStringList out;
+    for (const ItemOwner &o : items) {
+        if (o.pid <= 0 || o.id.isEmpty())
+            continue;
+        if (newest.value(QString::number(o.pid) + QLatin1Char('\n') + o.id) != &o)
+            out << o.key;
+    }
+    return out;
 }
 
 void applyProperties(TrayItem &item, const QVariantMap &props) {
@@ -123,8 +161,11 @@ void applyProperties(TrayItem &item, const QVariantMap &props) {
         item.attentionPixmap = props.value(QStringLiteral("AttentionIconPixmap")).value<SniPixmapList>();
     if (props.contains(QStringLiteral("OverlayIconPixmap")))
         item.overlayPixmap = props.value(QStringLiteral("OverlayIconPixmap")).value<SniPixmapList>();
-    if (props.contains(QStringLiteral("ToolTip")))
-        item.tooltip = toolTipText(props.value(QStringLiteral("ToolTip")).value<SniToolTip>());
+    if (props.contains(QStringLiteral("ToolTip"))) {
+        const auto [title, text] = toolTipParts(props.value(QStringLiteral("ToolTip")).value<SniToolTip>());
+        item.tooltipTitle = title;
+        item.tooltipText = text;
+    }
     if (item.status.isEmpty())
         item.status = QStringLiteral("Active");
     if (item.menuPath == QLatin1String("/"))

@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 namespace island {
@@ -53,7 +54,7 @@ DesktopEntry parseDesktopEntry(const QString &file, const QByteArray &text, cons
     return e;
 }
 
-AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys) {
+AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys, const QString &prefix) {
     for (const QString &key : keys) {
         if (key.isEmpty())
             continue;
@@ -61,12 +62,50 @@ AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &ke
             const bool match = e.file.compare(key, Qt::CaseInsensitive) == 0 ||
                                e.file.endsWith(QLatin1Char('.') + key, Qt::CaseInsensitive) || // org.kde.<key>
                                e.exec.compare(key, Qt::CaseInsensitive) == 0 ||
-                               e.wmClass.compare(key, Qt::CaseInsensitive) == 0;
+                               e.wmClass.compare(key, Qt::CaseInsensitive) == 0 ||
+                               e.name.compare(key, Qt::CaseInsensitive) == 0;
             if (match && !e.name.isEmpty())
                 return {e.name, e.icon};
         }
     }
+    if (prefix.size() >= 4) {
+        const DesktopEntry *only = nullptr;
+        for (const DesktopEntry &e : entries) {
+            if (e.name.isEmpty() || !(e.file.startsWith(prefix, Qt::CaseInsensitive) || e.name.startsWith(prefix, Qt::CaseInsensitive)))
+                continue;
+            if (only)
+                return {}; // two entries start so: neither is surely the one
+            only = &e;
+        }
+        if (only)
+            return {only->name, only->icon};
+    }
     return {};
+}
+
+QString appImageName(const QString &path) {
+    QString n = QFileInfo(path).fileName();
+    if (n.endsWith(QLatin1String(".appimage"), Qt::CaseInsensitive))
+        n.chop(9);
+    // drop trailing "-x86_64", "_01", "-0.3.18", "_260108" parts, never the first part
+    static const QRegularExpression tail(QStringLiteral("[-_ ](x86[-_]64|amd64|aarch64|arm64|i[36]86|linux|v?\\d[\\w.]*)$"),
+                                         QRegularExpression::CaseInsensitiveOption);
+    for (;;) {
+        const QRegularExpressionMatch m = tail.match(n);
+        if (!m.hasMatch() || m.capturedStart() == 0)
+            break;
+        n.truncate(m.capturedStart());
+    }
+    return n;
+}
+
+QString appImageMountName(const QString &exePath) {
+    static const QRegularExpression mount(QStringLiteral("/\\.mount_([^/]+)/"));
+    const QRegularExpressionMatch m = mount.match(exePath);
+    if (!m.hasMatch())
+        return {};
+    const QString dir = m.captured(1);
+    return dir.size() > 6 ? appImageName(dir.chopped(6)) : QString();
 }
 
 namespace {
@@ -91,8 +130,27 @@ const QList<DesktopEntry> &installedEntries() {
 
 AppInfo appForProcess(qint64 pid, const QString &itemId) {
     QStringList keys;
+    QString program, prefix;
     if (pid > 0) {
-        const QString exe = QFileInfo(QFile::symLinkTarget(QStringLiteral("/proc/%1/exe").arg(pid))).fileName();
+        const QString exePath = QFile::symLinkTarget(QStringLiteral("/proc/%1/exe").arg(pid));
+        const QString exe = QFileInfo(exePath).fileName();
+        QString appImage;
+        QFile env(QStringLiteral("/proc/%1/environ").arg(pid));
+        if (env.open(QIODevice::ReadOnly))
+            for (const QByteArray &kv : env.read(256 * 1024).split('\0'))
+                if (kv.startsWith("APPIMAGE="))
+                    appImage = QString::fromLocal8Bit(kv.mid(9));
+        if (!appImage.isEmpty()) {
+            keys << QFileInfo(appImage).fileName() << appImageName(appImage); // Exec=<the .AppImage>, or its name
+            program = appImageName(appImage);
+        }
+        const QString mounted = appImageMountName(exePath);
+        if (!mounted.isEmpty()) {
+            keys << mounted;
+            prefix = mounted;
+            if (program.isEmpty() && mounted.size() < 6)
+                program = mounted; // a whole name, not one cut at 6 characters
+        }
         QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
         keys << exe;
         if (comm.open(QIODevice::ReadOnly))
@@ -100,10 +158,12 @@ AppInfo appForProcess(qint64 pid, const QString &itemId) {
         // "magpie-linux-amd64" -> "magpie"
         if (exe.contains(QLatin1Char('-')))
             keys << exe.section(QLatin1Char('-'), 0, 0);
+        if (program.isEmpty())
+            program = exe;
     }
     keys << itemId;
-    AppInfo a = appFromEntries(installedEntries(), keys);
-    a.program = keys.value(0);
+    AppInfo a = appFromEntries(installedEntries(), keys, prefix);
+    a.program = program;
     return a;
 }
 

@@ -306,6 +306,12 @@ Item {
                     Image { anchors.fill: parent; visible: modelData.iconSource !== ""; source: modelData.iconSource; sourceSize: Qt.size(40, 40); fillMode: Image.PreserveAspectFit }
                     BrandIcon { anchors.fill: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("brand:"); brand: modelData.look.slice(6); size: 18; colored: true }
                     Icon { anchors.centerIn: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("glyph:"); name: modelData.look.slice(6); size: 17; color: "#ffffff" }
+                    Rectangle { // no icon draws: the initial, as in the drawer
+                        anchors.fill: parent; radius: 10
+                        visible: modelData.iconSource === "" && modelData.look === ""
+                        color: Qt.rgba(1, 1, 1, 0.16)
+                        Text { anchors.centerIn: parent; text: modelData.initial || ""; textFormat: Text.PlainText; color: "#ffffff"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                    }
                     TapHandler { onTapped: root.tray.activate(modelData.key, 0, 0) }
                 }
             }
