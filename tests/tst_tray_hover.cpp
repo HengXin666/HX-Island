@@ -1,6 +1,8 @@
 // Hovering a tray icon in the island's drawer names it (the owner saw nothing): the real IslandSurface with a
 // TrayModel, opened on the tray page by the pointer as on the desktop; the pointer over an icon lights it, the line
 // under the grid names it and the Tooltip shows its name as plain text
+#include <functional>
+
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickView>
@@ -37,15 +39,17 @@ TrayItem item(const QString &key, const QString &id, const QString &title, const
     t.look = QStringLiteral("glyph:circle");
     return t;
 }
-// the visible ToolTip popup's text, from the window's overlay
+// the visible ToolTip's text: Repeater delegates have no QObject parent, so walk the item tree
 QString shownTooltip(QQuickView &view) {
-    QQuickItem *overlay = view.contentItem()->findChild<QQuickItem *>(QStringLiteral(""), Qt::FindDirectChildrenOnly);
-    Q_UNUSED(overlay);
     QString out;
-    const auto popups = view.rootObject()->findChildren<QObject *>();
-    for (QObject *o : popups)
-        if (o->inherits("QQuickToolTip") && o->property("visible").toBool())
-            out = o->property("text").toString();
+    std::function<void(QQuickItem *)> walk = [&](QQuickItem *it) {
+        for (QObject *o : it->children())
+            if (o->inherits("QQuickToolTip") && o->property("visible").toBool())
+                out = o->property("text").toString();
+        for (QQuickItem *c : it->childItems())
+            walk(c);
+    };
+    walk(view.contentItem());
     return out;
 }
 } // namespace

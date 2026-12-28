@@ -118,7 +118,7 @@ Item {
     // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
     // is back at pill size; the small surface is the panel strip, which holds every pill-sized morph (hint, compact,
     // idle, the bubble)
-    readonly property bool wantLarge: open || closing || menu.opened || hover.hovered
+    readonly property bool wantLarge: open || closing || menu.opened || hover.inside
     // open: the tallest the shape has been since it opened, so a shorter page picked from the glyph row does not
     // shrink the shape out from under the pointer and collapse the island
     property real openPeakH: 0
@@ -361,26 +361,29 @@ Item {
         }
     }
 
-    // hover covers the pill and the bubble; holding it expands, leaving collapses
-    Item {
-        x: root.inputRect.x; y: root.inputRect.y; width: root.inputRect.width; height: root.inputRect.height
-        HoverHandler {
-            id: hover
-            enabled: root.forcedState === ""
-            onHoveredChanged: {
-                if (hovered) {
-                    root.pointerEntered()
-                    leaveTimer.stop()
-                    menuLeaveTimer.stop()
-                    if (!root.open && root.hoverHoldMs > 0)
-                        holdTimer.restart()
-                } else {
-                    holdTimer.stop()
-                    if (menu.opened)
-                        menuLeaveTimer.restart()
-                    else if (root.mode === "expanded")
-                        leaveTimer.restart()
-                }
+    // hover covers the pill and the bubble (inputRect); holding it expands, leaving collapses. The handler sits on
+    // the root, not on an item laid over the shape: Qt hands a hover to the topmost subtree under the pointer and its
+    // ancestors only, so an item over the shape kept every HoverHandler inside it (tray icons, the glyph row) from
+    // ever being hovered (#36). The root is an ancestor of all of them, so it stays hovered along with them
+    HoverHandler {
+        id: hover
+        enabled: root.forcedState === ""
+        readonly property bool inside: hovered && point.position.x >= root.inputRect.x
+            && point.position.x <= root.inputRect.x + root.inputRect.width
+            && point.position.y >= root.inputRect.y && point.position.y <= root.inputRect.y + root.inputRect.height
+        onInsideChanged: {
+            if (inside) {
+                root.pointerEntered()
+                leaveTimer.stop()
+                menuLeaveTimer.stop()
+                if (!root.open && root.hoverHoldMs > 0)
+                    holdTimer.restart()
+            } else {
+                holdTimer.stop()
+                if (menu.opened)
+                    menuLeaveTimer.restart()
+                else if (root.mode === "expanded")
+                    leaveTimer.restart()
             }
         }
     }
@@ -428,7 +431,7 @@ Item {
             root.menuPending = ""
             if (root.tray)
                 root.tray.closeMenu()
-            if (!hover.hovered && root.mode === "expanded")
+            if (!hover.inside && root.mode === "expanded")
                 leaveTimer.restart()
         }
     }
