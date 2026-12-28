@@ -130,6 +130,24 @@ private slots:
         QCOMPARE(eval(QStringLiteral("last('SetFrontApps')")), QStringLiteral("[]"));
     }
 
+    // KWin 6.8 lists the island's own layer-shell surface as a normal window, on all desktops and above every app
+    // (it skips the taskbar): it must not decide what is in front, or a fullscreen window never hides the island
+    void islandSurfaceAboveFullscreen()
+    {
+        eval(QStringLiteral("var isl = makeWindow(DP, 'hx-island'); isl.skipTaskbar = true; isl.onAllDesktops = true;"
+                            "isl.desktops = []; isl.frameGeometry = { x: 720, y: 0, width: 480, height: 68 };"
+                            "workspace.stackingOrder.push(isl); workspace.windowAdded.emit(isl)"));
+        eval(QStringLiteral("a.fullScreen = true; a.fullScreenChanged.emit()"));
+        QCOMPARE(eval(QStringLiteral("last('SetFullscreenOutputs')")), QStringLiteral("DP-1"));
+        // the player maximised above a focused dialog: still in front with the island on top of both
+        eval(QStringLiteral("var e = makeWindow(DP, 'konsole'); workspace.stackingOrder = [b, e, a, isl]; workspace.activeWindow = e;"
+                            "workspace.windowActivated.emit(e); a.fullScreen = false;"
+                            "a.frameGeometry = { x: 0, y: 0, width: 1920, height: 1040 }; a.fullScreenChanged.emit()"));
+        QCOMPARE(eval(QStringLiteral("last('SetFullscreenOutputs')")), QString());
+        QCOMPARE(eval(QStringLiteral("last('SetFrontApps')")),
+                 QStringLiteral(R"([{"pid":103,"app":"konsole","cls":"konsole"},{"pid":100,"app":"mpv","cls":"mpv"}])"));
+    }
+
     void focusedWindowMovedToOtherScreen()
     {
         eval(QStringLiteral("activate(a); a.output = HDMI; a.outputChanged.emit()"));
