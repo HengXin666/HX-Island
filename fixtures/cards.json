@@ -415,6 +415,171 @@
       "value": "",
       "urgency": 0,
       "actions": []
+    },
+    {
+      "id": "agenda/today",
+      "provider": "agenda",
+      "kind": "agenda",
+      "title": "今天",
+      "subtitle": "1月4日 周一 · 2 项待办 · 2 个日程",
+      "icon": "calendar",
+      "value": "15:00 设计评审, 第二轮",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 600,
+      "actions": [
+        {
+          "id": "focus-stop",
+          "label": "结束专注",
+          "icon": "x",
+          "style": "plain"
+        },
+        {
+          "id": "water-drink",
+          "label": "喝了一杯",
+          "icon": "plus",
+          "style": "plain"
+        }
+      ],
+      "detail": {
+        "day": "1月4日 周一",
+        "placeholder": "15:00 写周报 · 每天 9:00 站会",
+        "error": "",
+        "calendarError": "",
+        "items": [
+          {
+            "id": "e1",
+            "kind": "event",
+            "time": "10:00",
+            "end": "10:15",
+            "title": "站会",
+            "sub": "",
+            "done": false,
+            "state": "past",
+            "action": "join:e1"
+          },
+          {
+            "id": "t1",
+            "kind": "todo",
+            "time": "11:30",
+            "title": "交周报",
+            "sub": "",
+            "done": true,
+            "state": "past",
+            "action": "done:t1"
+          },
+          {
+            "id": "focus",
+            "kind": "focus",
+            "time": "14:00",
+            "end": "14:25",
+            "title": "专注",
+            "done": false,
+            "state": "now"
+          },
+          {
+            "id": "e2",
+            "kind": "event",
+            "time": "15:00",
+            "end": "16:00",
+            "title": "设计评审, 第二轮",
+            "sub": "3 楼会议室",
+            "done": false,
+            "state": "next",
+            "action": "join:e2"
+          },
+          {
+            "id": "t2",
+            "kind": "todo",
+            "time": "20:00",
+            "title": "健身",
+            "sub": "每周一三五",
+            "done": false,
+            "state": "later",
+            "action": "done:t2"
+          },
+          {
+            "id": "t3",
+            "kind": "todo",
+            "time": "22:30",
+            "title": "给猫加水",
+            "sub": "每天",
+            "done": false,
+            "state": "later",
+            "action": "done:t3"
+          }
+        ],
+        "water": {
+          "enabled": true,
+          "count": 3,
+          "goal": 8,
+          "intervalMin": 40,
+          "window": "09:00–22:00"
+        },
+        "focus": {
+          "phase": "work",
+          "progress": 0.42,
+          "until": "14:25",
+          "workMin": 25,
+          "breakMin": 5,
+          "rounds": 2
+        }
+      }
+    },
+    {
+      "id": "agenda/focus",
+      "provider": "agenda",
+      "kind": "progress",
+      "title": "专注中",
+      "subtitle": "到 14:25 · 今天第 3 轮",
+      "icon": "timer",
+      "value": "还剩 15 分钟",
+      "progress": 0.42,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 620,
+      "actions": [
+        {
+          "id": "focus-stop",
+          "label": "结束",
+          "icon": "x",
+          "style": "plain"
+        }
+      ]
+    },
+    {
+      "id": "agenda/remind/event:e2",
+      "provider": "agenda",
+      "kind": "reminder",
+      "title": "设计评审, 第二轮",
+      "subtitle": "15:00 – 16:00 · 3 楼会议室",
+      "icon": "calendar",
+      "value": "会议 15:00",
+      "progress": -1,
+      "active": true,
+      "urgency": 3,
+      "ageSec": 0,
+      "actions": [
+        {
+          "id": "join",
+          "label": "加入会议",
+          "icon": "external-link",
+          "style": "primary"
+        },
+        {
+          "id": "done",
+          "label": "知道了",
+          "icon": "check",
+          "style": "plain"
+        },
+        {
+          "id": "silence",
+          "label": "静音",
+          "icon": "volume-x",
+          "style": "plain"
+        }
+      ]
     }
   ],
   "scenes": [
@@ -521,6 +686,31 @@
         "pxy/speed",
         "top/top",
         "net/total"
+      ]
+    },
+    {
+      "name": "agenda",
+      "cards": [
+        "agenda/today",
+        "agenda/focus",
+        "mpris/hxloli_studio",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "focus",
+      "cards": [
+        "agenda/focus",
+        "agenda/today",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "meeting",
+      "cards": [
+        "agenda/remind/event:e2",
+        "agenda/today",
+        "mpris/hxloli_studio"
       ]
     }
   ]

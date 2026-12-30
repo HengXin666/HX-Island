@@ -1,5 +1,6 @@
 // Reminder timing, ported from HX-webx server/src/reminders.ts: due iff now - lastFiredAt >= interval,
-// missed fires collapse into one, an open reminder never stacks; plus island-only snooze
+// missed fires collapse into one, an open reminder never stacks; plus island-only snooze, one-off times (at) and a
+// time-of-day window (the agenda's todos, meetings, focus and water)
 #pragma once
 
 #include <QHash>
@@ -26,12 +27,25 @@ struct Reminder {
     int fireCount = 0;
     QString source; // webx or local
     QString deliver = QStringLiteral("webx"); // webx: webx notifies and rings; island: the island rings and writes back
+    // island only (agenda), not in reminders.json:
+    qint64 at = -1;      // >= 0: due once at this wall time instead of every interval; the owner moves it on after it fired
+    int windowFrom = -1; // interval reminders fire only inside [windowFrom, windowTo) local minutes of the day; -1 all day
+    int windowTo = -1;
+    qint64 notBefore = 0; // never due before this (the day's water goal is met: tomorrow's window)
+    QString label;        // the card's small kind line (待办, 会议 10:00); empty = 提醒
+    QString url;          // a meeting's join link: the card's primary action is 加入会议
+    QString doneLabel;    // empty = 知道了
+    bool snoozable = true;
 
     static Reminder fromJson(const QJsonObject &o, const QString &source);
     QJsonObject toJson() const; // webx reminders.json item shape
 };
 
 QList<Reminder> remindersFromJson(const QJsonArray &items, const QString &source);
+
+// The first moment at or after ms inside the local window [from, to) (minutes of the day, to < from wraps past
+// midnight); ms itself when the window is unset
+qint64 fitWindow(qint64 ms, int from, int to);
 
 class ReminderScheduler {
 public:
@@ -48,6 +62,7 @@ public:
     QStringList takeDue(qint64 now);
 
     bool isOpen(const QString &id) const { return m_open.contains(id); }
+    bool isSnoozed(const QString &id) const { return m_snoozeUntil.contains(id); }
     // The user closed the card; next due counts from lastFiredAt again
     void finish(const QString &id);
     // Closes the card and makes it due again at now + ms, whatever the interval says

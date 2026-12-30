@@ -16,6 +16,7 @@
 | top | `top/system` stat | 无 | 展开时跑一次 `hx-top --json problems` (两次至少隔 10 s) |
 | dbus | `dbus:<name>/<id>`, `dbus:push/<id>` | NameOwnerChanged, 各 APP 的 `Changed`, 方法调用 Register / Push; Push 卡片的 ttl 单次定时器 | - |
 | net | `net/total` stat (物理网卡合计 ↑/↓) | 无 | 每秒读一次 `/proc/net/dev`; 收起即停, 卡片也消失 (不显示过时的速率) |
+| agenda | `agenda/today` agenda (今天的页), `agenda/focus` progress (专注时), `agenda/remind/<id>` reminder | 下一个到点的单次定时器 (待办, 会前, 专注结束, 饮水); todos.json 与日历文件 / 目录的 inotify (250 ms 合并); 专注时进度环的单次步进 (阶段的 1/120, 5 到 60 s); 本地零点一次; logind PrepareForSleep(false) | 刷新时间线的「现在 / 下一个」; 配了 CalDAV 时读一次 (两次至少隔 15 min) |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 
@@ -78,6 +79,17 @@
 - 见 contract.md 的 D-Bus 一节; Cards() 异步调用, 返回和上次相同就不发 cardsChanged
 - Push 卡片的动作被点后在 `/org/hx/Island1` 上发 `Activated(cardId, actionId)` 让推送方知道
 
+## agenda
+
+- 一切到点的事都是一个 `Reminder`, 交给同一个 `ReminderEngine` (和 webx 的喝水提醒同一套: 单次定时器, 错过的合成一次, 未答的不叠, 10 分钟后再响, 静音); Reminder 多了 `at` (一次性的时刻), 时间窗 `windowFrom/windowTo`, `notBefore`, 入会链接 `url`
+- 待办: `todos.json` (`todos_file`), 单次 / 每天 / 每周几; 到点出 urgency 3 卡 (完成, 10 分钟后, 静音), 响过后排下一次; 睡过头的重复待办一小时内补响, 更早的跳过; 单次待办没响就一直等着响
+- 加待办: 页上的输入框 (`answer`), 或 `hx-island todo add "写周报" --at 15:00 [--date | --daily | --weekly mon,wed,fri]`, `hx-island todo add "每周一三五 20:00 健身"`; CLI 写 todos.json, 岛自己监视重读. `todo list | done <id> | rm <id> | import <file.ics>`
+- 日历: `ics` 里的文件或目录 (默认 `$XDG_CONFIG_HOME/hx-island/calendars/*.ics`) 加可选 `caldav_url` (只读; REPORT calendar-query, 以 `.ics` 结尾的订阅地址用 GET; Basic 凭据在 `caldav_credentials_file`: 一行 `user:password` 或 `{"user","password"}`); CalDAV 只在岛展开时读, 两次至少隔 `caldav_min_gap_min` (不少于 15), 上次的结果缓存在 state 目录, 重启后先用; 支持 RRULE (DAILY / WEEKLY+BYDAY / MONTHLY / YEARLY, INTERVAL, COUNT, UNTIL), EXDATE, RECURRENCE-ID, CANCELLED; 同 UID 同开始, 或同标题同开始, 算一个
+- 会议: 开始前 `meeting_lead_min` (5) 分钟出卡; 事件有 URL, 或地点 / 描述里有会议链接 (Zoom, Meet, Teams, 腾讯会议, 飞书, Webex, 钉钉) 时, 卡的主按钮是「加入会议」(xdg-open)
+- 专注: 番茄 `focus_work_min` / `focus_break_min` (25 / 5); 专注中 `agenda/focus` 是 progress 卡, 收起的黑丸显示计时图标和进度环; 专注结束出卡并自动开始休息, 休息结束再出卡; 状态在 `state_file`, 重启接着算
+- 饮水: `water_enabled` (默认关, 页上点「饮水提醒」开关), `water_goal` 杯, 每 `water_interval_min` 分钟, 只在 `water_from`–`water_to` 之间; 卡上「喝了」记一杯, 页上 +1 和撤销上一杯; 喝够了今天不再响. webx 自己的喝水提醒 (现在是关的) 和这个是两个, 不要都开
+- `agenda/today` 的 `detail`: `day`, `items` (每行 `kind` todo / event / focus, `time`, `end`, `title`, `sub`, `done`, `state` past / now / next / later, `action`), `water`, `focus`, `error` (输入框的错); 动作 `focus-start`, `focus-stop`, `water-drink`, `water-undo`, `water-toggle`, `done:<id>`, `delete:<id>`, `join:<key>`
+
 ## 配置 `~/.config/hx-island/config.json`
 
 文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
@@ -96,7 +108,12 @@
              "poll_ms": 15000, "sound_for_webx": false, "reminders_file": "$XDG_CONFIG_HOME/hx-island/reminders.json"},
     "hako": {"enabled": true, "command": "~/.local/bin/hako", "state_dir": "$XDG_STATE_HOME/hako", "app": "~/Apps/HX-Hako.AppImage"},
     "top": {"enabled": true, "command": "", "min_gap_ms": 10000},
-    "dbus": {"enabled": true}
+    "dbus": {"enabled": true},
+    "agenda": {"enabled": true, "todos_file": "$XDG_CONFIG_HOME/hx-island/todos.json",
+               "state_file": "$XDG_STATE_HOME/hx-island/agenda.json", "ics": ["$XDG_CONFIG_HOME/hx-island/calendars"],
+               "caldav_url": "", "caldav_credentials_file": "$XDG_CONFIG_HOME/hx-island/caldav-credentials",
+               "caldav_min_gap_min": 15, "meeting_lead_min": 5, "focus_work_min": 25, "focus_break_min": 5,
+               "water_enabled": false, "water_goal": 8, "water_interval_min": 40, "water_from": "09:00", "water_to": "22:00"}
   }
 }
 ```

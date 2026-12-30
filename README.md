@@ -116,6 +116,17 @@ packaging/install.sh /tmp/b     # 指定构建目录; 额外 cmake 参数放 CMA
 
 没有 `kpackagetool6` 时 KWin 脚本不装, 实时活动跟着鼠标最后碰过的屏走.
 
+### 待办与日历
+
+```sh
+hx-island todo add "写周报" --at 15:00                 # 今天 15:00 (过了就明天); --date 2027-01-04, --daily, --weekly mon,wed,fri
+hx-island todo add "每周一三五 20:00 健身"             # 和岛上输入框一样的写法
+hx-island todo list                                    # done <id>, rm <id>
+hx-island todo import ~/Downloads/work.ics             # 放进 ~/.config/hx-island/calendars/, 岛自己重读
+```
+
+岛展开后的「今天」页: 时间线 (待办, 会议, 专注), 番茄专注 (默认 25/5, 收起时黑丸显示进度环), 饮水目标与撤销, 输入框加待办. 会议开始前 5 分钟出卡, 有会议链接时带「加入会议」. 配置见 [docs/providers.md](docs/providers.md#agenda)
+
 ### 托盘
 
 ```sh
@@ -193,6 +204,7 @@ qdbus6 org.kde.plasmashell /PlasmaShell evaluateScript "$(cat plasmoid/tools/che
 | top | `top/system` stat | 无 | 展开时跑一次 `hx-top --json problems` (两次至少隔 10 s) |
 | dbus | `dbus:<name>/<id>`, `dbus:push/<id>` | NameOwnerChanged, 各 APP 的 `Changed`, 方法调用 Register / Push; Push 卡片的 ttl 单次定时器 | - |
 | net | `net/total` stat (物理网卡合计 ↑/↓) | 无 | 每秒读一次 `/proc/net/dev`; 收起即停, 卡片也消失 |
+| agenda | `agenda/today` 今天的页, `agenda/focus` 专注进度, `agenda/remind/<id>` 到点卡 | 下一个到点的单次定时器; todos.json 与日历文件的 inotify; 专注时进度环步进; 零点一次 | CalDAV (可选, 至少隔 15 min) |
 
 - 提醒: 到点出 urgency 3 的提醒卡片 (done, 10 分钟后再响, 静音); webx 来源的提醒谁来响看它的 `deliver`; webx 读不到时退回本地 `~/.config/hx-island/reminders.json`
 - 录音电平: 默认 bind `$XDG_RUNTIME_DIR/wxv-level.island.sock`, 不抢 fcitx5 wxv-addon 自己的 `wxv-level.sock`

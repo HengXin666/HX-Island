@@ -34,6 +34,20 @@ QJsonObject defaultSections() {
         {QStringLiteral("top"), on({{QStringLiteral("command"), QString()}, {QStringLiteral("min_gap_ms"), 10000}})},
         {QStringLiteral("dbus"), on()},
         {QStringLiteral("net"), on()},
+        {QStringLiteral("agenda"), on({{QStringLiteral("todos_file"), QStringLiteral("$XDG_CONFIG_HOME/hx-island/todos.json")},
+                                       {QStringLiteral("state_file"), QStringLiteral("$XDG_STATE_HOME/hx-island/agenda.json")},
+                                       {QStringLiteral("ics"), QJsonArray{QStringLiteral("$XDG_CONFIG_HOME/hx-island/calendars")}},
+                                       {QStringLiteral("caldav_url"), QString()},
+                                       {QStringLiteral("caldav_credentials_file"), QStringLiteral("$XDG_CONFIG_HOME/hx-island/caldav-credentials")},
+                                       {QStringLiteral("caldav_min_gap_min"), 15},
+                                       {QStringLiteral("meeting_lead_min"), 5},
+                                       {QStringLiteral("focus_work_min"), 25},
+                                       {QStringLiteral("focus_break_min"), 5},
+                                       {QStringLiteral("water_enabled"), false},
+                                       {QStringLiteral("water_goal"), 8},
+                                       {QStringLiteral("water_interval_min"), 40},
+                                       {QStringLiteral("water_from"), QStringLiteral("09:00")},
+                                       {QStringLiteral("water_to"), QStringLiteral("22:00")}})},
     };
 }
 
@@ -75,7 +89,7 @@ Config Config::defaults() {
     Config c;
     // live-activity sources first; order only breaks ties after urgency and updatedAt
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
-               QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net")};
+               QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;

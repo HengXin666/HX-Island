@@ -24,6 +24,7 @@ const QList<QPair<int, QByteArray>> kRoles = {
     {FixtureHub::PositionMsRole, "positionMs"}, {FixtureHub::DurationMsRole, "durationMs"},
     {FixtureHub::RateRole, "rate"},       {FixtureHub::PositionAtRole, "positionAt"},
     {FixtureHub::InputRole, "input"},     {FixtureHub::RequesterRole, "requester"},
+    {FixtureHub::DetailRole, "detail"},
 };
 
 QVariant defaultOf(const QByteArray &name) {
@@ -39,7 +40,7 @@ QVariant defaultOf(const QByteArray &name) {
         return 0.0;
     if (name == "actions")
         return QVariantList();
-    if (name == "input" || name == "requester")
+    if (name == "input" || name == "requester" || name == "detail")
         return QVariantMap();
     return QString();
 }

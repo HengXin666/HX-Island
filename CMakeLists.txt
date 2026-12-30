@@ -77,7 +77,8 @@ if(NOT ISLAND_FAKE_HUB) # the tray drawer needs islandcore's tray host
     target_sources(hx-island PRIVATE
         src/ui/tray_icon_provider.cpp src/ui/tray_icon_provider.h
         src/ui/fixture_tray.cpp src/ui/fixture_tray.h
-        src/ui/tray_cli.cpp src/ui/tray_cli.h)
+        src/ui/tray_cli.cpp src/ui/tray_cli.h
+        src/ui/todo_cli.cpp src/ui/todo_cli.h)
 endif()
 target_include_directories(hx-island PRIVATE src)
 target_compile_options(hx-island PRIVATE -Wall -Wextra)

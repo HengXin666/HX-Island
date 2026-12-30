@@ -3,6 +3,7 @@
 
 #include <QQmlEngine>
 
+#include "../providers/agenda_provider.h"
 #include "../providers/dbus_provider.h"
 #include "../providers/hako_provider.h"
 #include "../providers/mpris_provider.h"
@@ -33,6 +34,8 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new DbusProvider(parent);
     if (id == QLatin1String("net"))
         return new NetProvider(parent);
+    if (id == QLatin1String("agenda"))
+        return new AgendaProvider(cfg, parent);
     return nullptr;
 }
 

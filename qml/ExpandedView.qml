@@ -169,6 +169,7 @@ Item {
             sourceComponent: root.kind === "tray" ? trayPage : root.kind === "media" ? media
                            : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
+                           : root.kind === "agenda" ? agenda
                            : root.kind !== "" ? stat : null
         }
     }
@@ -195,6 +196,7 @@ Item {
     Component { id: proxy; ProxyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }
     Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }
+    Component { id: agenda; AgendaPage { card: root.card || ({}); hub: root.hub } }
     Component {
         id: approval
         ApprovalPage {

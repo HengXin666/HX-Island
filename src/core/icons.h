@@ -21,14 +21,17 @@ inline const QString reminder = QStringLiteral("bell");
 inline const QString audio = QStringLiteral("volume-2");
 inline const QString audioMuted = QStringLiteral("volume-x");
 inline const QString net = QStringLiteral("arrow-up-down");
+inline const QString agenda = QStringLiteral("calendar"); // the day's page, a meeting
+inline const QString todo = QStringLiteral("circle-check");
+inline const QString focus = QStringLiteral("timer");
 
 // every icon a provider can put on a card or an action (the test walks this list)
 inline QStringList all() {
-    return {hako, media, video, pxy, webx, top, voice, reminder, audio, audioMuted, net,
+    return {hako, media, video, pxy, webx, top, voice, reminder, audio, audioMuted, net, agenda, todo, focus,
             // actions
             QStringLiteral("skip-back"), QStringLiteral("skip-forward"), QStringLiteral("play"), QStringLiteral("pause"),
             QStringLiteral("zap"), QStringLiteral("volume-x"), QStringLiteral("clock"), QStringLiteral("check"),
-            QStringLiteral("save"), QStringLiteral("external-link")};
+            QStringLiteral("save"), QStringLiteral("external-link"), QStringLiteral("x"), QStringLiteral("plus")};
 }
 
 } // namespace island::icon

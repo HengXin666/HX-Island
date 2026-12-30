@@ -55,7 +55,7 @@ private slots:
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), 8);
+        QCOMPARE(hub->providers().size(), 9);
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);
@@ -66,7 +66,10 @@ private slots:
         QVERIFY(!items[0].toObject().value("enabled").toBool(true));
         hub->setExpanded(false);
         QTest::qWait(200);
-        QCOMPARE(hub->count(), 0);
+        // nothing is happening: the only card is the agenda's page (urgency 0, never in the pill)
+        QCOMPARE(hub->count(), 1);
+        QCOMPARE(hub->get(0).value("id").toString(), QString("agenda/today"));
+        QCOMPARE(hub->get(0).value("urgency").toInt(), 0);
     }
 
     void hubIsAQmlSingleton() {

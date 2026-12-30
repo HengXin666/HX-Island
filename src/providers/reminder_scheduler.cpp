@@ -1,6 +1,7 @@
 // Reminder due-time logic, no timers here: ReminderEngine arms one single-shot timer at nextWake()
 #include "reminder_scheduler.h"
 
+#include <QDateTime>
 #include <limits>
 
 namespace island {
@@ -86,13 +87,28 @@ const Reminder *ReminderScheduler::find(const QString &id) const {
     return nullptr;
 }
 
+qint64 fitWindow(qint64 ms, int from, int to) {
+    if (from < 0 || to < 0 || from == to)
+        return ms;
+    const QDateTime t = QDateTime::fromMSecsSinceEpoch(ms);
+    const int m = t.time().hour() * 60 + t.time().minute();
+    const bool inside = from < to ? (m >= from && m < to) : (m >= from || m < to);
+    if (inside)
+        return ms;
+    // outside: the window opens later today, or (before from < to wrapped) tomorrow
+    const QDate day = from < to && m >= to ? t.date().addDays(1) : t.date();
+    return QDateTime(day, QTime(from / 60, from % 60)).toMSecsSinceEpoch();
+}
+
 qint64 ReminderScheduler::dueAt(const Reminder &r) const {
     if (!r.enabled || m_open.contains(r.id))
         return -1;
     if (const auto it = m_snoozeUntil.constFind(r.id); it != m_snoozeUntil.constEnd())
         return *it;
+    if (r.at >= 0)
+        return r.lastFiredAt >= r.at ? -1 : r.at;
     const qint64 last = r.lastFiredAt >= 0 ? r.lastFiredAt : r.createdAt;
-    return last + qint64(r.intervalMinutes) * 60'000;
+    return fitWindow(qMax(last + qint64(r.intervalMinutes) * 60'000, r.notBefore), r.windowFrom, r.windowTo);
 }
 
 qint64 ReminderScheduler::nextWake() const {
