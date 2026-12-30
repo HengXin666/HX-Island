@@ -1,5 +1,6 @@
 // agenda provider: the agenda/today card (today's timeline, water, focus, the field's error) and agenda/focus
 #include "agenda_provider.h"
+#include "../core/icons.h"
 
 #include <algorithm>
 
@@ -113,7 +114,7 @@ Card AgendaProvider::todayCard() const {
     c.id = QString::fromLatin1(kTodayId);
     c.provider = id();
     c.kind = QStringLiteral("agenda");
-    c.icon = QStringLiteral("calendar");
+    c.icon = icon::agenda;
     c.title = QStringLiteral("今天");
     int todos = 0, meetings = 0;
     for (const QVariant &v : items) {
@@ -139,7 +140,7 @@ Card AgendaProvider::todayCard() const {
                 {QStringLiteral("placeholder"), QStringLiteral("15:00 写周报 · 每天 9:00 站会")}};
     c.actions = {m_focus.running() ? Action{QStringLiteral("focus-stop"), QStringLiteral("结束专注"), QStringLiteral("x"), QStringLiteral("plain")}
                                    : Action{QStringLiteral("focus-start"), QStringLiteral("专注 %1 分钟").arg(m_focus.workMin),
-                                            QStringLiteral("timer"), QStringLiteral("primary")}};
+                                            icon::focus, QStringLiteral("primary")}};
     if (m_water.enabled)
         c.actions.append({QStringLiteral("water-drink"), QStringLiteral("喝了一杯"), QStringLiteral("plus"), QStringLiteral("plain")});
     return c;
@@ -152,7 +153,7 @@ Card AgendaProvider::focusCard() const {
     c.id = QString::fromLatin1(kFocusId);
     c.provider = id();
     c.kind = QStringLiteral("progress");
-    c.icon = QStringLiteral("timer");
+    c.icon = icon::focus;
     c.title = work ? QStringLiteral("专注中") : QStringLiteral("休息中");
     c.subtitle = QStringLiteral("到 %1 · 今天第 %2 轮")
                      .arg(hhmm(QDateTime::fromMSecsSinceEpoch(m_focus.endsAt)))
@@ -164,7 +165,7 @@ Card AgendaProvider::focusCard() const {
     c.updatedAt = m_focus.startedAt;
     c.actions = {{QStringLiteral("focus-stop"), QStringLiteral("结束"), QStringLiteral("x"), QStringLiteral("plain")}};
     if (!work)
-        c.actions.append({QStringLiteral("focus-start"), QStringLiteral("再来一轮"), QStringLiteral("timer"), QStringLiteral("primary")});
+        c.actions.append({QStringLiteral("focus-start"), QStringLiteral("再来一轮"), icon::focus, QStringLiteral("primary")});
     return c;
 }
 

@@ -5,6 +5,7 @@
 //   --report-memory [SEC]    print VmRSS/RssAnon after SEC s idle, then quit
 //   --theme MODE             dark | light | system; --no-layer-shell: plain windows on Wayland too
 //   hx-island tray --list | --hide-in-plasma | --restore-plasma   tray takeover helper (src/ui/tray_cli.h)
+//   hx-island todo add "..." --at 15:00 | list | done | rm | import   the agenda's todos (src/ui/todo_cli.h)
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include "ui/app_icon_provider.h"
@@ -26,6 +27,7 @@
 #include "core/bootstrap.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
+#include "ui/todo_cli.h"
 #include "ui/tray_cli.h"
 #include "ui/tray_icon_provider.h"
 #endif
@@ -162,6 +164,8 @@ int main(int argc, char *argv[]) {
 #ifdef ISLAND_REAL_HUB
     if (argc > 1 && qstrcmp(argv[1], "tray") == 0)
         return runTrayCli(argc, argv);
+    if (argc > 1 && qstrcmp(argv[1], "todo") == 0)
+        return runTodoCli(argc, argv);
 #endif
     for (int i = 1; i < argc; ++i) {
         if (qstrcmp(argv[i], "--version") == 0) { // without a display (CI smoke test)

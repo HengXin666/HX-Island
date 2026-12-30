@@ -1,5 +1,6 @@
 // agenda provider: files in and out, turning todos, meetings, focus and water into reminders, the page's actions
 #include "agenda_provider.h"
+#include "../core/icons.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -223,7 +224,7 @@ void AgendaProvider::rearm() {
         r.title = t.title;
         r.label = t.repeat == Repeat::Once ? QStringLiteral("待办") : QStringLiteral("待办 · ") + t.repeatText();
         r.body = hhmm(*when);
-        r.icon = QStringLiteral("circle-check");
+        r.icon = icon::todo;
         r.at = when->toMSecsSinceEpoch();
         r.lastFiredAt = t.firedAt;
         r.doneLabel = QStringLiteral("完成");
@@ -240,7 +241,7 @@ void AgendaProvider::rearm() {
         if (!e.location.isEmpty() && !e.location.contains(QLatin1String("://")))
             body.append(e.location);
         r.body = body.join(QStringLiteral(" · "));
-        r.icon = QStringLiteral("calendar");
+        r.icon = icon::agenda;
         r.url = ics::joinLink(e);
         r.at = start.toMSecsSinceEpoch() - qint64(m_leadMin) * 60'000;
         r.snoozable = false;
@@ -252,7 +253,7 @@ void AgendaProvider::rearm() {
         r.title = work ? QStringLiteral("专注完成") : QStringLiteral("休息结束");
         r.body = work ? QStringLiteral("休息 %1 分钟, 起来走走").arg(m_focus.breakMin) : QStringLiteral("再来一轮, 或者先忙别的");
         r.label = work ? QStringLiteral("专注") : QStringLiteral("休息");
-        r.icon = QStringLiteral("timer");
+        r.icon = icon::focus;
         r.at = m_focus.endsAt;
         r.doneLabel = QStringLiteral("好");
         r.snoozable = false;

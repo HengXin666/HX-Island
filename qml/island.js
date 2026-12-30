@@ -1,7 +1,7 @@
 // island.js: how a card maps onto the island (which page and compact elements it uses), shared by the views.
 .pragma library
 
-// media | voice | proxy | approval | reminder | progress | stat
+// media | voice | proxy | approval | reminder | progress | agenda | stat
 function template(c) {
     if (!c)
         return ""
@@ -11,7 +11,7 @@ function template(c) {
         return "proxy"
     if (c.kind === "video")
         return "media" // the same page and pill as a song, with a film glyph and no light (video())
-    return ["media", "approval", "reminder", "progress"].indexOf(c.kind) >= 0 ? c.kind : "stat"
+    return ["media", "approval", "reminder", "progress", "agenda"].indexOf(c.kind) >= 0 ? c.kind : "stat"
 }
 
 // a media card that plays a video rather than a song (mpris: media_kind.cpp)
@@ -42,6 +42,7 @@ function picture(icon) {
 // each provider's own glyph: the fallback when a card's icon cannot be drawn (an app icon missing from the theme,
 // a name outside HX-UI-Qt's bundled Lucide set). tests/tst_icons.cpp checks every entry is drawable
 const providerGlyph = {
+    "agenda": "calendar",
     "hako": "hard-drive",
     "mpris": "music",
     "net": "arrow-up-down",
@@ -96,7 +97,7 @@ function liveGlyph(c) {
     case "approval": return c.urgency >= 2 ? "shield" : "shield-check"
     case "reminder": return "bell"
     case "voice": return ""
-    case "progress": return "loader-circle"
+    case "progress": return c.icon === "timer" ? "timer" : "loader-circle" // the focus run is a timer
     default: return c && c.icon && !picture(c.icon) ? c.icon : "activity"
     }
 }

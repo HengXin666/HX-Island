@@ -99,7 +99,12 @@ Rectangle {
         { scene: "media", state: "expanded", h: 330, name: "light-expanded-media", light: true },
         { scene: "approval", state: "focus", h: 330, name: "light-approval", light: true },
         { scene: "approval-high", state: "focus", h: 440, name: "light-approval-chain", interrupt: true, chain: true, light: true },
-        { scene: "media", state: "expanded", page: "tray", h: 520, name: "light-tray-menu", menu: "t2", light: true }
+        { scene: "media", state: "expanded", page: "tray", h: 520, name: "light-tray-menu", menu: "t2", light: true },
+        { scene: "focus", state: "compact", h: 130, name: "compact-focus" },
+        { scene: "agenda", state: "expanded", page: "agenda/today", h: 520, name: "expanded-agenda" },
+        { scene: "focus", state: "expanded", page: "agenda/focus", h: 300, name: "expanded-focus" },
+        { scene: "meeting", state: "focus", h: 330, name: "meeting", interrupt: true },
+        { scene: "agenda", state: "expanded", page: "agenda/today", h: 520, name: "light-expanded-agenda", light: true }
     ]
 
     function shotList() {
