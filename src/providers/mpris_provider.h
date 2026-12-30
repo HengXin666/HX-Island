@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QPointer>
 #include <QVariantMap>
+#include <optional>
 
 #include "../core/provider.h"
 
@@ -34,6 +35,8 @@ struct MprisPlayer {
     qint64 updatedAt = 0;
     QString launch; // cached open command
     qint64 pid = 0; // the bus name's owner process (GetConnectionUnixProcessID), 0 until known
+    // Metadata hxloli:lyricsShown: whether HXLoLi Studio's desktop lyrics are on; only Studio sends it, unset elsewhere
+    std::optional<bool> lyricsShown;
 };
 
 // The app an MPRIS player belongs to, to match it with the window in front: its DesktopEntry, else the bus name's
@@ -45,6 +48,11 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now);
 // The call that moves the player to targetMs: SetPosition on the current track, else a relative Seek from where the
 // player is now (position extrapolated from positionAt and rate)
 QDBusMessage mprisSeekMessage(const MprisPlayer &p, qint64 targetMs, qint64 now);
+// HXLoLi Studio's single-instance socket (QLocalServer "hxloli-studio-$USER"), which takes "lyrics on" / "lyrics off"
+QString studioSocketName();
+// Writes one command line to a local socket without blocking and drops the connection once the peer answers or
+// closes; a socket nobody listens on is logged and dropped
+void sendLocalCommand(const QString &server, const QByteArray &line, QObject *parent);
 // Exec= of <entry>.desktop from the XDG applications dirs with field codes removed, empty when not found
 QString desktopExec(const QString &entry);
 
@@ -58,6 +66,8 @@ public:
     QList<Card> cards() const override;
     void activate(const QString &cardId, const QString &actionId) override;
     void openApp(const QString &cardId) override;
+    // where the desktop lyrics switch sends its command (tests point it at their own server)
+    void setStudioSocket(const QString &name) { m_studioSocket = name; }
 
 private:
     friend class MprisWatch;
@@ -74,6 +84,7 @@ private:
     QDBusConnection m_bus;
     QHash<QString, MprisPlayer> m_players;
     QHash<QString, QPointer<MprisWatch>> m_watches;
+    QString m_studioSocket = studioSocketName();
 };
 
 class MprisWatch : public QObject {

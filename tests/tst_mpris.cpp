@@ -1,5 +1,7 @@
 // mpris: what a click on the progress line asks the player (src/providers/mpris_provider.h)
 #include <QDBusObjectPath>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QtTest>
 
 #include "providers/media_kind.h"
@@ -78,6 +80,49 @@ private slots:
         applyMprisProperties(p, {{QStringLiteral("Metadata"), meta}}, 0);
         QCOMPARE(p.url, QStringLiteral("file:///v/ep12.mkv"));
         QVERIFY(isVideo({QStringLiteral("mpv"), p.identity, p.desktopEntry, p.url}));
+    }
+
+    // only HXLoLi Studio sends hxloli:lyricsShown; a track without it (another player, an older Studio) has no switch
+    void studioSaysWhetherLyricsAreOn() {
+        MprisPlayer p;
+        const auto meta = [](const QVariant &lyrics) {
+            QVariantMap m{{QStringLiteral("xesam:title"), QStringLiteral("春日影")}};
+            if (lyrics.isValid())
+                m.insert(QStringLiteral("hxloli:lyricsShown"), lyrics);
+            return QVariantMap{{QStringLiteral("Metadata"), m}};
+        };
+        QVERIFY(applyMprisProperties(p, meta(true), 0));
+        QCOMPARE(p.lyricsShown, std::optional<bool>(true));
+        QVERIFY(applyMprisProperties(p, meta(false), 0));
+        QCOMPARE(p.lyricsShown, std::optional<bool>(false));
+        QVERIFY(!applyMprisProperties(p, meta(false), 0));
+        QVERIFY(applyMprisProperties(p, meta(QVariant()), 0));
+        QCOMPARE(p.lyricsShown, std::nullopt);
+    }
+
+    // the switch's command reaches Studio's socket as one line; nobody listening is a warning, not a hang
+    void localCommandReachesTheSocket() {
+        QLocalServer studio;
+        const QString name = QStringLiteral("island-tst-mpris-%1").arg(QCoreApplication::applicationPid());
+        QLocalServer::removeServer(name);
+        QVERIFY(studio.listen(name));
+        QByteArray got;
+        connect(&studio, &QLocalServer::newConnection, &studio, [&] {
+            QLocalSocket *c = studio.nextPendingConnection();
+            connect(c, &QLocalSocket::readyRead, c, [&, c] {
+                got += c->readAll();
+                c->write("off\n");
+                c->disconnectFromServer();
+            });
+        });
+        QObject owner;
+        sendLocalCommand(name, "lyrics off", &owner);
+        QTRY_COMPARE(got, QByteArray("lyrics off\n"));
+        QTRY_VERIFY(owner.findChildren<QLocalSocket *>().isEmpty()); // the island's end is gone once Studio answered
+
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("island-tst-nobody")));
+        sendLocalCommand(QStringLiteral("island-tst-nobody"), "lyrics on", &owner);
+        QTRY_VERIFY(owner.findChildren<QLocalSocket *>().isEmpty());
     }
 };
 

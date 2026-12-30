@@ -6,6 +6,8 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QProcess>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -105,11 +107,13 @@ public:
         m << QStringLiteral("org.mpris.MediaPlayer2.Player") << changed << QStringList();
         m_bus.send(m);
     }
+    QVariantMap metadata() const;
 
     QDBusConnection m_bus;
     QString status;
     qint64 positionUs = 30000000;
     QStringList calls;
+    std::optional<bool> lyrics; // set: the player is HXLoLi Studio and says whether its desktop lyrics are on
 
 private:
     QTimer m_tick;
@@ -117,11 +121,15 @@ private:
 
 FakePlayerAdaptor::FakePlayerAdaptor(FakePlayer *p) : QDBusAbstractAdaptor(p), m_player(p) {}
 QString FakePlayerAdaptor::status() const { return m_player->status; }
-QVariantMap FakePlayerAdaptor::metadata() const {
-    return {{QStringLiteral("xesam:title"), QStringLiteral("オラシオン")},
+QVariantMap FakePlayerAdaptor::metadata() const { return m_player->metadata(); }
+QVariantMap FakePlayer::metadata() const {
+    QVariantMap m{{QStringLiteral("xesam:title"), QStringLiteral("オラシオン")},
             {QStringLiteral("xesam:artist"), QStringList{QStringLiteral("茅野愛衣")}},
             {QStringLiteral("mpris:trackid"), QVariant::fromValue(QDBusObjectPath("/fake/track/1"))},
             {QStringLiteral("mpris:length"), qlonglong(277865000)}};
+    if (lyrics)
+        m.insert(QStringLiteral("hxloli:lyricsShown"), *lyrics);
+    return m;
 }
 qlonglong FakePlayerAdaptor::position() const { return m_player->positionUs; }
 void FakePlayerAdaptor::PlayPause() { m_player->call(QStringLiteral("PlayPause")); }
@@ -163,19 +171,21 @@ private:
         }
         std::unique_ptr<FakePlayer> player;
         std::unique_ptr<ProviderHub> hub;
+        MprisProvider *mpris = nullptr;
         std::unique_ptr<PageFocus> pager;
         std::unique_ptr<QQuickView> view;
         QQuickItem *island = nullptr;
     };
 
-    std::unique_ptr<Rig> rig(const QString &status, const QString &tag) {
+    std::unique_ptr<Rig> rig(const QString &status, const QString &tag, std::optional<bool> lyrics = std::nullopt) {
         auto r = std::make_unique<Rig>();
         r->tag = tag;
         r->player = std::make_unique<FakePlayer>(QDBusConnection::connectToBus(m_address, QStringLiteral("player-") + tag),
                                                  status);
+        r->player->lyrics = lyrics;
         r->hub = std::make_unique<ProviderHub>();
-        r->hub->addProvider(new MprisProvider(QDBusConnection::connectToBus(m_address, QStringLiteral("island-") + tag),
-                                              nullptr));
+        r->mpris = new MprisProvider(QDBusConnection::connectToBus(m_address, QStringLiteral("island-") + tag), nullptr);
+        r->hub->addProvider(r->mpris);
         r->pager = std::make_unique<PageFocus>(m_dir.filePath(tag + QStringLiteral(".conf")));
         r->view = std::make_unique<QQuickView>();
         r->view->engine()->addImportPath(QStringLiteral(ISLAND_QML_IMPORT));
@@ -288,6 +298,58 @@ private slots:
         QTest::mouseClick(r->view.get(), Qt::LeftButton, {}, centre(line));
         QTRY_COMPARE_WITH_TIMEOUT(r->player->calls, QStringList{QStringLiteral("SetPosition")}, 2000);
         QCOMPARE(r->player->status, QStringLiteral("Playing"));
+    }
+
+    // a player without hxloli:lyricsShown (not HXLoLi Studio) has no lyrics switch
+    void noLyricsSwitchForOtherPlayers() {
+        auto r = rig(QStringLiteral("Playing"), QStringLiteral("other"));
+        QVERIFY(cardActive(*r, true));
+        QVERIFY(hoverOpen(*r));
+        QVERIFY(!find(r->island, QStringLiteral("lyricsToggle")));
+    }
+
+    // HXLoLi Studio's card: the 「桌面歌词」 pill shows its state, a click writes "lyrics off" / "lyrics on" to Studio's
+    // socket, and the pill follows Studio's PropertiesChanged, never the click by itself
+    void lyricsSwitchTalksToStudio() {
+        auto r = rig(QStringLiteral("Playing"), QStringLiteral("lyrics"), true);
+        QLocalServer studio;
+        const QString name = QStringLiteral("island-test-studio-%1").arg(QCoreApplication::applicationPid());
+        QLocalServer::removeServer(name);
+        QVERIFY(studio.listen(name));
+        r->mpris->setStudioSocket(name);
+        QByteArrayList got;
+        connect(&studio, &QLocalServer::newConnection, &studio, [&] {
+            QLocalSocket *c = studio.nextPendingConnection();
+            connect(c, &QLocalSocket::readyRead, c, [&, c] {
+                const QByteArray line = c->readAll().trimmed();
+                got << line;
+                c->write(line == "lyrics on" ? "on\n" : "off\n");
+                c->disconnectFromServer();
+            });
+            connect(c, &QLocalSocket::disconnected, c, &QObject::deleteLater);
+        });
+        QVERIFY(cardActive(*r, true));
+        QVERIFY(hoverOpen(*r));
+        QTest::qWait(800); // the morph and the page's fade-in are over
+
+        for (const bool was : {true, false}) {
+            QQuickItem *pill = find(r->island, QStringLiteral("lyricsToggle"));
+            QVERIFY(pill);
+            QCOMPARE(pill->property("filled").toBool(), was);
+            got.clear();
+            r->player->calls.clear();
+            QTest::mouseMove(r->view.get(), centre(pill));
+            QTest::qWait(150);
+            QTest::mouseClick(r->view.get(), Qt::LeftButton, {}, centre(pill));
+            QTRY_COMPARE_WITH_TIMEOUT(got, QByteArrayList{was ? QByteArray("lyrics off") : QByteArray("lyrics on")}, 2000);
+            QTest::qWait(200);
+            QCOMPARE(find(r->island, QStringLiteral("lyricsToggle"))->property("filled").toBool(), was); // not yet
+            r->player->lyrics = !was;
+            r->player->announce({{QStringLiteral("Metadata"), r->player->metadata()}});
+            QTRY_COMPARE_WITH_TIMEOUT(find(r->island, QStringLiteral("lyricsToggle"))->property("filled").toBool(), !was, 2000);
+            QVERIFY(r->player->calls.isEmpty()); // playback untouched
+            QCOMPARE(r->island->property("shown").toString(), QStringLiteral("expanded"));
+        }
     }
 };
 
