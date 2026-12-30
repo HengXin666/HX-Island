@@ -21,8 +21,8 @@ ColumnLayout {
     readonly property int from: firstOpen < 0 ? Math.max(0, all.length - 2) : Math.max(0, firstOpen - 1)
     readonly property var rows: all.slice(from, from + 5)
     readonly property int hidden: all.length - rows.length
-    readonly property var focus: detail.focus || ({})
-    readonly property bool focusing: focus.phase === "work" || focus.phase === "break"
+    readonly property var run: detail.focus || ({})
+    readonly property bool focusing: run.phase === "work" || run.phase === "break"
     readonly property var water: detail.water || ({})
     spacing: Theme.space2
 
@@ -118,13 +118,13 @@ ColumnLayout {
         spacing: 8
         ProgressRing {
             objectName: "agendaFocusRing"
-            value: root.focusing ? root.focus.progress : 0
+            value: root.focusing ? root.run.progress : 0
             size: 18
-            color: root.focus.phase === "break" ? "#ffffff" : Theme.brand
+            color: root.run.phase === "break" ? "#ffffff" : Theme.brand
         }
         Text {
-            text: root.focusing ? (root.focus.phase === "work" ? "专注中" : "休息中") + " · 到 " + root.focus.until
-                                : root.focus.rounds > 0 ? "今天专注 " + root.focus.rounds + " 轮" : "番茄 " + (root.focus.workMin || 25) + "/" + (root.focus.breakMin || 5)
+            text: root.focusing ? (root.run.phase === "work" ? "专注中" : "休息中") + " · 到 " + root.run.until
+                                : root.run.rounds > 0 ? "今天专注 " + root.run.rounds + " 轮" : "番茄 " + (root.run.workMin || 25) + "/" + (root.run.breakMin || 5)
             color: Qt.rgba(1, 1, 1, 0.72)
             font.pixelSize: Theme.fontSmall
         }
