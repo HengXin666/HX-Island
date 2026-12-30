@@ -10,6 +10,7 @@
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 #include <QFile>
+#include <QLocalSocket>
 #include <QRegularExpression>
 #include <QStandardPaths>
 
@@ -72,6 +73,8 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) 
                                              ? track.value<QDBusObjectPath>().path() : track.toString());
             const QVariant len = unwrap(m.value(QStringLiteral("mpris:length")));
             changed |= assign(p.lengthUs, len.isValid() ? len.toLongLong() : qint64(-1));
+            const QVariant lyrics = unwrap(m.value(QStringLiteral("hxloli:lyricsShown")));
+            changed |= assign(p.lyricsShown, lyrics.isValid() ? std::optional<bool>(lyrics.toBool()) : std::nullopt);
         } else if (k == QLatin1String("Position")) {
             p.positionUs = v.toLongLong();
             p.positionAt = now;
@@ -115,6 +118,24 @@ QDBusMessage mprisSeekMessage(const MprisPlayer &p, qint64 targetMs, qint64 now)
     QDBusMessage m = QDBusMessage::createMethodCall(p.service, kPath, kPlayer, QStringLiteral("Seek"));
     m << qint64(targetUs - nowUs);
     return m;
+}
+
+QString studioSocketName() {
+    return QStringLiteral("hxloli-studio-") + qEnvironmentVariable("USER", QStringLiteral("user"));
+}
+
+void sendLocalCommand(const QString &server, const QByteArray &line, QObject *parent) {
+    auto *s = new QLocalSocket(parent);
+    QObject::connect(s, &QLocalSocket::connected, s, [s, line] { s->write(line + '\n'); });
+    // Studio answers "on" / "off" and hangs up; waiting for that keeps it from writing to a closed socket
+    QObject::connect(s, &QLocalSocket::readyRead, s, [s] { s->readAll(); s->disconnectFromServer(); });
+    QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);
+    QObject::connect(s, &QLocalSocket::errorOccurred, s, [s, server](QLocalSocket::LocalSocketError e) {
+        if (e != QLocalSocket::PeerClosedError)
+            qWarning("[mpris] %s: %s", qPrintable(server), qPrintable(s->errorString()));
+        s->deleteLater();
+    });
+    s->connectToServer(server);
 }
 
 QString desktopExec(const QString &entry) {
@@ -303,6 +324,10 @@ QList<Card> MprisProvider::cards() const {
         // the progress line takes a click or a drag: activate("seek:<ms>")
         if (p.canSeek && p.lengthUs > 0)
             c.actions.append({QStringLiteral("seek"), QStringLiteral("跳转"), QString(), QStringLiteral("plain")});
+        // HXLoLi Studio's desktop lyrics: the id is the command a click sends, the style says whether they are on
+        if (p.lyricsShown)
+            c.actions.append({*p.lyricsShown ? QStringLiteral("lyrics-off") : QStringLiteral("lyrics-on"), QStringLiteral("桌面歌词"),
+                              QStringLiteral("captions"), *p.lyricsShown ? QStringLiteral("primary") : QStringLiteral("plain")});
         out.append(c);
     }
     return out;
@@ -318,6 +343,15 @@ void MprisProvider::activate(const QString &cardId, const QString &actionId) {
             qInfo("[mpris] %s seek to %lld ms", qPrintable(service.mid(kPrefix.size())), static_cast<long long>(targetMs));
             m_bus.asyncCall(mprisSeekMessage(*it, targetMs, nowMs()));
         }
+        return;
+    }
+    if (actionId == QLatin1String("lyrics-on") || actionId == QLatin1String("lyrics-off")) {
+        const auto it = m_players.constFind(service);
+        if (it == m_players.constEnd() || !it->lyricsShown)
+            return;
+        // the switch flips when Studio's PropertiesChanged says so, not on the click
+        qInfo("[mpris] %s desktop lyrics %s", qPrintable(service.mid(kPrefix.size())), actionId == QLatin1String("lyrics-on") ? "on" : "off");
+        sendLocalCommand(m_studioSocket, actionId == QLatin1String("lyrics-on") ? QByteArrayLiteral("lyrics on") : QByteArrayLiteral("lyrics off"), this);
         return;
     }
     static const QHash<QString, QString> methods{{QStringLiteral("previous"), QStringLiteral("Previous")},

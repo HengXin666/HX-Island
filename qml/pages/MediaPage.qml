@@ -1,6 +1,7 @@
 // MediaPage: now playing, laid out like the iPhone's expanded music island: 56 px art, white title, 60 % artist, a thin
 // white progress line with elapsed / remaining, and white transport glyphs with nothing behind them. The song's level
-// is the ambient light around the island (AmbientGlow), not drawn on the page.
+// is the ambient light around the island (AmbientGlow), not drawn on the page. HXLoLi Studio's card also has a
+// 「桌面歌词」 pill at the end of the title row, white while its desktop lyrics are on (tap sends lyrics on / off).
 //   MediaPage { card: activity; hub: Hub }
 import QtQuick
 import QtQuick.Layouts
@@ -16,6 +17,8 @@ ColumnLayout {
     readonly property var play: Island.action(card, "play")
     readonly property var next: Island.action(card, "next")
     readonly property bool seekable: timed && !!Island.action(card, "seek")
+    readonly property var lyrics: Island.action(card, "lyrics-")
+    readonly property bool lyricsOn: !!lyrics && lyrics.style === "primary"
     readonly property bool timed: card.durationMs > 0
     property real nowMs: Date.now()
     readonly property real positionMs: !timed ? 0
@@ -57,6 +60,16 @@ ColumnLayout {
                 font.pixelSize: Theme.fontLarge
                 elide: Text.ElideRight
             }
+        }
+        GlyphButton {
+            objectName: "lyricsToggle"
+            visible: !!root.lyrics
+            text: root.lyrics ? root.lyrics.label : ""
+            size: Theme.fontSmall
+            filled: root.lyricsOn
+            color: root.lyricsOn ? "#ffffff" : Qt.rgba(1, 1, 1, 0.55)
+            tip: root.lyricsOn ? "隐藏桌面歌词" : "显示桌面歌词"
+            onClicked: root.hub.activate(root.card.id, root.lyrics.id)
         }
     }
     RowLayout {

@@ -32,6 +32,12 @@
           "label": "下一首",
           "icon": "skip-forward",
           "style": "plain"
+        },
+        {
+          "id": "lyrics-off",
+          "label": "桌面歌词",
+          "icon": "captions",
+          "style": "primary"
         }
       ],
       "openApp": "~/Apps/HXLoLi_Studio.AppImage"
