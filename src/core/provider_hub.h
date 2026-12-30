@@ -53,6 +53,7 @@ public:
         AppRole,
         PidRole,
         RequesterRole,
+        DetailRole,
     };
     Q_ENUM(Role)
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+  <d:response>
+    <d:href>/cal/hx/work/review.ics</d:href>
+    <d:propstat><d:prop><d:getetag>"1"</d:getetag>
+      <cal:calendar-data>BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:caldav-1@hx
+SUMMARY:周会 &amp; 复盘
+DTSTART:20270104T080000Z
+DTEND:20270104T090000Z
+URL:https://teams.microsoft.com/l/meetup-join/xyz
+END:VEVENT
+END:VCALENDAR
+</cal:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/cal/hx/work/standup.ics</d:href>
+    <d:propstat><d:prop>
+      <cal:calendar-data><![CDATA[BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:standup@hx
+SUMMARY:站会
+DTSTART;TZID=Asia/Shanghai:20270104T100000
+DTEND;TZID=Asia/Shanghai:20270104T101500
+END:VEVENT
+END:VCALENDAR
+]]></cal:calendar-data></d:prop></d:propstat>
+  </d:response>
+</d:multistatus>

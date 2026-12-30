@@ -49,7 +49,8 @@ QVariantMap Card::toVariantMap() const {
             {QStringLiteral("rate"), rate},
             {QStringLiteral("positionAt"), positionAt},
             {QStringLiteral("input"), input},
-            {QStringLiteral("requester"), requester}};
+            {QStringLiteral("requester"), requester},
+            {QStringLiteral("detail"), detail}};
 }
 
 Card Card::fromJson(const QJsonObject &o) {
@@ -82,6 +83,7 @@ Card Card::fromJson(const QJsonObject &o) {
         c.input = o.value(QLatin1String("input")).toObject().toVariantMap();
         c.requester = o.value(QLatin1String("requester")).toObject().toVariantMap();
     }
+    c.detail = o.value(QLatin1String("detail")).toObject().toVariantMap();
     return c;
 }
 

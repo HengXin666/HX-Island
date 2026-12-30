@@ -1,4 +1,5 @@
 // Reminder scheduling with a fake clock: next due, missed fires collapse, no overlap, snooze, engine actions, who rings
+#include <QDateTime>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -162,6 +163,78 @@ private slots:
         r.deliver = "island";
         QCOMPARE(Reminder::fromJson(r.toJson(), "local").deliver, QString("island"));
         QCOMPARE(Reminder::fromJson(QJsonObject{{"id", "x"}, {"deliver", "bogus"}}, "webx").deliver, QString("webx"));
+    }
+
+    // agenda: a one-off time fires once and stays quiet until the owner moves it to the next occurrence
+    void atFiresOnceThenWaitsForTheNext() {
+        ReminderScheduler s;
+        Reminder r = water(-1);
+        r.at = kT0 + 5 * kMin;
+        s.setReminders({r});
+        QCOMPARE(s.nextWake(), kT0 + 5 * kMin);
+        QCOMPARE(s.takeDue(kT0 + 5 * kMin), QStringList{"rem_w"});
+        s.finish("rem_w");
+        QCOMPARE(s.nextWake(), qint64(-1)); // fired at its time, not again 40 minutes later
+        r.at = kT0 + 24 * 60 * kMin;         // tomorrow's occurrence
+        s.setReminders({r});
+        QCOMPARE(s.nextWake(), kT0 + 24 * 60 * kMin);
+    }
+
+    void windowMovesIntervalIntoTheDay() {
+        const QDate d(2027, 1, 4);
+        const auto at = [&](int h, int m, int dayOffset = 0) {
+            return QDateTime(d.addDays(dayOffset), QTime(h, m)).toMSecsSinceEpoch();
+        };
+        QCOMPARE(island::fitWindow(at(7, 10), 9 * 60, 22 * 60), at(9, 0));
+        QCOMPARE(island::fitWindow(at(12, 0), 9 * 60, 22 * 60), at(12, 0));
+        QCOMPARE(island::fitWindow(at(22, 30), 9 * 60, 22 * 60), at(9, 0, 1));
+        QCOMPARE(island::fitWindow(at(23, 0), 22 * 60, 2 * 60), at(23, 0)); // window across midnight
+        QCOMPARE(island::fitWindow(at(1, 0), 22 * 60, 2 * 60), at(1, 0));
+        QCOMPARE(island::fitWindow(at(3, 0), 22 * 60, 2 * 60), at(22, 0));
+        QCOMPARE(island::fitWindow(at(3, 0), -1, -1), at(3, 0));
+
+        ReminderScheduler s;
+        Reminder r = water(at(21, 50), 40);
+        r.windowFrom = 9 * 60;
+        r.windowTo = 22 * 60;
+        s.setReminders({r});
+        QCOMPARE(s.nextWake(), at(9, 0, 1)); // 22:30 is past the window: first thing tomorrow
+        r.lastFiredAt = at(10, 0);
+        r.notBefore = at(9, 0, 1); // the day's goal is met
+        s.setReminders({r});
+        QCOMPARE(s.nextWake(), at(9, 0, 1));
+    }
+
+    void meetingCardJoinsAndFinishes() {
+        qint64 now = kT0;
+        ReminderEngine engine("agenda/remind/");
+        engine.setClock([&] { return now; });
+        QStringList opened;
+        engine.setOpener([&](const QString &url) { opened << url; });
+        QSignalSpy finished(&engine, &ReminderEngine::finished);
+        Reminder r = water(-1);
+        r.id = "ev1";
+        r.at = kT0 + kMin;
+        r.label = "会议 10:00";
+        r.url = "https://meet.example.com/abc";
+        r.snoozable = false;
+        engine.setReminders({r});
+        now = kT0 + kMin;
+        engine.tick();
+        const auto cards = engine.cards();
+        QCOMPARE(cards.size(), 1);
+        QCOMPARE(cards[0].provider, QString("agenda"));
+        QCOMPARE(cards[0].value, QString("会议 10:00"));
+        QCOMPARE(cards[0].actions[0].id, QString("join"));
+        QCOMPARE(cards[0].actions[0].style, QString("primary"));
+        for (const auto &a : cards[0].actions)
+            QVERIFY(a.id != "snooze");
+        QVERIFY(engine.activate(cards[0].id, "join"));
+        QCOMPARE(opened, QStringList{"https://meet.example.com/abc"});
+        QCOMPARE(finished.count(), 1);
+        QCOMPARE(finished[0][1].toString(), QString("join"));
+        QVERIFY(engine.cards().isEmpty());
+        QCOMPARE(engine.armedInMs(), qint64(-1));
     }
 
     void defaultLocalFileMatchesOwnersReminder() {

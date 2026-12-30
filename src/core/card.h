@@ -49,6 +49,8 @@ struct Card {
     // approval only: who asked (HX-ArchGuard's requester: name, icon, kind, process, pid, id, unverified, trustNote,
     // chain, nodes), display only and already sanitized by the provider; empty = not given
     QVariantMap requester;
+    // a provider's own page data (agenda: the day's timeline, water and focus), display only; empty = none
+    QVariantMap detail;
 
     bool operator==(const Card &) const = default;
     QVariantMap toVariantMap() const;

@@ -1,4 +1,4 @@
-// ReminderEngine: one single-shot timer at the next due reminder, urgency-3 cards, sound, done/snooze/silence
+// ReminderEngine: one single-shot timer at the next due reminder, urgency-3 cards, sound, done/snooze/silence/join
 #pragma once
 
 #include <QObject>
@@ -20,6 +20,9 @@ public:
     explicit ReminderEngine(QString cardPrefix, QObject *parent = nullptr);
 
     void setClock(Clock clock) { m_clock = std::move(clock); }
+    // How 加入会议 opens a link; default xdg-open (tests record it instead)
+    using Opener = std::function<void(const QString &url)>;
+    void setOpener(Opener open) { m_open = std::move(open); }
     // Webx reminders with deliver webx already ring through webx itself; this decides whether the island rings too
     void setSoundForSource(const QString &source, bool enabled) { m_soundBySource.insert(source, enabled); }
     // deliver island always rings here, since webx stays silent for it
@@ -39,6 +42,8 @@ signals:
     void cardsChanged();
     void fired(const island::Reminder &r);
     void silenced(const island::Reminder &r);
+    // the user closed the card: done, snooze or join (the agenda marks a todo done or counts a cup)
+    void finished(const island::Reminder &r, const QString &actionId);
 
 private:
     void arm();
@@ -48,6 +53,7 @@ private:
 
     QString m_prefix;
     Clock m_clock;
+    Opener m_open;
     ReminderScheduler m_scheduler;
     QTimer m_timer;
     SoundPlayer m_sound;

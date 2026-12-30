@@ -22,6 +22,13 @@ target_compile_definitions(tst_tray PRIVATE ISLAND_TEST_ICON="${CMAKE_CURRENT_SO
 island_test(tst_mpris)
 island_test(tst_net)
 
+# the agenda: todo recurrence and the field's parser, .ics reading (tests/fixtures/agenda), the provider end to end
+foreach(t tst_agenda tst_ics tst_agenda_provider)
+    island_test(${t})
+    target_compile_definitions(${t} PRIVATE ISLAND_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "TZ=Asia/Shanghai")
+endforeach()
+
 # every icon draws (providers, fixtures, fallbacks) and the app icon provider
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
 island_test(tst_icons ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/app_icon_provider.cpp)

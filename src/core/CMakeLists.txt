@@ -21,6 +21,10 @@ add_library(islandcore STATIC
     tray_host.h tray_host.cpp
     app_lookup.h app_lookup.cpp
     tray_plasma.h tray_plasma.cpp
+    ${ISLAND_PROVIDERS_DIR}/agenda_model.h ${ISLAND_PROVIDERS_DIR}/agenda_model.cpp
+    ${ISLAND_PROVIDERS_DIR}/agenda_provider.h ${ISLAND_PROVIDERS_DIR}/agenda_provider.cpp ${ISLAND_PROVIDERS_DIR}/agenda_cards.cpp
+    ${ISLAND_PROVIDERS_DIR}/caldav_client.h ${ISLAND_PROVIDERS_DIR}/caldav_client.cpp
+    ${ISLAND_PROVIDERS_DIR}/ics_parse.h ${ISLAND_PROVIDERS_DIR}/ics_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp

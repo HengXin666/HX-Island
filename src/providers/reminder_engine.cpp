@@ -3,6 +3,7 @@
 #include "../core/icons.h"
 
 #include <QDBusConnection>
+#include <QProcess>
 #include <limits>
 
 namespace island {
@@ -12,13 +13,15 @@ namespace {
 const QString kDone = QStringLiteral("done");
 const QString kSnooze = QStringLiteral("snooze");
 const QString kSilence = QStringLiteral("silence");
+const QString kJoin = QStringLiteral("join");
 // QTimer takes int ms; re-arming at the cap is harmless because tick() re-reads the wall clock
 constexpr qint64 kMaxArmMs = std::numeric_limits<int>::max() / 2;
 
 } // namespace
 
 ReminderEngine::ReminderEngine(QString cardPrefix, QObject *parent)
-    : QObject(parent), m_prefix(std::move(cardPrefix)), m_clock(&nowMs), m_sound(this) {
+    : QObject(parent), m_prefix(std::move(cardPrefix)), m_clock(&nowMs),
+      m_open([](const QString &url) { QProcess::startDetached(QStringLiteral("xdg-open"), {url}); }), m_sound(this) {
     m_timer.setSingleShot(true);
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &ReminderEngine::tick);
@@ -100,12 +103,18 @@ QList<Card> ReminderEngine::cards() const {
         c.title = r.title;
         c.subtitle = r.body;
         c.icon = r.icon.isEmpty() ? icon::reminder : r.icon;
+        c.value = r.label;
         c.urgency = 3;
         c.active = m_sound.isPlaying(r.id);
         c.updatedAt = m_openSince.value(r.id, r.lastFiredAt);
-        c.actions = {{kDone, QStringLiteral("知道了"), QStringLiteral("check"), QStringLiteral("primary")},
-                     {kSnooze, QStringLiteral("10 分钟后"), QStringLiteral("clock"), QStringLiteral("plain")},
-                     {kSilence, QStringLiteral("静音"), QStringLiteral("volume-x"), QStringLiteral("plain")}};
+        const QString done = r.doneLabel.isEmpty() ? QStringLiteral("知道了") : r.doneLabel;
+        // a meeting with a link: joining is the white pill, 知道了 a label beside it
+        if (!r.url.isEmpty())
+            c.actions.append({kJoin, QStringLiteral("加入会议"), QStringLiteral("external-link"), QStringLiteral("primary")});
+        c.actions.append({kDone, done, QStringLiteral("check"), r.url.isEmpty() ? QStringLiteral("primary") : QStringLiteral("plain")});
+        if (r.snoozable)
+            c.actions.append({kSnooze, QStringLiteral("10 分钟后"), QStringLiteral("clock"), QStringLiteral("plain")});
+        c.actions.append({kSilence, QStringLiteral("静音"), QStringLiteral("volume-x"), QStringLiteral("plain")});
         out.append(c);
     }
     return out;
@@ -125,11 +134,14 @@ bool ReminderEngine::activate(const QString &cardId, const QString &actionId) {
         emit cardsChanged();
         return true;
     }
-    if (actionId == kSnooze)
+    if (actionId == kJoin)
+        m_open(r.url);
+    if (actionId == kSnooze && r.snoozable)
         m_scheduler.snooze(id, now(), kSnoozeMs);
     else
         m_scheduler.finish(id);
     m_openSince.remove(id);
+    emit finished(r, actionId);
     tick();
     emit cardsChanged();
     return true;
