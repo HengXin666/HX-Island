@@ -7,6 +7,7 @@
 #include <QString>
 #include <QUrl>
 #include <QVariantMap>
+#include <QtNumeric>
 #include <optional>
 
 namespace island {
@@ -44,6 +45,8 @@ struct WeatherHour {
     int rain = 0;  // precipitation probability, %
     double precip = 0; // mm
     int code = 0;
+    double temp = qQNaN(); // °C, NaN when the reply has no hourly temperature (older caches)
+    bool isDay = true;
 };
 
 struct Forecast {
@@ -81,7 +84,8 @@ QString windText(int degrees);
 // weather; none when it is already wet now (the user can see it) or no such hour
 std::optional<RainSpell> nextRain(const Forecast &f, qint64 nowMs, int threshold, qint64 horizonMs);
 
-// card.detail for the weather page (docs/contract.md)
+// card.detail for the weather page (docs/contract.md); detail.hours is every hour of the reply, the page drops the
+// ones already over
 QVariantMap weatherDetail(const Forecast &f, const WeatherPlace &place, bool failed, bool pill);
 
 // The cache file: the place and Open-Meteo's raw reply with when it was read

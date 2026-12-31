@@ -1,126 +1,398 @@
-// WeatherPage: Open-Meteo's weather where the user is (weather provider, card.detail): the place, what it is like
-// now and the temperature in large white figures; feels like, humidity, wind, sunrise and sunset in one row; the
-// next seven days as columns (glyph, high, low, the chance of rain when it is worth saying). The time under the place
-// is when it was read; a read that failed, or one over an hour old, says so in the warning colour.
+// WeatherPage: Open-Meteo's weather where the user is (weather provider, card.detail), laid out as 岛仔's weather
+// page: the glyph, the temperature as the page's one big figure, what it is like with today's high and low, and the
+// place; feels like, humidity, wind and sunrise / sunset as a 2x2 block on the right; then the next seven days (today
+// lifted, day and date, glyph, the chance of rain from 20 %, high over low with the two temperature lines between
+// them) or, after a tap, the next ten hours (glyph, temperature line, chance of rain). The foot says when it was
+// read and where from; a failed read, or one over an hour old, says so in the warning colour.
 //   WeatherPage { card: activity }
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import HxUi
 
 ColumnLayout {
     id: root
+    objectName: "weatherPage"
     property var card
     readonly property var detail: card.detail || ({})
     readonly property var now: detail.now || ({})
-    readonly property var days: detail.days || []
+    readonly property var days: (detail.days || []).slice(0, 7)
+    readonly property var today: days.length ? days[0] : ({})
+    // the hours from the one under way on, ten of them (a cached reply's older hours are dropped): ten columns keep
+    // "100%" and "-40°" apart at the page's width
+    readonly property int hourCount: 10
+    readonly property var hours: {
+        const t = Date.now() - 3600 * 1000
+        return (detail.hours || []).filter(h => h.at > t).slice(0, hourCount)
+    }
+    // "hours" in a fixture opens the page on the hourly row; otherwise a tap on the row below switches it
+    property bool hourly: detail.view === "hours"
     // the island has no clock running while open; "over an hour old" is judged when the page is made
     readonly property bool stale: !!detail.failed || (card.updatedAt > 0 && Date.now() - card.updatedAt > 3600 * 1000)
     readonly property string readAt: card.updatedAt > 0 ? Qt.formatTime(new Date(card.updatedAt), "hh:mm") : ""
     readonly property string weekdays: "日一二三四五六"
-    spacing: Theme.space4
+    readonly property color dim: Qt.rgba(1, 1, 1, 0.55)
+    readonly property color faint: Qt.rgba(1, 1, 1, 0.4)
+    readonly property color warm: Theme.warning // the highs, sunrise and sunset
+    readonly property color cool: Theme.info    // the lows, rain
+    spacing: Theme.space3
 
+    function deg(v) { return v === undefined || v === null || isNaN(v) ? "–" : Math.round(v) + "°" }
     function clock(ms) { return ms > 0 ? Qt.formatTime(new Date(ms), "hh:mm") : "–" }
     function dayName(i, ms) { return i === 0 ? "今天" : i === 1 ? "明天" : "周" + weekdays[new Date(ms).getDay()] }
+    function dateText(ms) { const d = new Date(ms); return (d.getMonth() + 1) + "/" + String(d.getDate()).padStart(2, "0") }
+    function hourName(i, ms) { return i === 0 ? "现在" : new Date(ms).getHours() + "时" }
 
-    PageHeader {
+    RowLayout { // now: the big figure on the left, the four details as a 2x2 block on the right
         Layout.fillWidth: true
-        icon: root.now.icon || root.card.icon || "cloud"
-        title: root.detail.place || root.card.title || "天气"
-        subtitle: (root.now.text ? root.now.text + " · " : "")
-                  + (root.detail.failed ? "没读到新的, " + root.readAt + " 的数据"
-                     : root.stale ? root.readAt + " 的数据" : root.readAt + " 更新")
-        trailing: root.card.value || ""
-        trailingSize: Theme.fontDisplay
-    }
-    Text { // the header's subtitle is 60 % white; a stale read is said again in the warning colour
-        visible: root.stale
-        Layout.topMargin: -Theme.space3
-        text: root.detail.failed ? "网络或 Open-Meteo 暂时不可用, 下次展开再试" : "超过一小时没更新"
-        color: Theme.warning
-        font.pixelSize: Theme.fontCaption
-    }
-    RowLayout { // now: five equal cells across the page, label over value, left-aligned in each
-        Layout.fillWidth: true
-        spacing: Theme.space2
-        Repeater {
-            model: [
-                { g: "thermometer", label: "体感", v: root.now.feels !== undefined ? root.now.feels + "°" : "–" },
-                { g: "droplets", label: "湿度", v: root.now.humidity !== undefined ? root.now.humidity + "%" : "–" },
-                { g: "wind", label: root.now.windText || "风", v: root.now.wind !== undefined ? root.now.wind + " km/h" : "–" },
-                { g: "sunrise", label: "日出", v: root.clock(root.detail.sunrise) },
-                { g: "sunset", label: "日落", v: root.clock(root.detail.sunset) }
-            ]
+        spacing: Theme.space3
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignVCenter
+            spacing: Theme.space3
+            Icon {
+                Layout.alignment: Qt.AlignVCenter
+                name: root.now.icon || root.card.icon || "cloud"
+                size: 40
+                strokeWidth: 1.6
+                color: "#ffffff"
+            }
             ColumnLayout {
-                required property var modelData
-                // equal shares: a ColumnLayout's own maximum is its widest child, so lift it or the cells stay packed
                 Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.minimumWidth: implicitWidth
-                Layout.maximumWidth: Number.POSITIVE_INFINITY
-                Layout.alignment: Qt.AlignTop
-                spacing: Theme.space1
-                RowLayout {
-                    spacing: 4
-                    Icon { name: modelData.g; size: 13; color: Qt.rgba(1, 1, 1, 0.55) }
-                    Text { text: modelData.label; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: Theme.fontCaption }
-                }
+                Layout.minimumWidth: 0
+                spacing: 2
                 Text {
-                    text: modelData.v
+                    objectName: "weatherTemp"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: root.card.value || root.deg(root.now.temp)
                     color: "#ffffff"
-                    font.pixelSize: Theme.fontBody
+                    font.pixelSize: Theme.fontDisplay
                     font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
+                    elide: Text.ElideRight
+                }
+                Item { // what it is like, then today's high / low while there is room for it
+                    id: line
+                    Layout.fillWidth: true
+                    implicitHeight: desc.implicitHeight
+                    Text {
+                        id: desc
+                        width: Math.min(implicitWidth, line.width)
+                        text: root.now.text || ""
+                        color: "#ffffff"
+                        font.pixelSize: Theme.fontSmall
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        x: desc.width + Theme.space2
+                        width: line.width - x
+                        anchors.baseline: desc.baseline
+                        visible: root.days.length > 0 && width >= implicitWidth
+                        text: root.deg(root.today.max) + " / " + root.deg(root.today.min)
+                        color: root.dim
+                        font.pixelSize: Theme.fontCaption
+                        font.features: { "tnum": 1 }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 3
+                    Icon { name: "map-pin"; size: 12; color: root.dim }
+                    Text {
+                        objectName: "weatherPlace"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: root.detail.place || root.card.title || "天气"
+                        color: root.dim
+                        font.pixelSize: Theme.fontCaption
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.alignment: Qt.AlignVCenter
+            columns: 2
+            rowSpacing: Theme.space2
+            columnSpacing: Theme.space2
+            Repeater {
+                model: [
+                    { g: "thermometer", tint: root.warm, label: "体感", v: root.deg(root.now.feels) },
+                    { g: "droplets", tint: root.cool, label: "湿度", v: root.now.humidity !== undefined ? root.now.humidity + "%" : "–" },
+                    { g: "wind", tint: "#ffffff", label: root.now.windText || "风速", v: root.now.wind !== undefined ? root.now.wind + " km/h" : "–" },
+                    { g: "sunrise", tint: root.warm, label: "日出 " + root.clock(root.detail.sunrise), v: "日落 " + root.clock(root.detail.sunset), sun: true }
+                ]
+                Rectangle {
+                    required property var modelData
+                    implicitWidth: 102
+                    implicitHeight: 40
+                    radius: Theme.radiusMd
+                    // the sun tile in 岛仔's warm wash, the rest on the island's block colour
+                    color: modelData.sun ? Theme.warningSoft : "#161618"
+                    Icon {
+                        id: tileGlyph
+                        x: Theme.space2
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: modelData.g
+                        size: 14
+                        color: modelData.tint
+                    }
+                    Column {
+                        x: tileGlyph.x + tileGlyph.width + 6
+                        width: parent.width - x - 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 1
+                        Text {
+                            width: parent.width
+                            text: modelData.label
+                            color: root.dim
+                            font.pixelSize: Theme.fontCaption
+                            font.features: { "tnum": 1 }
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            width: parent.width
+                            text: modelData.v
+                            color: "#ffffff"
+                            font.pixelSize: Theme.fontSmall
+                            font.weight: Font.DemiBold
+                            font.features: { "tnum": 1 }
+                            elide: Text.ElideRight
+                        }
+                    }
                 }
             }
         }
     }
-    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.1) }
-    RowLayout { // the days ahead: seven equal columns, each centred
+
+    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+
+    Item { // the days ahead, or the next hours: one tap switches
+        id: ahead
+        objectName: "weatherAhead"
         Layout.fillWidth: true
-        Layout.bottomMargin: Theme.space1
-        spacing: Theme.space1
-        Repeater {
-            model: root.days
-            ColumnLayout {
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.minimumWidth: implicitWidth
-                Layout.maximumWidth: Number.POSITIVE_INFINITY
-                Layout.alignment: Qt.AlignTop
-                spacing: Theme.space1
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: root.dayName(index, modelData.date)
-                    color: index === 0 ? "#ffffff" : Qt.rgba(1, 1, 1, 0.6)
-                    font.pixelSize: Theme.fontCaption
-                    font.weight: index === 0 ? Font.DemiBold : Font.Normal
-                }
-                Icon { Layout.alignment: Qt.AlignHCenter; name: modelData.icon || "cloud"; size: 18; color: "#ffffff" }
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: modelData.max + "°"
-                    color: "#ffffff"
-                    font.pixelSize: Theme.fontBody
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                }
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: modelData.min + "°"
-                    color: Qt.rgba(1, 1, 1, 0.5)
-                    font.pixelSize: Theme.fontSmall
-                    font.features: { "tnum": 1 }
-                }
-                Text { // a chance of rain under 30 % is noise; the row keeps its height either way
-                    Layout.alignment: Qt.AlignHCenter
-                    text: modelData.rain >= 30 ? modelData.rain + "%" : " "
-                    color: Theme.info
-                    font.pixelSize: Theme.fontCaption
-                    font.features: { "tnum": 1 }
+        implicitHeight: root.hourly ? hoursView.implicitHeight : daysView.implicitHeight
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.hours.length > 0
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: root.hourly = !root.hourly
+        }
+
+        Item { // seven equal columns, today on a lifted block; the highs and lows as two lines across the week
+            id: daysView
+            visible: !root.hourly
+            width: parent.width
+            implicitHeight: 122
+            readonly property real col: width / Math.max(1, root.days.length)
+            readonly property real lo: Math.min.apply(null, root.days.map(d => d.min))
+            readonly property real hi: Math.max.apply(null, root.days.map(d => d.max))
+            // the band the lines move in, between the highs' figures and the lows' figures
+            readonly property real bandTop: 84
+            readonly property real bandH: 14
+            function yOf(t) { return bandTop + bandH - (t - lo) / Math.max(1, hi - lo) * bandH }
+            function xOf(i) { return col * (i + 0.5) }
+
+            Rectangle {
+                visible: root.days.length > 0
+                x: 2; width: daysView.col - 4
+                height: parent.height
+                radius: Theme.radiusMd
+                color: "#161618"
+            }
+            Repeater {
+                model: root.days
+                Item {
+                    required property var modelData
+                    required property int index
+                    x: daysView.col * index
+                    width: daysView.col
+                    height: daysView.height
+                    Text {
+                        y: 6; width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.dayName(index, modelData.date)
+                        color: index === 0 ? "#ffffff" : root.dim
+                        font.pixelSize: Theme.fontCaption
+                        font.weight: index === 0 ? Font.DemiBold : Font.Normal
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        y: 21; width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.dateText(modelData.date)
+                        color: root.faint
+                        font.pixelSize: 10
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
+                    }
+                    Icon { y: 35; anchors.horizontalCenter: parent.horizontalCenter; name: modelData.icon || "cloud"; size: 16; color: "#ffffff" }
+                    Text { // a chance of rain under 20 % is noise
+                        y: 52; width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: modelData.rain >= 20 ? modelData.rain + "%" : ""
+                        color: root.cool
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                    }
+                    Text {
+                        y: 66; width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.deg(modelData.max)
+                        color: "#ffffff"
+                        font.pixelSize: Theme.fontSmall
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        y: 103; width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.deg(modelData.min)
+                        color: root.dim
+                        font.pixelSize: Theme.fontCaption
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
+                    }
                 }
             }
+            Shape {
+                visible: root.days.length > 1
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: root.warm; strokeWidth: 1.5; fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                    PathPolyline { path: root.days.map((d, i) => Qt.point(daysView.xOf(i), daysView.yOf(d.max))) }
+                }
+                ShapePath {
+                    strokeColor: root.cool; strokeWidth: 1.5; fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                    PathPolyline { path: root.days.map((d, i) => Qt.point(daysView.xOf(i), daysView.yOf(d.min) + 4)) }
+                }
+            }
+            Repeater { // the dots on the two lines
+                model: root.days.length > 1 ? root.days : []
+                Item {
+                    required property var modelData
+                    required property int index
+                    Rectangle { x: daysView.xOf(index) - 2.5; y: daysView.yOf(modelData.max) - 2.5; width: 5; height: 5; radius: 2.5; color: root.warm }
+                    Rectangle { x: daysView.xOf(index) - 2.5; y: daysView.yOf(modelData.min) + 4 - 2.5; width: 5; height: 5; radius: 2.5; color: root.cool }
+                }
+            }
+        }
+
+        Item { // the next ten hours: hour, glyph, the temperature on its line, the chance of rain
+            id: hoursView
+            visible: root.hourly
+            width: parent.width
+            implicitHeight: 118
+            readonly property var temps: root.hours.filter(h => h.temp !== undefined).map(h => h.temp)
+            readonly property real col: width / root.hourCount
+            readonly property real lo: temps.length ? Math.min.apply(null, temps) : 0
+            readonly property real hi: temps.length ? Math.max.apply(null, temps) : 0
+            readonly property real bandTop: 66
+            readonly property real bandH: 16
+            function yOf(t) { return bandTop + bandH - (t - lo) / Math.max(1, hi - lo) * bandH }
+            function xOf(i) { return col * (i + 0.5) }
+
+            Repeater {
+                model: root.hours
+                Item {
+                    required property var modelData
+                    required property int index
+                    x: hoursView.col * index
+                    width: hoursView.col
+                    height: hoursView.height
+                    Text {
+                        y: 6; width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.hourName(index, modelData.at)
+                        color: index === 0 ? "#ffffff" : root.dim
+                        font.pixelSize: 10
+                        font.weight: index === 0 ? Font.DemiBold : Font.Normal
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
+                    }
+                    Icon { y: 24; anchors.horizontalCenter: parent.horizontalCenter; name: modelData.icon || "cloud"; size: 15; color: "#ffffff" }
+                    Text {
+                        y: modelData.temp !== undefined ? hoursView.yOf(modelData.temp) - 17 : hoursView.bandTop
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.deg(modelData.temp)
+                        color: "#ffffff"
+                        font.pixelSize: Theme.fontCaption
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideNone
+                        clip: true
+                    }
+                    Text {
+                        y: 98; width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: modelData.rain + "%"
+                        color: modelData.rain >= 50 ? root.cool : root.faint
+                        font.pixelSize: 10
+                        font.weight: modelData.rain >= 50 ? Font.DemiBold : Font.Normal
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+            Shape {
+                visible: hoursView.temps.length > 1
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: root.warm; strokeWidth: 1.5; fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                    PathPolyline {
+                        path: root.hours.map((h, i) => h.temp === undefined ? null : Qt.point(hoursView.xOf(i), hoursView.yOf(h.temp)))
+                                        .filter(p => p !== null)
+                    }
+                }
+            }
+            Repeater {
+                model: hoursView.temps.length > 1 ? root.hours : []
+                Rectangle {
+                    required property var modelData
+                    required property int index
+                    visible: modelData.temp !== undefined
+                    x: hoursView.xOf(index) - width / 2
+                    y: hoursView.yOf(modelData.temp || 0) - height / 2
+                    width: index === 0 ? 6 : 4; height: width; radius: width / 2
+                    color: index === 0 ? "#ffffff" : root.warm
+                }
+            }
+        }
+    }
+
+    RowLayout { // the foot: what the row shows and how to switch, when it was read and where from
+        Layout.fillWidth: true
+        spacing: Theme.space2
+        Text {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            text: root.stale ? (root.detail.failed ? "没读到新的, 下次展开再试" : "超过一小时没更新")
+                 : root.hours.length ? (root.hourly ? "未来 " + root.hours.length + " 小时 · 点一下看七日" : "未来七日 · 点一下看逐小时") : "未来七日"
+            color: root.stale ? Theme.warning : root.faint
+            font.pixelSize: Theme.fontCaption
+            elide: Text.ElideRight
+        }
+        Text {
+            Layout.maximumWidth: root.width * 0.45
+            text: (root.readAt ? root.readAt + " · " : "") + "Open-Meteo"
+            color: root.stale ? Theme.warning : root.faint
+            font.pixelSize: Theme.fontCaption
+            font.features: { "tnum": 1 }
+            elide: Text.ElideLeft
         }
     }
 }

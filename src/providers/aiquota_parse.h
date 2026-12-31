@@ -28,6 +28,7 @@ struct QuotaSource {
     QString name; // Claude Code, Codex, DeepSeek
     QList<QuotaWindow> windows;
     QString plan;      // plus, pro, ...
+    QString model;     // the model the record was made with (Claude Code's statusline), empty when unknown
     QString balance;   // API balance (DeepSeek): "¥110.00"
     QString note;      // why there are no numbers, or what they mean
     qint64 updatedAt = 0; // ms: when the tool wrote the record

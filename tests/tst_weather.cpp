@@ -11,6 +11,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <cmath>
 #include <optional>
 
 #include "core/icons.h"
@@ -130,6 +131,34 @@ private slots:
         QCOMPARE(d.value("days").toList().size(), 7);
         QCOMPARE(d.value("days").toList()[1].toMap().value("min").toInt(), -3);
         QVERIFY(d.value("pill").toBool());
+        // the fixture predates hourly temperatures: the hours come without one, never as 0°
+        QCOMPARE(d.value("hours").toList().size(), 24);
+        QVERIFY(!d.value("hours").toList()[0].toMap().contains("temp"));
+    }
+
+    void hourlyTemperatures() {
+        auto o = QJsonDocument::fromJson(data("forecast.json")).object();
+        auto h = o.value("hourly").toObject();
+        QJsonArray temps, day;
+        for (int i = 0; i < 24; ++i) {
+            temps.append(i == 3 ? QJsonValue() : QJsonValue(-38.4 + i));
+            day.append(i >= 7 && i < 17 ? 1 : 0);
+        }
+        h.insert("temperature_2m", temps);
+        h.insert("is_day", day);
+        o.insert("hourly", h);
+        const auto f = parseForecast(QJsonDocument(o).toJson());
+        QVERIFY(f);
+        QCOMPARE(f->hours[0].temp, -38.4);
+        QVERIFY(std::isnan(f->hours[3].temp));
+        QVERIFY(!f->hours[0].isDay);
+        const auto hours = weatherDetail(*f, {QStringLiteral("x"), 1, 1, QString(), 0}, false, false).value("hours").toList();
+        QCOMPARE(hours[0].toMap().value("temp").toInt(), -38);
+        QVERIFY(!hours[3].toMap().contains("temp"));
+        QCOMPARE(hours[8].toMap().value("icon").toString(), weatherIcon(f->hours[8].code, true));
+        QCOMPARE(hours[0].toMap().value("at").toLongLong(), f->hours[0].at);
+        QVERIFY(forecastUrl(QStringLiteral("http://x"), {QStringLiteral("x"), 1, 1, QString(), 0})
+                    .query().contains(QStringLiteral("temperature_2m,is_day")));
     }
 
     void forecastErrorSaysWhy() {

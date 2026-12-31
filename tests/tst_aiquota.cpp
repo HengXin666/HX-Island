@@ -179,7 +179,8 @@ private slots:
         QCOMPARE(c.kind, QStringLiteral("quota"));
         QCOMPARE(c.items.size(), 2);
         QCOMPARE(c.urgency, 0); // 61 % is under 80 %
-        QCOMPARE(c.value, QStringLiteral("Claude Code 每周 61%"));
+        QCOMPARE(c.value, QStringLiteral("Claude Code 每周剩 39%"));
+        QCOMPARE(c.items.at(0).toMap().value("model").toString(), QStringLiteral("Opus 4.1")); // the page names it
         const QVariantMap codexRow = c.items.at(1).toMap();
         QCOMPARE(codexRow.value("name").toString(), QStringLiteral("Codex"));
         QVERIFY(codexRow.value("note").toString().contains(QStringLiteral("magpie")));
@@ -192,7 +193,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 5000);
         c = p.cards().first();
         QCOMPARE(c.urgency, 1);
-        QCOMPARE(c.value, QStringLiteral("Claude Code 5 小时 91%"));
+        QCOMPARE(c.value, QStringLiteral("Claude Code 5 小时剩 9%"));
 
         // a new Codex session with official limits shows up in a new day dir
         QVERIFY(QDir().mkpath(codex + "/sessions/2026/12/31"));
