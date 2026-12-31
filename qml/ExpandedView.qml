@@ -255,6 +255,7 @@ Item {
                            : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
                            : root.kind === "agenda" ? agenda
+                           : root.kind === "progress" && root.card && root.card.provider === "agenda" ? focusRun
                            : root.kind === "weather" ? weather
                            : root.kind === "notify" ? notify : root.kind === "otp" ? otp
                            : root.kind === "shelf" ? shelf : root.kind === "clip" ? clip
@@ -296,6 +297,7 @@ Item {
     Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }
     Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }
     Component { id: agenda; AgendaPage { card: root.card || ({}); hub: root.hub } }
+    Component { id: focusRun; FocusPage { card: root.card || ({}); hub: root.hub } }
     Component { id: weather; WeatherPage { card: root.card || ({}) } }
     Component { id: notify; NotifyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: otp; OtpPage { card: root.card || ({}); hub: root.hub } }

@@ -143,6 +143,8 @@ private slots:
         QCOMPARE(focus->kind, QString("progress")); // the pill's progress ring
         QVERIFY(focus->active);
         QCOMPARE(focus->progress, 0.0);
+        QCOMPARE(focus->detail.value("endsAt").toLongLong(), ms(4, 9, 25)); // the page and pill count down from it
+        QCOMPARE(focus->detail.value("totalMin").toInt(), 25);
         m_now += 750'000;
         QCOMPARE(find(p->cards(), "agenda/focus")->progress, 0.5);
         m_now = ms(4, 9, 25);
@@ -163,6 +165,8 @@ private slots:
         auto p = make({{"water_enabled", true}, {"water_goal", 2}, {"water_interval_min", 40}});
         const auto &s = p->engine()->scheduler();
         QCOMPARE(s.dueAt(*s.find("water")), ms(4, 9, 40));
+        const auto water = [&] { return find(p->cards(), "agenda/today")->detail.value("water").toMap(); };
+        QCOMPARE(water().value("next").toString(), QString("09:40")); // the page's 下次 says what the scheduler does
         m_now = ms(4, 9, 40);
         p->engine()->tick();
         const auto card = find(p->cards(), "agenda/remind/water");
@@ -172,9 +176,11 @@ private slots:
         QCoreApplication::processEvents();
         QCOMPARE(p->water().count(QDate(2027, 1, 4)), 1);
         QCOMPARE(s.dueAt(*s.find("water")), ms(4, 10, 20));
+        QCOMPARE(water().value("next").toString(), QString("10:20"));
         m_now = ms(4, 10);
         p->activate("agenda/today", "water-drink"); // goal met: nothing more today
         QCOMPARE(s.dueAt(*s.find("water")), ms(5, 9));
+        QCOMPARE(water().value("next").toString(), QString()); // goal met: no 下次
         p->activate("agenda/today", "water-undo");
         QCOMPARE(p->water().count(QDate(2027, 1, 4)), 1);
         QCOMPARE(s.dueAt(*s.find("water")), ms(4, 10, 20));

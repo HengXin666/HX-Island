@@ -24,7 +24,7 @@ struct Row {
 
 } // namespace
 
-// rows: { id, kind todo|event|focus, time, end, title, sub, done, state past|now|next|later, action, url }
+// rows: { id, kind todo|event|focus, time, end, title, sub, done, state past|now|next|later, startAt, action, url }
 QVariantList AgendaProvider::timeline(const QDate &day) const {
     const qint64 t = now();
     QList<Row> rows;
@@ -80,6 +80,7 @@ QVariantList AgendaProvider::timeline(const QDate &day) const {
         else
             state = QStringLiteral("later");
         r.item.insert(QStringLiteral("state"), state);
+        r.item.insert(QStringLiteral("startAt"), r.start); // the page's 12 分钟后 chip
         out.append(r.item);
     }
     return out;
@@ -92,6 +93,7 @@ QVariantMap AgendaProvider::focusDetail() const {
             {QStringLiteral("startedAt"), m_focus.startedAt},
             {QStringLiteral("endsAt"), m_focus.endsAt},
             {QStringLiteral("until"), m_focus.running() ? hhmm(QDateTime::fromMSecsSinceEpoch(m_focus.endsAt)) : QString()},
+            {QStringLiteral("totalMin"), m_focus.running() ? int((m_focus.endsAt - m_focus.startedAt + 30'000) / 60'000) : m_focus.workMin},
             {QStringLiteral("workMin"), m_focus.workMin},
             {QStringLiteral("breakMin"), m_focus.breakMin},
             {QStringLiteral("rounds"), m_focus.rounds(nowDt().date())}};
@@ -100,7 +102,17 @@ QVariantMap AgendaProvider::focusDetail() const {
 QVariantMap AgendaProvider::waterDetail() const {
     const auto clock = [](int m) { return QTime(m / 60, m % 60).toString(QStringLiteral("HH:mm")); };
     const QDate today = nowDt().date();
+    // the next ring as the page says it: an interval after the last cup or ring (or now), inside the day's window
+    QString next;
+    if (m_water.enabled && m_water.count(today) < m_water.goal) {
+        const qint64 from = qMax(m_water.lastCup(today), m_waterRangAt);
+        const QDateTime at = QDateTime::fromMSecsSinceEpoch((from > 0 ? from : now()) + qint64(m_water.intervalMin) * 60'000);
+        const int min = at.time().hour() * 60 + at.time().minute();
+        if (at.date() == today && min <= m_water.toMin)
+            next = hhmm(min < m_water.fromMin ? QDateTime(today, QTime(m_water.fromMin / 60, m_water.fromMin % 60)) : at);
+    }
     return {{QStringLiteral("enabled"), m_water.enabled},
+            {QStringLiteral("next"), next},
             {QStringLiteral("count"), m_water.count(today)},
             {QStringLiteral("goal"), m_water.goal},
             {QStringLiteral("intervalMin"), m_water.intervalMin},
@@ -116,10 +128,12 @@ Card AgendaProvider::todayCard() const {
     c.kind = QStringLiteral("agenda");
     c.icon = icon::agenda;
     c.title = QStringLiteral("今天");
-    int todos = 0, meetings = 0;
+    int todos = 0, done = 0, meetings = 0;
     for (const QVariant &v : items) {
         const QVariantMap m = v.toMap();
-        todos += m.value(QStringLiteral("kind")) == QLatin1String("todo") && !m.value(QStringLiteral("done")).toBool();
+        const bool todo = m.value(QStringLiteral("kind")) == QLatin1String("todo");
+        todos += todo && !m.value(QStringLiteral("done")).toBool();
+        done += todo && m.value(QStringLiteral("done")).toBool();
         meetings += m.value(QStringLiteral("kind")) == QLatin1String("event");
         if (m.value(QStringLiteral("state")) == QLatin1String("next"))
             c.value = m.value(QStringLiteral("time")).toString() + u' ' + m.value(QStringLiteral("title")).toString();
@@ -133,6 +147,8 @@ Card AgendaProvider::todayCard() const {
     c.updatedAt = m_startedAt; // the page keeps its place among the stats
     c.detail = {{QStringLiteral("day"), dayText(today)},
                 {QStringLiteral("items"), items},
+                {QStringLiteral("todosDone"), done},
+                {QStringLiteral("todosTotal"), todos + done},
                 {QStringLiteral("water"), waterDetail()},
                 {QStringLiteral("focus"), focusDetail()},
                 {QStringLiteral("error"), m_fieldError},
@@ -163,6 +179,7 @@ Card AgendaProvider::focusCard() const {
     c.active = true;
     c.urgency = 1;
     c.updatedAt = m_focus.startedAt;
+    c.detail = focusDetail(); // the page and the pill count down from endsAt themselves
     c.actions = {{QStringLiteral("focus-stop"), QStringLiteral("结束"), QStringLiteral("x"), QStringLiteral("plain")}};
     if (!work)
         c.actions.append({QStringLiteral("focus-start"), QStringLiteral("再来一轮"), icon::focus, QStringLiteral("primary")});
