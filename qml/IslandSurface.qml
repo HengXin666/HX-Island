@@ -18,6 +18,8 @@
 //             is pager.page: it changes only by the user's hand (tap, wheel, swipe), never by a card update
 //   focus     an interrupt (urgency 3, every screen: the water reminder, a high-risk approval) or an approval
 //             (urgency >= 2): expanded on that card alone until it is answered
+//   drop      files dragged onto the top edge: a drop target; dropping puts them on the shelf (shelf provider) and
+//             opens its page. Over the open island the same words cover the page
 // Only the shape and its content move, nothing animates while idle.
 //   IslandSurface { hub: Hub; pager: pageFocus; tray: trayModel; controller: reminderController; settings: {...} }
 // C++ reads inputRect, wantLarge and expanded (src/ui/surface_window.h)
@@ -47,6 +49,7 @@ Item {
     property bool closing: false    // collapsing: until the shape is back to pill size
     property bool introHint: false  // the first 2.5 s after start
     property string hintTime: ""
+    readonly property bool dropping: dropZone.over // files are being dragged over the island
 
     readonly property int pillH: 36 // = ScreenManager::kPillHeight
     readonly property bool alwaysShowPill: !!settings.alwaysShowPill
@@ -107,7 +110,8 @@ Item {
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
     readonly property string shown: forcedState !== "" ? forcedState : focusCard ? "focus"
-                                  : mode === "expanded" ? "expanded" : main ? "compact" : hinting ? "hint" : "idle"
+                                  : mode === "expanded" ? "expanded" : dropping ? "drop"
+                                  : main ? "compact" : hinting ? "hint" : "idle"
     readonly property bool open: shown === "expanded" || shown === "focus"
     readonly property bool expanded: open
     // the providers that only read while the island is open (net rate, proxy traffic, backups, stats) start as the
@@ -123,11 +127,18 @@ Item {
     // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
     // is back at pill size; the small surface is the panel strip, which holds every pill-sized morph (hint, compact,
     // idle, the bubble)
-    readonly property bool wantLarge: open || closing || menu.opened || hover.hovered
+    readonly property bool wantLarge: open || closing || menu.opened || hover.hovered || dropping
+    // the open page asks to stay (保持展开, or a file being dragged out of the shelf): leaving does not collapse
+    readonly property bool held: !!expandedLoader.item && (expandedLoader.item.keepOpen || expandedLoader.item.dragging)
+    onHeldChanged: if (!held && mode === "expanded" && !hover.hovered) leaveTimer.restart()
+    readonly property int dropW: 300
+    readonly property int dropH: 84
     // open: the tallest the shape has been since it opened, so a shorter page picked from the glyph row does not
     // shrink the shape out from under the pointer and collapse the island
     property real openPeakH: 0
     readonly property rect inputRect: menu.opened ? Qt.rect(0, 0, width, height)
+        // the drop target with some room around it, fixed while the shape grows, so the drag does not slip off it
+        : shown === "drop" ? Qt.rect((width - dropW) / 2 - 24, 0, dropW + 48, pad + dropH + 24)
         : hiddenIdle ? Qt.rect(width / 2 - 80, 0, 160, 4) // the screen's top edge only: the panel stays clickable
         // from the screen's top edge down, so the pointer that opened it from the edge keeps it open
         : split ? Qt.rect(shell.x, 0, bubble.x + bubble.width - shell.x, shell.y + shell.height)
@@ -233,7 +244,9 @@ Item {
     }
 
     Timer { id: holdTimer; interval: Math.max(1, root.hoverHoldMs); onTriggered: root.expandTo("") }
-    Timer { id: leaveTimer; interval: 400; onTriggered: if (!menu.opened) root.mode = "rest" }
+    Timer { id: leaveTimer; interval: 400; onTriggered: if (!menu.opened && !root.held) root.mode = "rest" }
+    // after a drop the pointer may not move again over the island: collapse unless it is there
+    Timer { id: afterDrop; interval: 1800; onTriggered: if (!hover.hovered && !root.held && root.mode === "expanded") root.mode = "rest" }
     Timer { id: menuLeaveTimer; interval: 1200; onTriggered: menu.close() }
     onShownChanged: if (shown !== "expanded" && menu.opened) menu.close()
 
@@ -288,10 +301,10 @@ Item {
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
-        targetWidth: root.bigShape ? 420 : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        targetWidth: root.bigShape ? 420 : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
-        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: root.bigShape ? 34 : targetHeight / 2
+        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
+        radius: root.bigShape ? 34 : root.shown === "drop" ? 26 : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 
@@ -353,6 +366,13 @@ Item {
                 card: root.main; role: "trailing"; audio: root.audio; palette: root.palette; shown: compact.visible
             }
         }
+        ShelfDropHint { // drop: the shelf's drop target
+            id: dropHint
+            objectName: "dropTarget"
+            visible: root.shown === "drop" && !root.closing
+            onVisibleChanged: if (visible) root.fadeIn(dropHint)
+            anchors.centerIn: parent
+        }
         Loader {
             id: expandedLoader
             width: 420
@@ -374,11 +394,32 @@ Item {
                 onMenuRequested: (key, x, y) => root.openTrayMenu(key, x, y)
             }
         }
+        Rectangle { // dragging files over the open island
+            anchors.fill: parent
+            z: 2
+            radius: parent.radius
+            visible: root.dropping && root.open
+            color: Qt.rgba(0, 0, 0, 0.86)
+            ShelfDropHint { anchors.centerIn: parent; detail: false }
+        }
     }
 
     // hover covers the pill and the bubble; holding it expands, leaving collapses
     Item {
         x: root.inputRect.x; y: root.inputRect.y; width: root.inputRect.width; height: root.inputRect.height
+        // files dragged from another app onto the top edge (the idle strip is the hot zone): the drop target opens.
+        // A drag out of the shelf itself is not taken back in
+        ShelfDropArea {
+            id: dropZone
+            anchors.fill: parent
+            enabled: root.forcedState === ""
+            refuse: !!root.focusCard || (!!expandedLoader.item && expandedLoader.item.dragging)
+            onFilesDropped: urls => {
+                root.hub.activate("shelf/files", "add:" + urls.join("\r\n"))
+                Qt.callLater(() => root.expandTo("shelf/files"))
+                afterDrop.restart()
+            }
+        }
         HoverHandler {
             id: hover
             enabled: root.forcedState === ""

@@ -83,6 +83,7 @@ public:
     QVariantList frontApps() const { return m_frontApps; }
     void setFrontApps(const QVariantList &apps);
 
+    // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf)
     Q_INVOKABLE void activate(const QString &cardId, const QString &actionId);
     // the text an approval card's input field submitted (contract: input)
     Q_INVOKABLE void answer(const QString &cardId, const QString &text);

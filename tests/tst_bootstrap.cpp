@@ -21,6 +21,7 @@ private slots:
         qputenv("XDG_CONFIG_HOME", m_home.filePath("config").toUtf8());
         qputenv("XDG_STATE_HOME", m_home.filePath("state").toUtf8());
         qputenv("XDG_CACHE_HOME", m_home.filePath("cache").toUtf8());
+        qputenv("XDG_DATA_HOME", m_home.filePath("data").toUtf8());
         qputenv("XDG_RUNTIME_DIR", m_home.path().toUtf8());
     }
 
@@ -58,7 +59,7 @@ private slots:
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), 11);
+        QCOMPARE(hub->providers().size(), island::Config::defaults().order.size());
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);

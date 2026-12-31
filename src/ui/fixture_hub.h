@@ -30,7 +30,7 @@ public:
                 InputRole, RequesterRole,
                 // a provider's own page data (agenda: the day's timeline; weather: now and the days ahead)
                 DetailRole,
-                // a list page's rows (notify)
+                // a list page's rows (notify, shelf, clip)
                 ItemsRole };
 
     explicit FixtureHub(QObject *parent = nullptr);

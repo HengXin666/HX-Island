@@ -1,7 +1,7 @@
 // island.js: how a card maps onto the island (which page and compact elements it uses), shared by the views.
 .pragma library
 
-// media | voice | proxy | approval | reminder | progress | agenda | weather | notify | otp | stat
+// media | voice | proxy | approval | reminder | progress | agenda | weather | notify | otp | shelf | clip | stat
 function template(c) {
     if (!c)
         return ""
@@ -11,7 +11,7 @@ function template(c) {
         return "proxy"
     if (c.kind === "video")
         return "media" // the same page and pill as a song, with a film glyph and no light (video())
-    return ["media", "approval", "reminder", "progress", "agenda", "weather", "notify", "otp"].indexOf(c.kind) >= 0 ? c.kind : "stat"
+    return ["media", "approval", "reminder", "progress", "agenda", "weather", "notify", "otp", "shelf", "clip"].indexOf(c.kind) >= 0 ? c.kind : "stat"
 }
 
 // a media card that plays a video rather than a song (mpris: media_kind.cpp)
@@ -56,7 +56,9 @@ const providerGlyph = {
     "archguard": "shield",
     "push": "bell",
     "voice": "hx:mic",
-    "weather": "cloud"
+    "weather": "cloud",
+    "shelf": "package",
+    "clip": "clipboard"
 }
 
 function fallback(c) {
@@ -104,6 +106,7 @@ function liveGlyph(c) {
     case "progress": return c.icon === "timer" ? "timer" : "loader-circle" // the focus run is a timer
     case "otp": return "key"
     case "notify": return "inbox"
+    case "shelf": return "package"
     default: return c && c.icon && !picture(c.icon) ? c.icon : "activity"
     }
 }
@@ -119,6 +122,7 @@ function liveLabel(c) {
     case "progress": return c.title || "进行中"
     case "otp": return "验证码 " + maskOtp(c.value)
     case "notify": return c.title || "通知" // the count is the trailing part
+    case "shelf": return c.title || "置物架"
     default: return c.value || c.title || ""
     }
 }
@@ -180,6 +184,7 @@ function liveRank(c, kinds, front) {
     case "media": return c.active ? i : -1
     case "progress": return c.active ? i : -1
     case "otp": return i // shown until it is copied away or hides itself
+    case "shelf": return c.active ? i : -1 // only when config "compact" lists it
     default: return c.urgency >= 1 ? i : -1
     }
 }

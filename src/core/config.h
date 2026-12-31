@@ -29,7 +29,8 @@ struct Config {
     static Config fromJson(const QByteArray &json);
 };
 
-// Expands a leading ~ and $HOME / $XDG_RUNTIME_DIR / $XDG_CONFIG_HOME / $XDG_STATE_HOME / $XDG_CACHE_HOME
+// Expands a leading ~ and $HOME / $XDG_RUNTIME_DIR / $XDG_CONFIG_HOME / $XDG_STATE_HOME / $XDG_CACHE_HOME /
+// $XDG_DATA_HOME
 QString expandPath(const QString &path);
 // Newest file (by mtime) in dir whose name matches the wildcard, empty when none
 QString newestMatch(const QString &dir, const QString &wildcard);

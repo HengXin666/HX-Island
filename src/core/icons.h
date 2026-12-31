@@ -33,14 +33,20 @@ inline QStringList weather() {
             QStringLiteral("umbrella"), QStringLiteral("droplets"), QStringLiteral("wind"), QStringLiteral("sunrise"),
             QStringLiteral("sunset"), QStringLiteral("thermometer"), QStringLiteral("map-pin")};
 }
+inline const QString shelf = QStringLiteral("package");
+inline const QString clip = QStringLiteral("clipboard");
+// the shelf's rows by file kind (shelf_provider.cpp)
+inline const QStringList shelfFiles = {QStringLiteral("folder"), QStringLiteral("image"), QStringLiteral("file-music"),
+                                       QStringLiteral("film"), QStringLiteral("file-text"), QStringLiteral("file")};
 
 // every icon a provider can put on a card or an action (the test walks this list)
 inline QStringList all() {
     return QStringList{hako, media, video, pxy, webx, top, voice, reminder, audio, audioMuted, net, agenda, todo, focus,
+            shelf, clip,
             // actions
             QStringLiteral("skip-back"), QStringLiteral("skip-forward"), QStringLiteral("play"), QStringLiteral("pause"),
             QStringLiteral("zap"), QStringLiteral("volume-x"), QStringLiteral("clock"), QStringLiteral("check"),
-            QStringLiteral("save"), QStringLiteral("external-link"), QStringLiteral("x"), QStringLiteral("plus")} + weather();
+            QStringLiteral("save"), QStringLiteral("external-link"), QStringLiteral("x"), QStringLiteral("plus")} + weather() + shelfFiles;
 }
 
 } // namespace island::icon

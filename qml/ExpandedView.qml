@@ -24,6 +24,10 @@ Item {
     property string pinnedId: ""
     property var focusCard: null   // non-null: focus mode
     property bool focusBusy: false // the interrupt is leaving: actions are off
+    // 保持展开 on the shelf / clip page, or a file being dragged out of the shelf: the island does not collapse when
+    // the pointer leaves (IslandSurface.held). Reset each time the island opens
+    property bool keepOpen: false
+    property bool dragging: false
     readonly property int index: Math.max(0, pageIds.indexOf(pageId))
     readonly property string shownId: focusCard ? "focus" : index < pageIds.length ? pageIds[index] : ""
     // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
@@ -172,6 +176,7 @@ Item {
                            : root.kind === "agenda" ? agenda
                            : root.kind === "weather" ? weather
                            : root.kind === "notify" ? notify : root.kind === "otp" ? otp
+                           : root.kind === "shelf" ? shelf : root.kind === "clip" ? clip
                            : root.kind !== "" ? stat : null
         }
     }
@@ -202,6 +207,21 @@ Item {
     Component { id: weather; WeatherPage { card: root.card || ({}) } }
     Component { id: notify; NotifyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: otp; OtpPage { card: root.card || ({}); hub: root.hub } }
+    Component {
+        id: shelf
+        ShelfPage {
+            card: root.card || ({})
+            hub: root.hub
+            keepOpen: root.keepOpen
+            onKeepOpenToggled: root.keepOpen = !root.keepOpen
+            onDraggingChanged: root.dragging = dragging
+            Component.onDestruction: root.dragging = false
+        }
+    }
+    Component {
+        id: clip
+        ClipPage { card: root.card || ({}); hub: root.hub; keepOpen: root.keepOpen; onKeepOpenToggled: root.keepOpen = !root.keepOpen }
+    }
     Component {
         id: approval
         ApprovalPage {

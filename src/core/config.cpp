@@ -59,6 +59,9 @@ QJsonObject defaultSections() {
         {QStringLiteral("notify"), on({{QStringLiteral("show_body"), false},
                                        {QStringLiteral("otp_hide_s"), 60},
                                        {QStringLiteral("ignore"), QJsonArray{}}})},
+        {QStringLiteral("shelf"), on({{QStringLiteral("file"), QStringLiteral("$XDG_DATA_HOME/hx-island/shelf.json")}})},
+        {QStringLiteral("clip"), on({{QStringLiteral("limit"), 30},
+                                     {QStringLiteral("pins_file"), QStringLiteral("$XDG_DATA_HOME/hx-island/clip-pins.json")}})},
     };
 }
 
@@ -102,7 +105,7 @@ Config Config::defaults() {
     // live-activity sources first; order only breaks ties after urgency and updatedAt
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
                QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda"),
-               QStringLiteral("weather"), QStringLiteral("notify")};
+               QStringLiteral("weather"), QStringLiteral("notify"), QStringLiteral("shelf"), QStringLiteral("clip")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;
@@ -157,6 +160,7 @@ QString expandPath(const QString &path) {
     p.replace(QLatin1String("$XDG_CONFIG_HOME"), env("XDG_CONFIG_HOME", home + QStringLiteral("/.config")));
     p.replace(QLatin1String("$XDG_STATE_HOME"), env("XDG_STATE_HOME", home + QStringLiteral("/.local/state")));
     p.replace(QLatin1String("$XDG_CACHE_HOME"), env("XDG_CACHE_HOME", home + QStringLiteral("/.cache")));
+    p.replace(QLatin1String("$XDG_DATA_HOME"), env("XDG_DATA_HOME", home + QStringLiteral("/.local/share")));
     p.replace(QLatin1String("$HOME"), home);
     return p;
 }

@@ -695,6 +695,107 @@
       "actions": [
         {"id": "dismiss", "label": "知道了", "icon": "check", "style": "primary"}
       ]
+    },
+    {
+      "id": "shelf/files",
+      "provider": "shelf",
+      "kind": "shelf",
+      "title": "置物架",
+      "subtitle": "拖到别的 APP, 或打开, 定位",
+      "icon": "package",
+      "value": "4 个文件",
+      "active": true,
+      "urgency": 0,
+      "ageSec": 40,
+      "items": [
+        {
+          "key": "/home/hx/Pictures/haruhikage.png",
+          "name": "haruhikage.png",
+          "dir": "~/Pictures",
+          "url": "file:///home/hx/Pictures/haruhikage.png",
+          "exists": true,
+          "icon": "image"
+        },
+        {
+          "key": "/home/hx/Documents/周报-第52周.md",
+          "name": "周报-第52周.md",
+          "dir": "~/Documents",
+          "url": "file:///home/hx/Documents/%E5%91%A8%E6%8A%A5-%E7%AC%AC52%E5%91%A8.md",
+          "exists": true,
+          "icon": "file-text"
+        },
+        {
+          "key": "/home/hx/Loli/code/HXLoLis/apps/HX-Island",
+          "name": "HX-Island",
+          "dir": "~/Loli/code/HXLoLis/apps",
+          "url": "file:///home/hx/Loli/code/HXLoLis/apps/HX-Island",
+          "exists": true,
+          "icon": "folder"
+        },
+        {
+          "key": "/home/hx/Downloads/hx-island-0.1.0.AppImage",
+          "name": "hx-island-0.1.0.AppImage",
+          "dir": "~/Downloads",
+          "url": "file:///home/hx/Downloads/hx-island-0.1.0.AppImage",
+          "exists": false,
+          "icon": "file"
+        }
+      ]
+    },
+    {
+      "id": "clip/history",
+      "provider": "clip",
+      "kind": "clip",
+      "title": "剪贴板",
+      "subtitle": "点一下重新复制",
+      "icon": "clipboard",
+      "value": "7 条",
+      "urgency": 0,
+      "ageSec": 50,
+      "items": [
+        {
+          "key": "k0",
+          "text": "ssh -F ~/.local/share/hx-agent-test/ssh-config hx-agent-test-1",
+          "chars": 62,
+          "pinned": true
+        },
+        {
+          "key": "k1",
+          "text": "https://github.com/HengXin666/HX-Island/issues/37",
+          "chars": 49,
+          "pinned": false
+        },
+        {
+          "key": "k2",
+          "text": "灵动岛: 把自写 APP 的能力收进屏幕顶部一个岛",
+          "chars": 25,
+          "pinned": false
+        },
+        {
+          "key": "k3",
+          "text": "git worktree add .wt/shelf -b feat/shelf-clipboard origin/main",
+          "chars": 62,
+          "pinned": false
+        },
+        {
+          "key": "k4",
+          "text": "export QT_QPA_PLATFORM=offscreen",
+          "chars": 32,
+          "pinned": false
+        },
+        {
+          "key": "k5",
+          "text": "葬送的芙莉莲 第 12 集",
+          "chars": 13,
+          "pinned": false
+        },
+        {
+          "key": "k6",
+          "text": "0.3.0",
+          "chars": 5,
+          "pinned": false
+        }
+      ]
     }
   ],
   "scenes": [
@@ -846,6 +947,15 @@
     },
     {"name": "weather", "cards": ["weather/now", "hako/last", "webx/services"]},
     {"name": "weather-stale", "cards": ["weather/cached", "hako/last"]},
-    {"name": "rain", "cards": ["weather/rain", "weather/now", "pxy/proxy"]}
+    {"name": "rain", "cards": ["weather/rain", "weather/now", "pxy/proxy"]},
+    {
+      "name": "shelf",
+      "cards": [
+        "shelf/files",
+        "clip/history",
+        "mpris/hxloli_studio",
+        "pxy/proxy"
+      ]
+    }
   ]
 }

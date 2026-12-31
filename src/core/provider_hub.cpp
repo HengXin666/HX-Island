@@ -202,7 +202,11 @@ QVariantMap ProviderHub::get(int row) const {
 }
 
 void ProviderHub::activate(const QString &cardId, const QString &actionId) {
-    if (auto p = m_owner.value(cardId))
+    if (auto p = m_owner.value(cardId)) {
+        p->activate(cardId, actionId);
+        return;
+    }
+    if (Provider *p = provider(cardId.section(QLatin1Char('/'), 0, 0)))
         p->activate(cardId, actionId);
 }
 

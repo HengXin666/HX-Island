@@ -114,12 +114,16 @@ Rectangle {
         { scene: "notify", state: "compact", h: 130, name: "compact-notify" },
         { scene: "notify", state: "expanded", page: "notify/inbox", h: 460, name: "expanded-notify" },
         { scene: "otp", state: "compact", h: 130, name: "compact-otp" },
-        { scene: "otp", state: "expanded", page: "notify/otp", h: 330, name: "expanded-otp" }
+        { scene: "otp", state: "expanded", page: "notify/otp", h: 330, name: "expanded-otp" },
+        { scene: "shelf", state: "expanded", page: "shelf/files", h: 360, name: "expanded-shelf" },
+        { scene: "shelf", state: "expanded", page: "shelf/files", h: 400, name: "shelf-selected", select: 2 },
+        { scene: "shelf", state: "expanded", page: "clip/history", h: 400, name: "expanded-clip" },
+        { scene: "idle", state: "drop", h: 150, name: "drop-shelf" }
     ]
 
     function shotList() {
         return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
-            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.menu || s.chain ? 500 : 350 }))
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.menu || s.chain || s.select ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
@@ -138,6 +142,17 @@ Rectangle {
             Qt.callLater(() => openMenu(shot))
         if (shot.chain)
             Qt.callLater(openChain)
+        if (shot.select)
+            Qt.callLater(() => selectShelf(shot.select))
+    }
+    // the first n shelf rows selected, as taps on them would
+    function selectShelf(n) {
+        const page = findByName(island, "shelfPage")
+        if (!page)
+            return
+        const picked = {}
+        page.items.slice(0, n).forEach(i => picked[i.key] = true)
+        page.selected = picked
     }
     // the requester's process chain, as a tap on it opens it
     function openChain() {

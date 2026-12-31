@@ -25,6 +25,8 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/agenda_provider.h ${ISLAND_PROVIDERS_DIR}/agenda_provider.cpp ${ISLAND_PROVIDERS_DIR}/agenda_cards.cpp
     ${ISLAND_PROVIDERS_DIR}/caldav_client.h ${ISLAND_PROVIDERS_DIR}/caldav_client.cpp
     ${ISLAND_PROVIDERS_DIR}/ics_parse.h ${ISLAND_PROVIDERS_DIR}/ics_parse.cpp
+    ${ISLAND_PROVIDERS_DIR}/clip_parse.h ${ISLAND_PROVIDERS_DIR}/clip_parse.cpp
+    ${ISLAND_PROVIDERS_DIR}/clip_provider.h ${ISLAND_PROVIDERS_DIR}/clip_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
@@ -37,6 +39,8 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/pxy_provider.h ${ISLAND_PROVIDERS_DIR}/pxy_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/reminder_engine.h ${ISLAND_PROVIDERS_DIR}/reminder_engine.cpp
     ${ISLAND_PROVIDERS_DIR}/reminder_scheduler.h ${ISLAND_PROVIDERS_DIR}/reminder_scheduler.cpp
+    ${ISLAND_PROVIDERS_DIR}/shelf_store.h ${ISLAND_PROVIDERS_DIR}/shelf_store.cpp
+    ${ISLAND_PROVIDERS_DIR}/shelf_provider.h ${ISLAND_PROVIDERS_DIR}/shelf_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/top_provider.h ${ISLAND_PROVIDERS_DIR}/top_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/voice_provider.h ${ISLAND_PROVIDERS_DIR}/voice_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/webx_client.h ${ISLAND_PROVIDERS_DIR}/webx_client.cpp
