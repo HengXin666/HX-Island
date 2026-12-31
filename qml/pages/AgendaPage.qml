@@ -25,18 +25,18 @@ Item {
     // daozai constants
     readonly property int dAY_ROWS: 4                          // daozai src/calendar_ui.rs:12 DAY_ROWS
     readonly property real rOW_H: 18.8                         // daozai src/calendar_ui.rs:13 ROW_H
-    readonly property color accent: Qt.rgb(82/255, 162/255, 1) // daozai src/calendar_ui.rs:395
-    readonly property color muted: Qt.rgb(142/255, 142/255, 150/255) // daozai src/calendar_ui.rs:396
+    readonly property color accent: Qt.rgba(82/255, 162/255, 1, 1) // daozai src/calendar_ui.rs:395
+    readonly property color muted: Qt.rgba(142/255, 142/255, 150/255, 1) // daozai src/calendar_ui.rs:396
     readonly property color gray: Qt.rgba(1, 1, 1, 0.62)       // theme::GRAY
-    readonly property color chipBg: Qt.rgb(28/255, 48/255, 68/255) // daozai src/calendar_ui.rs:550
-    readonly property color btnBg: Qt.rgb(30/255, 30/255, 33/255)  // daozai src/calendar_ui.rs:400
+    readonly property color chipBg: Qt.rgba(28/255, 48/255, 68/255, 1) // daozai src/calendar_ui.rs:550
+    readonly property color btnBg: Qt.rgba(30/255, 30/255, 33/255, 1)  // daozai src/calendar_ui.rs:400
     // 岛仔 lays the page out on a card from x≈28 to x≈384 and y≈36 to y≈206
     readonly property real ox: 0
     readonly property real oy: 0
     readonly property real u: width / 419
-    function X(v) { return (v - ox) * u }
-    function Y(v) { return (v - oy) * u }
-    function S(v) { return v * u }
+    function dx(v) { return (v - ox) * u }
+    function dy(v) { return (v - oy) * u }
+    function fs(v) { return v * u }
 
     readonly property var detail: (card && card.detail) || ({})
     readonly property var all: (detail.items || []).filter(r => r.kind !== "focus")
@@ -63,16 +63,16 @@ Item {
 
     // ---- left column: the day and the month -------------------------------------------------------------
     Text { // weekday, accent, 8pt (calendar_ui.rs:442)
-        x: root.X(34); y: root.Y(65) - root.S(13) - baselineOffset
+        x: root.dx(34); y: root.dy(65) - root.fs(13) - baselineOffset
         text: ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][root.today.getDay()]
         color: root.accent
-        font.pixelSize: root.S(8)
+        font.pixelSize: root.fs(8)
     }
     Text { // 11月2日, 13pt semibold (calendar_ui.rs:441)
-        x: root.X(34); y: root.Y(65) - baselineOffset
+        x: root.dx(34); y: root.dy(65) - baselineOffset
         text: (root.today.getMonth() + 1) + "月" + root.today.getDate() + "日"
         color: "#ffffff"
-        font.pixelSize: root.S(13)
+        font.pixelSize: root.fs(13)
         font.weight: Font.DemiBold
     }
     Repeater { // ‹ 2026年11月 › (calendar_ui.rs:451-453)
@@ -80,10 +80,10 @@ Item {
         Text {
             required property var modelData
             required property int index
-            x: root.X(modelData.x) - width / 2; y: root.Y(84) - height / 2
+            x: root.dx(modelData.x) - width / 2; y: root.dy(84) - height / 2
             text: modelData.t !== "" ? modelData.t : root.month.getFullYear() + "年" + (root.month.getMonth() + 1) + "月"
             color: modelData.c === "m" ? root.muted : root.gray
-            font.pixelSize: root.S(modelData.s)
+            font.pixelSize: root.fs(modelData.s)
             TapHandler { enabled: index !== 1; onTapped: root.monthShift += index === 0 ? -1 : 1 }
         }
     }
@@ -92,8 +92,8 @@ Item {
         Text {
             required property var modelData
             required property int index
-            x: root.X(43 + index * 14.6) - width / 2; y: root.Y(100) - height / 2
-            text: modelData; color: root.muted; font.pixelSize: root.S(9)
+            x: root.dx(43 + index * 17.2) - width / 2; y: root.dy(100) - height / 2
+            text: modelData; color: root.muted; font.pixelSize: root.fs(9)
         }
     }
     Repeater { // the 6 x 7 grid, 10.2pt (calendar_ui.rs:475-482)
@@ -105,7 +105,7 @@ Item {
             readonly property bool inMonth: d.getMonth() === root.month.getMonth()
             readonly property bool isToday: d.toDateString() === root.today.toDateString()
             readonly property bool hasItems: isToday && root.all.length > 0
-            x: root.X(43 + (index % 7) * 14.6); y: root.Y(116 + Math.floor(index / 7) * 16.6)
+            x: root.dx(43 + (index % 7) * 17.2); y: root.dy(116 + Math.floor(index / 7) * 15.6)
             Rectangle {
                 visible: parent.isToday
                 width: root.u * 12.4; height: width; radius: width / 2
@@ -116,7 +116,7 @@ Item {
                 anchors.centerIn: parent
                 text: parent.d.getDate()
                 color: parent.isToday ? "#ffffff" : parent.inMonth ? "#ffffff" : Qt.rgba(1, 1, 1, 0.32)
-                font.pixelSize: root.S(10.2)
+                font.pixelSize: root.fs(10.2)
                 font.features: { "tnum": 1 }
             }
             Rectangle {
@@ -128,33 +128,33 @@ Item {
         }
     }
     Rectangle { // divider between the columns
-        x: root.X(155); y: root.Y(40); width: 1; height: root.Y(206) - root.Y(40)
+        x: root.dx(155); y: root.dy(40); width: 1; height: root.dy(206) - root.dy(40)
         color: Qt.rgba(1, 1, 1, 0.12)
     }
 
     // ---- right column: the day's items --------------------------------------------------------------------
     Text { // 今天 · 11月2日, 8.8pt semibold accent (calendar_ui.rs:488)
-        x: root.X(167); y: root.Y(44) - baselineOffset
+        x: root.dx(167); y: root.dy(44) - baselineOffset
         text: "今天 · " + (root.today.getMonth() + 1) + "月" + root.today.getDate() + "日"
-        color: root.accent; font.pixelSize: root.S(8.8); font.weight: Font.DemiBold
+        color: root.accent; font.pixelSize: root.fs(8.8); font.weight: Font.DemiBold
     }
     Text { // + 已结束 N (calendar_ui.rs:530)
         visible: root.past.length > 0
-        x: root.X(248); y: root.Y(44) - height / 2
+        x: root.dx(248); y: root.dy(44) - height / 2
         text: (root.showPast ? "- 已结束 " : "+ 已结束 ") + root.past.length
-        color: root.muted; font.pixelSize: root.S(8)
+        color: root.muted; font.pixelSize: root.fs(8)
         TapHandler { onTapped: root.showPast = !root.showPast }
     }
     Text { // empty state (calendar_ui.rs:515)
         visible: root.all.length === 0
-        x: root.X(271) - width / 2; y: root.Y(76) - height / 2
-        text: "今天没有日程"; color: root.gray; font.pixelSize: root.S(11)
+        x: root.dx(271) - width / 2; y: root.dy(76) - height / 2
+        text: "今天没有日程"; color: root.gray; font.pixelSize: root.fs(11)
     }
     Rectangle { // ＋ 添加日程 (calendar_ui.rs:518)
         visible: root.all.length === 0
-        x: root.X(222); y: root.Y(94); width: root.u * 54; height: root.u * 18; radius: root.u * 8
+        x: root.dx(222); y: root.dy(94); width: root.u * 54; height: root.u * 18; radius: root.u * 8
         color: root.btnBg
-        Text { anchors.centerIn: parent; text: "＋ 添加日程"; color: "#ffffff"; font.pixelSize: root.S(9) }
+        Text { anchors.centerIn: parent; text: "＋ 添加日程"; color: "#ffffff"; font.pixelSize: root.fs(9) }
     }
 
     Item { // featured: y 52..120 (calendar_ui.rs:539)
@@ -164,48 +164,48 @@ Item {
         readonly property var row: root.hero || ({})
         anchors.fill: parent
         Text { // 14:30, 23pt semibold
-            x: root.X(167); y: root.Y(68) - height / 2
+            x: root.dx(167); y: root.dy(68) - height / 2
             text: heroItem.row.time || ""
-            color: "#ffffff"; font.pixelSize: root.S(23); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+            color: "#ffffff"; font.pixelSize: root.fs(23); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
         }
         Rectangle { // 15 分钟后 chip, 14 high radius 7, right at 366
             readonly property string label: Agenda.chip(heroItem.row, root.clock)
             visible: label !== ""
             width: Math.max(root.u * 46, chip.implicitWidth + root.u * 14); height: root.u * 14; radius: height / 2
-            x: root.X(366) - width; y: root.Y(60)
+            x: root.dx(366) - width; y: root.dy(60)
             color: root.chipBg
             Text { id: chip; anchors.centerIn: parent; text: parent.label; color: root.accent
-                font.pixelSize: root.S(7.5); font.weight: Font.DemiBold }
+                font.pixelSize: root.fs(7.5); font.weight: Font.DemiBold }
         }
         Rectangle { // source glyph, 16
-            x: root.X(168); y: root.Y(93) - height / 2
+            x: root.dx(168); y: root.dy(93) - height / 2
             width: root.u * 16; height: width; radius: root.u * 4; color: "#ffffff"
             Icon { anchors.centerIn: parent; name: Agenda.rowGlyph(heroItem.row); size: root.u * 11; color: root.accent }
         }
         Text { // 产品方案评审, 14pt semibold
             objectName: "agendaHeroTitle"
-            x: root.X(189); y: root.Y(93) - height / 2
-            width: root.X(376) - x
+            x: root.dx(189); y: root.dy(93) - height / 2
+            width: root.dx(376) - x
             text: heroItem.row.title || ""
-            color: "#ffffff"; font.pixelSize: root.S(14); font.weight: Font.DemiBold; elide: Text.ElideRight
+            color: "#ffffff"; font.pixelSize: root.fs(14); font.weight: Font.DemiBold; elide: Text.ElideRight
         }
         Text { // 15:15 结束, 8.4pt muted
-            x: root.X(168); y: root.Y(110) - height / 2
-            width: root.X(330) - x
+            x: root.dx(168); y: root.dy(110) - height / 2
+            width: root.dx(330) - x
             text: heroItem.row.state === "now" ? (heroItem.row.end ? heroItem.row.end + " 结束" : "进行中")
                                                : (heroItem.row.end ? heroItem.row.end + " 结束" : (heroItem.row.sub || ""))
-            color: root.muted; font.pixelSize: root.S(8.4); elide: Text.ElideRight
+            color: root.muted; font.pixelSize: root.fs(8.4); elide: Text.ElideRight
         }
         Rectangle { // 加入 (JOIN_BLUE)
             visible: heroItem.row.kind === "event" && !!heroItem.row.action
-            x: root.X(376) - width; y: root.Y(110) - height / 2
+            x: root.dx(376) - width; y: root.dy(110) - height / 2
             width: joinT.implicitWidth + root.u * 16; height: root.u * 16; radius: root.u * 8
-            color: Qt.rgb(10/255, 96/255, 214/255) // daozai src/calendar_ui.rs:20 JOIN_BLUE
-            Text { id: joinT; anchors.centerIn: parent; text: "加入"; color: "#ffffff"; font.pixelSize: root.S(8.4); font.weight: Font.DemiBold }
+            color: Qt.rgba(10/255, 96/255, 214/255, 1) // daozai src/calendar_ui.rs:20 JOIN_BLUE
+            Text { id: joinT; anchors.centerIn: parent; text: "加入"; color: "#ffffff"; font.pixelSize: root.fs(8.4); font.weight: Font.DemiBold }
             TapHandler { onTapped: root.act(heroItem.row.action) }
         }
         Rectangle { // separator under the featured item
-            x: root.X(167); y: root.Y(122); width: root.X(376) - x; height: 1
+            x: root.dx(167); y: root.dy(122); width: root.dx(376) - x; height: 1
             color: Qt.rgba(1, 1, 1, 0.12)
         }
     }
@@ -217,33 +217,33 @@ Item {
             objectName: "agendaRow"
             required property var modelData
             required property int index
-            readonly property real cy: root.Y((root.hero ? 130 : 56) + index * root.rOW_H + 8)
+            readonly property real cy: root.dy((root.hero ? 130 : 56) + index * root.rOW_H + 8)
             readonly property bool past: modelData.state === "past"
             Text { // 15:30, 8.7pt muted
-                x: root.X(169); y: row.cy - height / 2
+                x: root.dx(169); y: row.cy - height / 2
                 text: row.modelData.time || ""
-                color: root.muted; font.pixelSize: root.S(8.7); font.features: { "tnum": 1 }
+                color: root.muted; font.pixelSize: root.fs(8.7); font.features: { "tnum": 1 }
             }
             Rectangle { // source glyph, 13
-                x: root.X(204); y: row.cy - height / 2
+                x: root.dx(204); y: row.cy - height / 2
                 width: root.u * 13; height: width; radius: root.u * 3
-                color: row.modelData.kind === "todo" ? Qt.rgb(124/255, 92/255, 230/255) : "#ffffff"
+                color: row.modelData.kind === "todo" ? Qt.rgba(124/255, 92/255, 230/255, 1) : "#ffffff"
                 Icon { anchors.centerIn: parent; name: Agenda.rowGlyph(row.modelData); size: root.u * 9
                     color: row.modelData.kind === "todo" ? "#ffffff" : root.accent }
             }
             Text { // title, 10.2pt semibold
-                x: root.X(221); y: row.cy - height / 2
-                width: root.X(352) - x
+                x: root.dx(221); y: row.cy - height / 2
+                width: root.dx(352) - x
                 text: row.modelData.title || ""
                 color: row.past || row.modelData.done ? root.muted : "#ffffff"
-                font.pixelSize: root.S(10.2); font.weight: Font.DemiBold; elide: Text.ElideRight
+                font.pixelSize: root.fs(10.2); font.weight: Font.DemiBold; elide: Text.ElideRight
             }
             Text { // × / ✓ at 366
                 visible: !!row.modelData.action
-                x: root.X(366) - width / 2; y: row.cy - height / 2
+                x: root.dx(366) - width / 2; y: row.cy - height / 2
                 text: row.modelData.kind === "todo" ? (row.modelData.done ? "✓" : "○") : "×"
                 color: row.modelData.done ? root.accent : root.muted
-                font.pixelSize: root.S(10)
+                font.pixelSize: root.fs(10)
                 TapHandler { onTapped: root.act(row.modelData.action) }
             }
         }
@@ -251,7 +251,7 @@ Item {
     Row { // page dots under the list (ref/calendar.png)
         visible: root.listed.length > root.rows.length
         anchors.horizontalCenter: undefined
-        x: root.X(271) - width / 2; y: root.Y(202)
+        x: root.dx(271) - width / 2; y: root.dy(202)
         spacing: root.u * 3
         Repeater {
             model: Math.min(8, Math.ceil(root.listed.length / root.dAY_ROWS))

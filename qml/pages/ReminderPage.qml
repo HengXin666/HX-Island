@@ -23,11 +23,11 @@ Item {
     readonly property real ox: 195
     readonly property real oy: 22
     readonly property real u: width / 410
-    function X(v) { return (v - ox) * u }
-    function Y(v) { return (v - oy) * u }
-    readonly property color pURPLE: Qt.rgb(124/255, 92/255, 230/255)  // ref mail tile
-    readonly property color bTN: Qt.rgb(40/255, 40/255, 43/255)       // daozai src/theme.rs:29 BTN
-    readonly property color mUTED: Qt.rgb(142/255, 142/255, 150/255)  // daozai src/calendar_ui.rs:396
+    function dx(v) { return (v - ox) * u }
+    function dy(v) { return (v - oy) * u }
+    readonly property color pURPLE: Qt.rgba(124/255, 92/255, 230/255, 1)  // ref mail tile
+    readonly property color bTN: Qt.rgba(40/255, 40/255, 43/255, 1)       // daozai src/theme.rs:29 BTN
+    readonly property color mUTED: Qt.rgba(142/255, 142/255, 150/255, 1)  // daozai src/calendar_ui.rs:396
 
     readonly property var actions: card && card.actions && card.actions.length ? card.actions : fallbackActions
     readonly property var primary: actions.find(a => a.style === "primary") || actions[0]
@@ -40,22 +40,22 @@ Item {
     readonly property date now: new Date()
 
     implicitWidth: 410
-    implicitHeight: Y(156)
+    implicitHeight: dy(156)
 
     Rectangle { // source tile 44 x 44, r 9
-        x: root.X(195); y: root.Y(35); width: root.u * 44; height: width; radius: root.u * 9
+        x: root.dx(195); y: root.dy(35); width: root.u * 44; height: width; radius: root.u * 9
         color: root.pURPLE
         Icon { anchors.centerIn: parent; name: Island.glyph(root.card); size: root.u * 26; color: "#ffffff" }
     }
     Text { // 12:17
-        x: root.X(255); y: root.Y(41) - height / 2
+        x: root.dx(255); y: root.dy(41) - height / 2
         text: root.timeText
         color: "#ffffff"; font.pixelSize: root.u * 36; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
     }
     Rectangle { // 10 分钟后 chip
         readonly property string label: ((root.card && root.card.value) || "").replace(root.timeText, "").trim()
         visible: label !== ""
-        x: root.X(605) - width; y: root.Y(29)
+        x: root.dx(605) - width; y: root.dy(29)
         width: Math.min(chipT.implicitWidth + root.u * 20, root.u * 200); height: root.u * 24; radius: height / 2
         color: root.bTN
         Text { id: chipT; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - root.u * 20)
@@ -63,20 +63,20 @@ Item {
     }
     Text { // title
         objectName: "reminderTitle"
-        x: root.X(255); y: root.Y(81) - height / 2
-        width: root.X(605) - x
+        x: root.dx(255); y: root.dy(81) - height / 2
+        width: root.dx(605) - x
         text: (root.card && root.card.title) || ""
         color: "#ffffff"; font.pixelSize: root.u * 17; font.weight: Font.Bold; elide: Text.ElideRight
     }
-    Rectangle { x: root.X(195); y: root.Y(104); width: root.X(605) - x; height: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    Rectangle { x: root.dx(195); y: root.dy(104); width: root.dx(605) - x; height: 1; color: Qt.rgba(1, 1, 1, 0.1) }
     Text { // 今天 · 11月3日, or the subtitle
-        x: root.X(195); y: root.Y(138) - height / 2
-        width: root.X(400) - x
+        x: root.dx(195); y: root.dy(138) - height / 2
+        width: root.dx(400) - x
         text: (root.card && root.card.subtitle) || ("今天 · " + (root.now.getMonth() + 1) + "月" + root.now.getDate() + "日")
         color: root.mUTED; font.pixelSize: root.u * 13; elide: Text.ElideRight
     }
     Row { // the other actions as small labels, then the primary pill
-        x: root.X(605) - width; y: root.Y(123)
+        x: root.dx(605) - width; y: root.dy(123)
         spacing: root.u * 12
         Repeater {
             model: root.others

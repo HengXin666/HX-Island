@@ -20,15 +20,15 @@ Item {
                                           { id: "tab-sit", label: "久坐提醒", segmented: true, selected: tab === "sit" }]
     function headerTriggered(id) { tab = id === "tab-sit" ? "sit" : "water" }
 
-    readonly property color bLUE: Qt.rgb(82/255, 162/255, 255/255)       // daozai src/theme.rs BLUE
-    readonly property color bLUE_DEEP: Qt.rgb(10/255, 96/255, 214/255)   // daozai src/calendar_ui.rs:20
-    readonly property color sIT_GREEN: Qt.rgb(118/255, 196/255, 151/255) // daozai src/theme.rs SOFT_GREEN
-    readonly property color gRAY: Qt.rgb(178/255, 178/255, 186/255)      // daozai src/theme.rs:27
-    readonly property color bTN: Qt.rgb(40/255, 40/255, 43/255)          // daozai src/theme.rs:29
-    readonly property color tRACK: Qt.rgb(34/255, 34/255, 37/255)        // daozai src/pages.rs bar track
+    readonly property color bLUE: Qt.rgba(82/255, 162/255, 255/255, 1)       // daozai src/theme.rs BLUE
+    readonly property color bLUE_DEEP: Qt.rgba(10/255, 96/255, 214/255, 1)   // daozai src/calendar_ui.rs:20
+    readonly property color sIT_GREEN: Qt.rgba(118/255, 196/255, 151/255, 1) // daozai src/theme.rs SOFT_GREEN
+    readonly property color gRAY: Qt.rgba(178/255, 178/255, 186/255, 1)      // daozai src/theme.rs:27
+    readonly property color bTN: Qt.rgba(40/255, 40/255, 43/255, 1)          // daozai src/theme.rs:29
+    readonly property color tRACK: Qt.rgba(34/255, 34/255, 37/255, 1)        // daozai src/pages.rs bar track
     readonly property real hERO: 29                                      // daozai src/theme.rs:66
     readonly property real u: width / 419
-    function P(v) { return v * u }
+    function dp(v) { return v * u }
 
     readonly property var water: ((card && card.detail) || ({})).water || ({})
     readonly property real cupL: 0.25
@@ -44,58 +44,58 @@ Item {
         anchors.fill: parent
         visible: root.tab === "water"
         Row {
-            x: root.P(44); y: root.P(61) - root.P(root.hERO)
-            spacing: root.P(4)
-            Text { id: big; text: root.litres.toFixed(1); color: "#ffffff"; font.pixelSize: root.P(root.hERO); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-            Text { anchors.baseline: big.baseline; text: "/ " + root.goalL.toFixed(1) + " L"; color: root.gRAY; font.pixelSize: root.P(11); font.weight: Font.DemiBold }
+            x: root.dp(44); y: root.dp(61) - root.dp(root.hERO)
+            spacing: root.dp(4)
+            Text { id: big; text: root.litres.toFixed(1); color: "#ffffff"; font.pixelSize: root.dp(root.hERO); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+            Text { anchors.baseline: big.baseline; text: "/ " + root.goalL.toFixed(1) + " L"; color: root.gRAY; font.pixelSize: root.dp(11); font.weight: Font.DemiBold }
         }
         Rectangle { // remind toggle (162,36) 34x20 knob r8
-            x: root.P(162); y: root.P(36); width: root.P(34); height: root.P(20); radius: height / 2
+            x: root.dp(162); y: root.dp(36); width: root.dp(34); height: root.dp(20); radius: height / 2
             color: root.water.enabled ? root.bLUE : root.tRACK
-            Rectangle { width: root.P(16); height: width; radius: width / 2; color: "#ffffff"
-                y: root.P(2); x: root.water.enabled ? parent.width - width - root.P(2) : root.P(2) }
+            Rectangle { width: root.dp(16); height: width; radius: width / 2; color: "#ffffff"
+                y: root.dp(2); x: root.water.enabled ? parent.width - width - root.dp(2) : root.dp(2) }
         }
-        Text { x: root.P(44); y: root.P(77) - root.P(11)
+        Text { x: root.dp(44); y: root.dp(77) - root.dp(11)
             text: "今天 · " + Math.round(root.frac * 100) + "%" + (root.water.next ? " · 下次 " + root.water.next : "")
-            color: root.gRAY; font.pixelSize: root.P(11) }
-        Rectangle { x: root.P(44); y: root.P(84); width: root.P(151); height: root.P(3.5); radius: root.P(1.75); color: root.tRACK
+            color: root.gRAY; font.pixelSize: root.dp(11) }
+        Rectangle { x: root.dp(44); y: root.dp(84); width: root.dp(151); height: root.dp(3.5); radius: root.dp(1.75); color: root.tRACK
             Rectangle { width: parent.width * root.frac; height: parent.height; radius: parent.radius; color: root.bLUE } }
         Rectangle { // 喝一口
-            x: root.P(43); y: root.P(98); width: root.P(62); height: root.P(25); radius: height / 2; color: root.bLUE_DEEP
-            Text { anchors.centerIn: parent; text: "喝一口"; color: "#ffffff"; font.pixelSize: root.P(11.5); font.weight: Font.DemiBold }
+            x: root.dp(43); y: root.dp(98); width: root.dp(62); height: root.dp(25); radius: height / 2; color: root.bLUE_DEEP
+            Text { anchors.centerIn: parent; text: "喝一口"; color: "#ffffff"; font.pixelSize: root.dp(11.5); font.weight: Font.DemiBold }
             TapHandler { onTapped: root.act("water-drink") }
         }
         Rectangle { // 设置
-            x: root.P(111); y: root.P(98); width: root.P(66); height: root.P(25); radius: height / 2; color: root.bTN
-            Text { anchors.centerIn: parent; text: "设置"; color: "#ffffff"; font.pixelSize: root.P(11.5); font.weight: Font.DemiBold }
+            x: root.dp(111); y: root.dp(98); width: root.dp(66); height: root.dp(25); radius: height / 2; color: root.bTN
+            Text { anchors.centerIn: parent; text: "设置"; color: "#ffffff"; font.pixelSize: root.dp(11.5); font.weight: Font.DemiBold }
         }
-        Text { x: root.P(191) - width / 2; y: root.P(114) - height + root.P(3); text: "撤销"; color: root.gRAY; font.pixelSize: root.P(10.5)
+        Text { x: root.dp(191) - width / 2; y: root.dp(114) - height + root.dp(3); text: "撤销"; color: root.gRAY; font.pixelSize: root.dp(10.5)
             TapHandler { onTapped: root.act("water-undo") } }
         Canvas { // ring gauge (292,78) r 33 stroke 6
             id: gauge
-            x: root.P(292 - 37); y: root.P(78 - 37); width: root.P(74); height: width
+            x: root.dp(292 - 37); y: root.dp(78 - 37); width: root.dp(74); height: width
             readonly property real f: root.frac
             onFChanged: requestPaint(); onWidthChanged: requestPaint()
             onPaint: {
                 const g = getContext("2d"); g.reset()
-                const c = width / 2, r = root.P(33)
-                g.lineWidth = root.P(6); g.strokeStyle = Qt.rgb(28/255, 40/255, 58/255)
+                const c = width / 2, r = root.dp(33)
+                g.lineWidth = root.dp(6); g.strokeStyle = Qt.rgba(28/255, 40/255, 58/255, 1)
                 g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke()
                 if (f > 0) { g.strokeStyle = root.bLUE; g.lineCap = "round"
                     g.beginPath(); g.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); g.stroke() }
             }
         }
         Row {
-            x: root.P(292) - width / 2; y: root.P(78) - height / 2
-            Text { id: pct; text: Math.round(root.frac * 100); color: "#ffffff"; font.pixelSize: root.P(20); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-            Text { anchors.baseline: pct.baseline; text: "%"; color: root.gRAY; font.pixelSize: root.P(10) }
+            x: root.dp(292) - width / 2; y: root.dp(78) - height / 2
+            Text { id: pct; text: Math.round(root.frac * 100); color: "#ffffff"; font.pixelSize: root.dp(20); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+            Text { anchors.baseline: pct.baseline; text: "%"; color: root.gRAY; font.pixelSize: root.dp(10) }
         }
     }
-    Rectangle { x: root.P(208); y: root.P(36); width: 1; height: root.P(86); color: Qt.rgb(30/255, 30/255, 33/255) }
+    Rectangle { x: root.dp(208); y: root.dp(36); width: 1; height: root.dp(86); color: Qt.rgba(30/255, 30/255, 33/255, 1) }
     Column { // 久坐: no data source on Linux yet -> 岛仔's empty state
         visible: root.tab === "sit"
-        x: root.P(209.5) - width / 2; y: root.P(60)
-        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "久坐提醒未开启"; color: "#ffffff"; font.pixelSize: root.P(12.5); font.weight: Font.DemiBold }
-        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "在设置里打开后，每坐满一段时间提醒你起来走走"; color: root.gRAY; font.pixelSize: root.P(10.5) }
+        x: root.dp(209.5) - width / 2; y: root.dp(60)
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "久坐提醒未开启"; color: "#ffffff"; font.pixelSize: root.dp(12.5); font.weight: Font.DemiBold }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "在设置里打开后，每坐满一段时间提醒你起来走走"; color: root.gRAY; font.pixelSize: root.dp(10.5) }
     }
 }
