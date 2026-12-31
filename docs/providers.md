@@ -94,7 +94,7 @@
 - 会议: 开始前 `meeting_lead_min` (5) 分钟出卡; 事件有 URL, 或地点 / 描述里有会议链接 (Zoom, Meet, Teams, 腾讯会议, 飞书, Webex, 钉钉) 时, 卡的主按钮是「加入会议」(xdg-open)
 - 专注: 番茄 `focus_work_min` / `focus_break_min` (25 / 5); 专注中 `agenda/focus` 是 progress 卡, 收起的黑丸显示计时图标和进度环; 专注结束出卡并自动开始休息, 休息结束再出卡; 状态在 `state_file`, 重启接着算
 - 饮水: `water_enabled` (默认关, 页上点「饮水提醒」开关), `water_goal` 杯, 每 `water_interval_min` 分钟, 只在 `water_from`–`water_to` 之间; 卡上「喝了」记一杯, 页上 +1 和撤销上一杯; 喝够了今天不再响. webx 自己的喝水提醒 (现在是关的) 和这个是两个, 不要都开
-- `agenda/today` 的 `detail`: `day`, `items` (每行 `kind` todo / event / focus, `time`, `end`, `title`, `sub`, `done`, `state` past / now / next / later, `action`), `water`, `focus`, `error` (输入框的错); 动作 `focus-start`, `focus-stop`, `water-drink`, `water-undo`, `water-toggle`, `done:<id>`, `delete:<id>`, `join:<key>`
+- `agenda/today` 的 `detail`: `day`, `items` (每行 `kind` todo / event / focus, `time`, `end`, `title`, `sub`, `done`, `state` past / now / next / later, `startAt` (ms, 页面的「N 分钟后」), `action`), `todosDone` / `todosTotal` (页头的 1/3), `water` (`enabled`, `count`, `goal`, `intervalMin`, `window`, `next` 下次提醒 HH:mm, 达标或时段外为空), `focus` (`phase`, `progress`, `startedAt`, `endsAt`, `until`, `totalMin`, `workMin`, `breakMin`, `rounds`), `error` (输入框的错); `agenda/focus` 的 `detail` 同 `focus`, 专注页和收起胶囊按 `endsAt` 自己倒数 mm:ss (只在显示时每秒走); fixtures 用 `leftSec` / `inMin` 代替绝对时间; 动作 `focus-start`, `focus-stop`, `water-drink`, `water-undo`, `water-toggle`, `done:<id>`, `delete:<id>`, `join:<key>`
 
 ## weather
 

@@ -33,6 +33,7 @@ Item {
                        : root.role !== "trailing" ? icon
                        : root.kind === "media" ? bars
                        : root.kind === "voice" ? level
+                       : root.kind === "progress" && root.card.provider === "agenda" ? focus // the focus run: ring + mm:ss
                        : (root.kind === "progress" || root.kind === "quota") && root.card.progress >= 0 ? ring
                        : root.kind === "approval" || root.kind === "reminder" || root.kind === "otp" ? null // the label says it all
                        : root.card.value ? value : null
@@ -88,6 +89,10 @@ Item {
                 width: Math.max(0, Math.min(implicitWidth, 240, root.maxWidth - 19))
             }
         }
+    }
+    Component {
+        id: focus
+        FocusPill { card: root.card; shown: root.shown }
     }
     Component {
         id: ring

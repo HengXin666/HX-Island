@@ -493,6 +493,8 @@
         "placeholder": "15:00 写周报 · 每天 9:00 站会",
         "error": "",
         "calendarError": "",
+        "todosDone": 1,
+        "todosTotal": 3,
         "items": [
           {
             "id": "e1",
@@ -533,6 +535,7 @@
             "sub": "3 楼会议室",
             "done": false,
             "state": "next",
+            "inMin": 12,
             "action": "join:e2"
           },
           {
@@ -561,12 +564,15 @@
           "count": 3,
           "goal": 8,
           "intervalMin": 40,
-          "window": "09:00–22:00"
+          "window": "09:00–22:00",
+          "next": "15:40"
         },
         "focus": {
           "phase": "work",
           "progress": 0.42,
           "until": "14:25",
+          "leftSec": 872,
+          "totalMin": 25,
           "workMin": 25,
           "breakMin": 5,
           "rounds": 2
@@ -592,7 +598,17 @@
           "icon": "x",
           "style": "plain"
         }
-      ]
+      ],
+      "detail": {
+        "phase": "work",
+        "progress": 0.42,
+        "until": "14:25",
+        "leftSec": 872,
+        "totalMin": 25,
+        "workMin": 25,
+        "breakMin": 5,
+        "rounds": 2
+      }
     },
     {
       "id": "agenda/remind/event:e2",
@@ -602,6 +618,250 @@
       "subtitle": "15:00 – 16:00 · 3 楼会议室",
       "icon": "calendar",
       "value": "会议 15:00",
+      "progress": -1,
+      "active": true,
+      "urgency": 3,
+      "ageSec": 0,
+      "actions": [
+        {
+          "id": "join",
+          "label": "加入会议",
+          "icon": "external-link",
+          "style": "primary"
+        },
+        {
+          "id": "done",
+          "label": "知道了",
+          "icon": "check",
+          "style": "plain"
+        },
+        {
+          "id": "silence",
+          "label": "静音",
+          "icon": "volume-x",
+          "style": "plain"
+        }
+      ]
+    },
+    {
+      "id": "agenda/today-long",
+      "provider": "agenda",
+      "kind": "agenda",
+      "title": "今天",
+      "subtitle": "12月31日 周四 · 6 项待办 · 3 个日程 · 跨年夜也要把事情做完",
+      "icon": "calendar",
+      "value": "16:00 把 HX-Island 的 README 截图墙全部换成新版式",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 600,
+      "actions": [],
+      "detail": {
+        "day": "12月31日 周四",
+        "placeholder": "15:00 写周报 · 每天 9:00 站会",
+        "error": "",
+        "calendarError": "日历 https://caldav.example.com/calendars/hx/work-and-personal-shared/ 同步失败: 连接超时 (已重试 3 次, 15 分钟后再试)",
+        "todosDone": 1,
+        "todosTotal": 7,
+        "items": [
+          {
+            "id": "x1",
+            "kind": "event",
+            "time": "全天",
+            "end": "",
+            "title": "灵动岛 0.4.0 冲刺最后一天，所有分支在今晚十二点之前合入主干",
+            "sub": "",
+            "done": false,
+            "state": "past",
+            "inMin": -1
+          },
+          {
+            "id": "x2",
+            "kind": "todo",
+            "time": "09:30",
+            "title": "给猫铲屎并且换水",
+            "sub": "每天",
+            "done": true,
+            "state": "past",
+            "action": "done:x2"
+          },
+          {
+            "id": "x3",
+            "kind": "event",
+            "time": "14:00",
+            "end": "15:30",
+            "title": "和产品、设计、前端、后端一起过一遍灵动岛 0.4.0 的整体交互与视觉验收清单（第三轮，务必带上录屏）",
+            "sub": "深圳市南山区科技园科苑路 15 号讯美科技广场 3 号楼 21 层大会议室 2108（进门右手边第二间）",
+            "done": false,
+            "state": "now",
+            "action": "join:x3"
+          },
+          {
+            "id": "x4",
+            "kind": "todo",
+            "time": "16:00",
+            "title": "把 HX-Island 的 README 截图墙全部换成 0.4.0 新版式并且补上英文说明和每一张图的标注",
+            "sub": "每周一二三四五（工作日）",
+            "done": false,
+            "state": "next",
+            "action": "done:x4"
+          },
+          {
+            "id": "x5",
+            "kind": "event",
+            "time": "17:00",
+            "end": "17:30",
+            "title": "Weekly sync with the Kubernetes platform infrastructure reliability team",
+            "sub": "Zoom · https 会议链接见邀请",
+            "done": false,
+            "state": "later",
+            "action": "join:x5"
+          },
+          {
+            "id": "x6",
+            "kind": "todo",
+            "time": "18:45",
+            "title": "去楼下快递柜取件 取件码 88888888",
+            "sub": "",
+            "done": false,
+            "state": "later",
+            "action": "done:x6"
+          },
+          {
+            "id": "x7",
+            "kind": "todo",
+            "time": "20:00",
+            "title": "健身：深蹲 5×5、卧推 5×5、硬拉 1×5，然后拉伸二十分钟",
+            "sub": "每周一三五",
+            "done": false,
+            "state": "later",
+            "action": "done:x7"
+          },
+          {
+            "id": "x8",
+            "kind": "todo",
+            "time": "22:30",
+            "title": "读完《深入理解计算机系统》第九章虚拟内存",
+            "sub": "",
+            "done": false,
+            "state": "later",
+            "action": "done:x8"
+          },
+          {
+            "id": "x9",
+            "kind": "todo",
+            "time": "23:59",
+            "title": "写日记",
+            "sub": "每天",
+            "done": false,
+            "state": "later",
+            "action": "done:x9"
+          }
+        ],
+        "water": {
+          "enabled": true,
+          "count": 12,
+          "goal": 12,
+          "intervalMin": 40,
+          "window": "09:00–22:00",
+          "next": ""
+        },
+        "focus": {
+          "phase": "break",
+          "progress": 0.8,
+          "until": "14:55",
+          "leftSec": 59,
+          "totalMin": 5,
+          "workMin": 50,
+          "breakMin": 5,
+          "rounds": 11
+        }
+      }
+    },
+    {
+      "id": "agenda/today-empty",
+      "provider": "agenda",
+      "kind": "agenda",
+      "title": "今天",
+      "subtitle": "1月1日 周五",
+      "icon": "calendar",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 600,
+      "actions": [],
+      "detail": {
+        "day": "1月1日 周五",
+        "placeholder": "15:00 写周报 · 每天 9:00 站会",
+        "error": "",
+        "calendarError": "",
+        "todosDone": 0,
+        "todosTotal": 0,
+        "items": [],
+        "water": {
+          "enabled": false,
+          "count": 0,
+          "goal": 8,
+          "intervalMin": 40,
+          "window": "09:00–22:00",
+          "next": ""
+        },
+        "focus": {
+          "phase": "idle",
+          "progress": -1,
+          "until": "",
+          "workMin": 25,
+          "breakMin": 5,
+          "rounds": 0
+        }
+      }
+    },
+    {
+      "id": "agenda/focus-break",
+      "provider": "agenda",
+      "kind": "progress",
+      "title": "休息中",
+      "subtitle": "到 14:55 · 今天第 11 轮 · 已经专注了九个小时，起来走走",
+      "icon": "timer",
+      "value": "还剩 1 分钟",
+      "progress": 0.8,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 240,
+      "actions": [
+        {
+          "id": "focus-stop",
+          "label": "结束",
+          "icon": "x",
+          "style": "plain"
+        },
+        {
+          "id": "focus-start",
+          "label": "再来一轮",
+          "icon": "timer",
+          "style": "primary"
+        }
+      ],
+      "detail": {
+        "phase": "break",
+        "progress": 0.8,
+        "until": "14:55",
+        "leftSec": 59,
+        "totalMin": 5,
+        "workMin": 50,
+        "breakMin": 5,
+        "rounds": 11
+      }
+    },
+    {
+      "id": "agenda/remind/event:long",
+      "provider": "agenda",
+      "kind": "reminder",
+      "title": "和产品、设计、前端、后端一起过一遍灵动岛 0.4.0 的整体交互与视觉验收清单（第三轮，务必带上录屏）",
+      "subtitle": "14:00 – 15:30 · 深圳市南山区科技园科苑路 15 号讯美科技广场 3 号楼 21 层大会议室 2108（进门右手边第二间）",
+      "icon": "calendar",
+      "value": "会议 14:00 · 产品与设计周会（每两周一次，第 26 次）",
       "progress": -1,
       "active": true,
       "urgency": 3,
@@ -2106,6 +2366,35 @@
       "cards": [
         "hako/capture-long",
         "hako/last"
+      ]
+    },
+    {
+      "name": "agenda-long",
+      "cards": [
+        "agenda/today-long",
+        "agenda/focus-break",
+        "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "agenda-empty",
+      "cards": [
+        "agenda/today-empty",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "focus-break",
+      "cards": [
+        "agenda/focus-break",
+        "agenda/today"
+      ]
+    },
+    {
+      "name": "meeting-long",
+      "cards": [
+        "agenda/remind/event:long",
+        "agenda/today"
       ]
     }
   ]
