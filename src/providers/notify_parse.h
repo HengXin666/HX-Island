@@ -22,7 +22,7 @@ struct Otp {
 // 40 characters from a keyword (验证码 校验码 动态码 确认码 code OTP passcode PIN ...); the closest one wins, a pure
 // number before a mixed one. Prices, years in dates, times and phone numbers are not codes. Markup is ignored
 std::optional<Otp> findOtp(const QString &summary, const QString &body);
-// "482910" -> "4••••0": what previews show instead of the code
+// "482910" -> "4****0": what previews show instead of the code
 QString maskOtp(const QString &code);
 // the text with every occurrence of the code masked
 QString maskIn(const QString &text, const QString &code);

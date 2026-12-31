@@ -134,7 +134,7 @@ ColumnLayout {
                                 text: line.modelData.body || ""
                                 color: Qt.rgba(1, 1, 1, 0.6)
                                 font.pixelSize: Theme.fontSmall
-                                wrapMode: Text.WrapAnywhere
+                                wrapMode: Text.Wrap // CJK breaks anywhere, Latin words stay whole
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
                             }

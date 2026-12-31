@@ -102,8 +102,8 @@ std::optional<Otp> findOtp(const QString &summary, const QString &body) {
 
 QString maskOtp(const QString &code) {
     if (code.size() <= 2)
-        return QString(code.size(), u'•');
-    return code.left(1) + QString(code.size() - 2, u'•') + code.right(1);
+        return QString(code.size(), u'*');
+    return code.left(1) + QString(code.size() - 2, u'*') + code.right(1);
 }
 
 QString maskIn(const QString &text, const QString &code) {

@@ -148,7 +148,7 @@ private slots:
         QCOMPARE(otp.urgency, 2);
         // previews never show the code, even with bodies on
         const auto rows = card(p, "notify/inbox")->items[0].toMap().value("rows").toList();
-        QCOMPARE(rows[0].toMap().value("body").toString(), QString("验证码：4••••0，5分钟内有效"));
+        QCOMPARE(rows[0].toMap().value("body").toString(), QString("验证码：4****0，5分钟内有效"));
         p.activate("notify/otp", "copy"); // no GUI here: through Klipper, which is absent on this bus
         QVERIFY(card(p, "notify/otp")->active);
         QTRY_VERIFY_WITH_TIMEOUT(!card(p, "notify/otp").has_value(), 2000); // hid itself

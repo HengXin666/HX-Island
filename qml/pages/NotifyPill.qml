@@ -14,7 +14,7 @@ Row {
     Row {
         anchors.verticalCenter: parent.verticalCenter
         visible: root.others.length > 0
-        spacing: -5
+        spacing: -3
         Repeater {
             model: root.others
             Rectangle {

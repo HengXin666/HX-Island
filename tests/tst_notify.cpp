@@ -74,9 +74,9 @@ private slots:
     }
 
     void masks() {
-        QCOMPARE(island::maskOtp("482910"), QString("4••••0"));
-        QCOMPARE(island::maskOtp("7741"), QString("7••1"));
-        QCOMPARE(island::maskIn("验证码 482910，勿泄露", "482910"), QString("验证码 4••••0，勿泄露"));
+        QCOMPARE(island::maskOtp("482910"), QString("4****0"));
+        QCOMPARE(island::maskOtp("7741"), QString("7**1"));
+        QCOMPARE(island::maskIn("验证码 482910，勿泄露", "482910"), QString("验证码 4****0，勿泄露"));
         QCOMPARE(island::plainText("<a href=\"x\">Hi</a>&amp;\n  there"), QString("Hi & there"));
     }
 
@@ -161,7 +161,7 @@ private slots:
     }
 
     void otpCardShape() {
-        const Notice from = notice(3, "wechat", 10, "验证码 4••••0");
+        const Notice from = notice(3, "wechat", 10, "验证码 4****0");
         auto c = island::otpCard({"482910"}, from, false);
         QCOMPARE(c.id, QString("notify/otp"));
         QCOMPARE(c.kind, QString("otp"));
