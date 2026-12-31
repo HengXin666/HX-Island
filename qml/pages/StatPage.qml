@@ -61,11 +61,12 @@ ColumnLayout {
                     elide: Text.ElideLeft
                 }
             }
-            RowLayout {
+            Item { // the number, its unit on the same baseline (岛仔: 26 px figure, 11 px "%")
                 Layout.fillWidth: true
-                spacing: 3
+                implicitHeight: num.implicitHeight
                 Text {
-                    Layout.maximumWidth: col.width - unitText.implicitWidth - 3
+                    id: num
+                    width: Math.min(implicitWidth, parent.width - (unitText.visible ? unitText.implicitWidth + 3 : 0))
                     text: tile.number
                     color: tile.number === "–" ? Qt.rgba(1, 1, 1, 0.4) : "#ffffff"
                     font.pixelSize: tile.unit !== "" ? Theme.fontDisplay : Theme.fontStat
@@ -75,14 +76,15 @@ ColumnLayout {
                 }
                 Text {
                     id: unitText
-                    Layout.alignment: Qt.AlignBaseline
                     visible: tile.unit !== ""
+                    anchors.left: num.right
+                    anchors.leftMargin: 3
+                    anchors.baseline: num.baseline
                     text: tile.unit
                     color: Qt.rgba(1, 1, 1, 0.55)
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
                 }
-                Item { Layout.fillWidth: true }
             }
             Rectangle {
                 visible: tile.level >= 0
