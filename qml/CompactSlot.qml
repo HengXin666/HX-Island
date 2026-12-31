@@ -19,6 +19,9 @@ Item {
                                  : kind === "voice" ? "#ff5a5a" : kind === "reminder" ? accent
                                  : kind === "osd" && card.urgency >= 2 ? Theme.warning : "#ffffff"
     readonly property var speed: card ? Island.speeds(card.value) : null
+    property real maxWidth: 1e6 // label: the room the pill leaves it; the words elide past it
+    // label: how wide it would like to be (the pill sizes itself from this, not from the elided width)
+    readonly property real naturalWidth: loader.item ? (loader.item.natural !== undefined ? loader.item.natural : loader.item.implicitWidth) : 0
     implicitWidth: loader.item ? loader.item.implicitWidth : 0
     implicitHeight: 22
 
@@ -68,6 +71,7 @@ Item {
         id: label
         Row {
             spacing: 5
+            readonly property real natural: 14 + spacing + words.implicitWidth
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 name: Island.liveGlyph(root.card)
@@ -75,13 +79,15 @@ Item {
                 color: root.kind === "media" ? root.accent : root.tint
             }
             Text {
+                id: words
                 anchors.verticalCenter: parent.verticalCenter
                 text: Island.liveLabel(root.card)
                 color: root.kind === "approval" || root.kind === "osd" ? root.tint : "#ffffff"
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
-                width: Math.min(implicitWidth, 160)
+                maximumLineCount: 1
+                width: Math.max(0, Math.min(implicitWidth, 240, root.maxWidth - 19))
             }
         }
     }

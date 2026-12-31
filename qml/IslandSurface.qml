@@ -254,8 +254,9 @@ Item {
     Timer { id: menuLeaveTimer; interval: 1200; onTriggered: menu.close() }
     onShownChanged: if (shown !== "expanded" && menu.opened) menu.close()
 
-    readonly property int compactW: Math.max(120, Math.min(360, 10 + lead.implicitWidth + 8 + label.implicitWidth
-                                                           + (trail.implicitWidth > 0 ? 12 + trail.implicitWidth : 0) + 16))
+    // as wide as what it says, 120..340: the label takes what the face and the live part leave, and elides
+    readonly property int compactW: Math.max(120, Math.min(340, 7 + lead.implicitWidth + 8 + label.naturalWidth
+                                                           + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
     readonly property int hintW: hintRow.implicitWidth + 26
     readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : weatherPill ? Math.max(104, idleWeather.implicitWidth + 28) : 104
     readonly property int idleH: pinned.length ? pillH : 26
@@ -308,7 +309,7 @@ Item {
         targetWidth: root.bigShape ? 420 : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: root.bigShape ? 34 : root.shown === "drop" ? 26 : targetHeight / 2
+        radius: root.bigShape ? 32 : root.shown === "drop" ? 26 : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 
@@ -322,20 +323,7 @@ Item {
             spacing: 6
             Repeater {
                 model: root.pinned
-                Item {
-                    required property var modelData
-                    width: 20; height: 20
-                    Image { anchors.fill: parent; visible: modelData.iconSource !== ""; source: modelData.iconSource; sourceSize: Qt.size(40, 40); fillMode: Image.PreserveAspectFit }
-                    BrandIcon { anchors.fill: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("brand:"); brand: modelData.look.slice(6); size: 18; colored: true }
-                    Icon { anchors.centerIn: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("glyph:"); name: modelData.look.slice(6); size: 17; color: "#ffffff" }
-                    Rectangle { // no icon draws: the initial, as in the drawer
-                        anchors.fill: parent; radius: 10
-                        visible: modelData.iconSource === "" && modelData.look === ""
-                        color: Qt.rgba(1, 1, 1, 0.16)
-                        Text { anchors.centerIn: parent; text: modelData.initial || ""; textFormat: Text.PlainText; color: "#ffffff"; font.pixelSize: 11; font.weight: Font.DemiBold }
-                    }
-                    TapHandler { onTapped: root.tray.activate(modelData.key, 0, 0) }
-                }
+                PinnedTrayIcon { required property var modelData; item: modelData; onActivated: key => root.tray.activate(key, 0, 0) }
             }
         }
         Row { // idle (alwaysShowPill): the weather, when weather.pill is set
@@ -359,9 +347,10 @@ Item {
             CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: Qt.rgba(1, 1, 1, 0.85); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
         }
-        Item { // compact: face / art, the activity's glyph + short label, its live part
+        Item { // compact: face / art, the activity's glyph + short label, its live part; never drawn past the pill
             id: compact
             anchors.fill: parent
+            clip: true
             visible: root.shown === "compact" && !root.closing
             onVisibleChanged: if (visible) root.fadeIn(compact)
             CompactSlot { id: lead; x: 7; anchors.verticalCenter: parent.verticalCenter; card: root.main; role: "leading" }
@@ -369,10 +358,11 @@ Item {
                 id: label
                 anchors.left: lead.right; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter
                 card: root.main; role: "label"
+                maxWidth: root.compactW - 7 - lead.implicitWidth - 8 - (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) - 12
             }
             CompactSlot {
                 id: trail
-                anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                 card: root.main; role: "trailing"; audio: root.audio; palette: root.palette; shown: compact.visible
             }
         }
