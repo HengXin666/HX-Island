@@ -39,7 +39,7 @@ private slots:
     void compactDefaultsToLiveActivities() {
         // the pill never idles on a stat (webx 在线/总数, pxy nodes): only live activities, Apple's priority
         const auto def = island::Config::fromJson("{}");
-        QCOMPARE(def.compact, QStringList({"approval", "voice", "reminder", "media", "progress"}));
+        QCOMPARE(def.compact, QStringList({"approval", "otp", "voice", "reminder", "media", "progress", "notify"}));
         QVERIFY(!def.compact.contains("stat"));
         QVERIFY(!def.compact.contains("proxy"));
         const auto over = island::Config::fromJson("{\"compact\":[\"media\",\"stat\"]}");
@@ -58,7 +58,7 @@ private slots:
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), 10);
+        QCOMPARE(hub->providers().size(), 11);
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);

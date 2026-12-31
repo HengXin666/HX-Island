@@ -1,6 +1,7 @@
 // CardIcon: a card's `icon` on the black island: a picture (file:, qrc: album art) as a rounded image, a remote one
 // (http:) as a plain image, "hx:face" as the island's mascot face (assets/face-128.png, round with alpha),
-// "app:<name>" as an application's own icon from the icon theme (image://appicon, src/ui/app_icon_provider.h), else
+// "app:<name>" as an application's own icon from the icon theme (image://appicon, src/ui/app_icon_provider.h),
+// "brand:<slug>" as HX-UI-Qt's mark of that product in its own colour (HxBrands, e.g. brand:telegram), else
 // a Lucide glyph in `tint` (white by default). No background behind a glyph.
 // `icon` may list fallbacks after "|" (Island.glyph adds the provider's glyph): the first one that can be drawn is
 // used, so an app icon missing from the theme or a glyph name outside the bundled set falls back instead of drawing
@@ -29,6 +30,11 @@ Item {
                     return c
                 continue
             }
+            if (c.startsWith("brand:")) {
+                if (HxBrands.has(c.slice(6)))
+                    return c
+                continue
+            }
             if (Icons.path(c) !== "")
                 return c
         }
@@ -39,7 +45,8 @@ Item {
     readonly property bool face: chosen === "hx:face"
     readonly property bool mic: chosen === "hx:mic"
     readonly property bool app: chosen.startsWith("app:")
-    readonly property bool picture: local || remote || face || app
+    readonly property bool brand: chosen.startsWith("brand:")
+    readonly property bool picture: local || remote || face || app || brand
     readonly property bool drawable: chosen !== ""
     implicitWidth: drawable ? size : 0
     implicitHeight: size
@@ -80,6 +87,11 @@ Item {
             smooth: true
             mipmap: false
         }
+    }
+    Loader {
+        active: root.brand
+        anchors.centerIn: parent
+        sourceComponent: BrandIcon { brand: root.chosen.slice(6); colored: true; size: Math.round(root.size * 0.86) }
     }
     Loader {
         active: root.mic

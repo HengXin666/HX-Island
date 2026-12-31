@@ -406,6 +406,50 @@
       "actions": []
     },
     {
+      "id": "notify/inbox",
+      "provider": "notify",
+      "kind": "notify",
+      "title": "微信",
+      "subtitle": "妈妈",
+      "icon": "app:wechat|brand:wechat",
+      "value": "7",
+      "urgency": 1,
+      "app": "wechat",
+      "ageSec": 40,
+      "items": [
+        {"app": "wechat", "name": "微信", "icon": "app:wechat|brand:wechat", "unread": 3, "rows": [
+          {"summary": "妈妈", "body": "", "ageSec": 40},
+          {"summary": "HXLoLi 开发群", "body": "", "ageSec": 300},
+          {"summary": "文件传输助手", "body": "", "ageSec": 1500}]},
+        {"app": "qq", "name": "QQ", "icon": "app:qq|brand:qq", "unread": 2, "rows": [
+          {"summary": "小唐", "body": "", "ageSec": 180},
+          {"summary": "Q 群管家", "body": "", "ageSec": 2400}]},
+        {"app": "org.telegram.desktop", "name": "Telegram", "icon": "app:org.telegram.desktop|brand:telegram", "unread": 1,
+          "rows": [{"summary": "Hengxin", "body": "", "ageSec": 620}]},
+        {"app": "thunderbird", "name": "Thunderbird", "icon": "app:thunderbird", "unread": 1, "rows": [
+          {"summary": "GitHub · [HX-Island] PR #38 merged", "body": "", "ageSec": 3700}]}
+      ],
+      "actions": [
+        {"id": "clear", "label": "全部已读", "icon": "check", "style": "plain"}
+      ]
+    },
+    {
+      "id": "notify/otp",
+      "provider": "notify",
+      "kind": "otp",
+      "title": "微信",
+      "subtitle": "【腾讯云】验证码：4••••0，5 分钟内有效，请勿泄露",
+      "icon": "app:wechat|brand:wechat",
+      "value": "482910",
+      "urgency": 2,
+      "app": "wechat",
+      "ageSec": 4,
+      "actions": [
+        {"id": "dismiss", "label": "关闭", "icon": "x", "style": "plain"},
+        {"id": "copy", "label": "复制", "icon": "copy", "style": "primary"}
+      ]
+    },
+    {
       "id": "net/total",
       "provider": "net",
       "kind": "stat",
@@ -746,6 +790,22 @@
         "mpris/mpv",
         "pxy/proxy",
         "webx/services"
+      ]
+    },
+    {
+      "name": "notify",
+      "cards": [
+        "notify/inbox",
+        "pxy/proxy",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "otp",
+      "cards": [
+        "notify/otp",
+        "notify/inbox",
+        "mpris/hxloli_studio"
       ]
     },
     {

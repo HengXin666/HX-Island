@@ -1,7 +1,7 @@
 // island.js: how a card maps onto the island (which page and compact elements it uses), shared by the views.
 .pragma library
 
-// media | voice | proxy | approval | reminder | progress | agenda | weather | stat
+// media | voice | proxy | approval | reminder | progress | agenda | weather | notify | otp | stat
 function template(c) {
     if (!c)
         return ""
@@ -11,7 +11,7 @@ function template(c) {
         return "proxy"
     if (c.kind === "video")
         return "media" // the same page and pill as a song, with a film glyph and no light (video())
-    return ["media", "approval", "reminder", "progress", "agenda", "weather"].indexOf(c.kind) >= 0 ? c.kind : "stat"
+    return ["media", "approval", "reminder", "progress", "agenda", "weather", "notify", "otp"].indexOf(c.kind) >= 0 ? c.kind : "stat"
 }
 
 // a media card that plays a video rather than a song (mpris: media_kind.cpp)
@@ -46,6 +46,7 @@ const providerGlyph = {
     "hako": "hard-drive",
     "mpris": "music",
     "net": "arrow-up-down",
+    "notify": "bell",
     "pxy": "globe",
     "webx": "server",
     "hx-tokei": "clock",
@@ -88,6 +89,8 @@ function glyph(c) {
 function lead(c) {
     if (c && template(c) === "voice")
         return mic // voice is the mic + its level, nothing else (no words travel with it)
+    if (c && (template(c) === "notify" || template(c) === "otp") && c.icon)
+        return c.icon + "|" + face // the app the notification is from
     return c && template(c) === "media" && picture(c.icon) ? c.icon : face
 }
 
@@ -99,6 +102,8 @@ function liveGlyph(c) {
     case "reminder": return c.icon && !picture(c.icon) ? c.icon : "bell" // webx: bell; weather: umbrella
     case "voice": return ""
     case "progress": return c.icon === "timer" ? "timer" : "loader-circle" // the focus run is a timer
+    case "otp": return "key"
+    case "notify": return "inbox"
     default: return c && c.icon && !picture(c.icon) ? c.icon : "activity"
     }
 }
@@ -112,12 +117,20 @@ function liveLabel(c) {
     case "reminder": return c.title || "提醒"
     case "voice": return ""
     case "progress": return c.title || "进行中"
+    case "otp": return "验证码 " + maskOtp(c.value)
+    case "notify": return c.title || "通知" // the count is the trailing part
     default: return c.value || c.title || ""
     }
 }
 
+// "482910" -> "4••••0": a verification code wherever it is only previewed (= notify_parse maskOtp)
+function maskOtp(code) {
+    const s = String(code || "")
+    return s.length <= 2 ? "•".repeat(s.length) : s[0] + "•".repeat(s.length - 2) + s[s.length - 1]
+}
+
 // the pill's default priority (= islandcore Config::defaultCompact(), config.json "compact")
-const compactDefault = ["approval", "voice", "reminder", "media", "progress"]
+const compactDefault = ["approval", "otp", "voice", "reminder", "media", "progress", "notify"]
 
 // Where a card ranks in the collapsed pill: its index in `kinds` while it is a live, time-sensitive activity, else -1.
 // approval waiting (urgency >= 2), recording, reminder firing, song playing, job running. Kinds a user adds to
@@ -139,7 +152,7 @@ function inFront(c, front) {
     if (!c || !front || !front.length || c.urgency >= 3)
         return false
     const t = template(c)
-    if (t === "approval" || t === "reminder" || t === "voice")
+    if (t === "approval" || t === "reminder" || t === "voice" || t === "otp")
         return false
     const mine = appNames(c.app)
     for (let i = 0; i < front.length; ++i) {
@@ -166,6 +179,7 @@ function liveRank(c, kinds, front) {
     case "reminder": return c.urgency >= 3 || c.active ? i : -1
     case "media": return c.active ? i : -1
     case "progress": return c.active ? i : -1
+    case "otp": return i // shown until it is copied away or hides itself
     default: return c.urgency >= 1 ? i : -1
     }
 }

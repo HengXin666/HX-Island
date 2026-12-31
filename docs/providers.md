@@ -18,6 +18,7 @@
 | net | `net/total` stat (物理网卡合计 ↑/↓) | 无 | 每秒读一次 `/proc/net/dev`; 收起即停, 卡片也消失 (不显示过时的速率) |
 | agenda | `agenda/today` agenda (今天的页), `agenda/focus` progress (专注时), `agenda/remind/<id>` reminder | 下一个到点的单次定时器 (待办, 会前, 专注结束, 饮水); todos.json 与日历文件 / 目录的 inotify (250 ms 合并); 专注时进度环的单次步进 (阶段的 1/120, 5 到 60 s); 本地零点一次; logind PrepareForSleep(false) | 刷新时间线的「现在 / 下一个」; 配了 CalDAV 时读一次 (两次至少隔 15 min) |
 | weather | `weather/now` weather, `weather/rain` reminder | 下雨提醒的单次定时器 (到点出卡, 雨开始一小时后收卡) | 展开时读一次 Open-Meteo (两次至少隔 15 min, 失败按 15, 30, 60 min, 2 h 退避) |
+| notify | `notify/inbox` notify (按应用的未读), `notify/otp` otp (验证码) | 监视连接上的 Notify 调用, 通知服务的回复与 NotificationClosed / ActionInvoked; 通知服务换主人 (NameOwnerChanged); 验证码卡的单次隐藏定时器 | - |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 
@@ -101,6 +102,17 @@
 - 下雨提醒 `weather/rain`: 每次读到预报 (以及启动时 3 h 内的缓存) 在逐小时预报里找 12 h 内第一个降水概率 >= `rain_threshold` (50 %) 且有雨雪的小时; 现在已经在下就不提醒. 只挂一个单次定时器, 在开始前 `rain_lead_min` (60 min) 出卡 (已经不到 60 min 就马上出), 雨开始一小时后同一个定时器收卡. kind reminder, active, urgency 1: 收起的岛显示伞和「14:00 前后有雨」, 不自动展开, 不出声; 「知道了」关掉, 同一场雨之后不再提醒
 - `pill: true`: 提示小黑丸 (和 `alwaysShowPill` 的空闲小黑丸) 在时间旁显示天气图标和温度, 用的是缓存里的值, 不为它联网
 
+## notify
+
+- 只读: 自己开一条 libdbus 私有连接, 调 `org.freedesktop.DBus.Monitoring.BecomeMonitor` 变成监视者, 之后不再发任何消息, 不占名字; KDE (plasmashell) 照常当通知服务, 岛不替换它也不改它的设置. QtDBus 的连接不能做监视者 (它会替收到的调用回错误, 总线就把监视者踢掉), 所以只这里直接用 libdbus (`dbus-1`)
+- 匹配: 所有 `Notify` 调用; 通知服务主人 (`GetNameOwner org.freedesktop.Notifications`, 之后 NameOwnerChanged 时重建监视连接) 发出的方法回复 (拿到它给的 id) 和 `NotificationClosed`, `ActionInvoked` 信号
+- 应用: `desktop-entry` 提示, 没有时按发送者进程 (`GetConnectionUnixProcessID`, 与 Plasma 同一做法) 找 desktop entry; 名字取 `x-kde-display-appname` > desktop entry 的 Name > app_name; 图标取 desktop entry 的 Icon (`app:<名字>` 或文件路径) > app_icon; `transient` 的通知 (音量之类) 和 `ignore` 里的应用不算
+- 已读: 用户在 Plasma 里关掉或点了它 (NotificationClosed 原因 2, ActionInvoked), 应用自己撤回 (原因 3, QQ 看过会话就撤), 或在岛上点了那个应用 / 全部已读; 只是弹窗超时 (原因 1) 仍算未读. 每个应用最多记 99 条
+- 卡片 `notify/inbox` (kind notify, urgency 1): 最新那个应用的图标和名字, value 是总未读, `items` 是每个应用 `{app, name, icon, unread, rows}`, rows 是最近 3 条 `{id, summary, body, at}`; body 默认为空 (`show_body: true` 才给), 验证码在 summary / body 里一律打码 (`4••••0`)
+- 点一个应用: 它最新一条带 `default` 动作的通知走 Plasma 的 `org.kde.NotificationManager.InvokeAction(id, "default")` (应用自己打开对应会话); 没有这个动作或不是 Plasma 时按 desktop entry 启动 (`kioclient exec` / `gio launch` / `gtk-launch`, 单实例应用会把已有窗口叫出来); 之后这个应用记为已读. Wayland 下应用拿不到激活令牌时 KWin 可能只让任务栏闪一下
+- 验证码: summary + body 里离关键字 (验证码 校验码 动态码 确认码 code OTP passcode PIN ...) 40 个字以内的 4 到 8 位数字, 或带数字的大写字母数字串; 价格, 日期里的年份, 时间, 手机号不算. 出 `notify/otp` (kind otp, urgency 2, value 是完整的码), 动作 `copy` (复制) 和 `dismiss`; `otp_hide_s` 秒 (默认 60, 可设 30 / 300) 后自己消失. 复制: 岛进程里用 QClipboard (点击刚发生, Wayland 允许设剪贴板), 带 `x-kde-passwordManagerHint: secret` 不进 Klipper 历史; 没有 GUI 时走 Klipper `setClipboardContents`
+- 收起的岛: 验证码排在授权之后 (`key` 图标, 「验证码 4••••0」), 未读排在最后 (应用图标, 应用名, 未读数); 验证码卡即使那个应用在前台也弹出
+
 ## 配置 `~/.config/hx-island/config.json`
 
 文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
@@ -109,8 +121,8 @@
 
 ```json
 {
-  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "weather"],
-  "compact": ["approval", "voice", "reminder", "media", "progress"],
+  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify"],
+  "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "notify"],
   "providers": {
     "mpris": {"enabled": true},
     "pxy": {"enabled": true, "ports": [19090, 19390], "app": "~/Apps/HX-Pxy.AppImage"},
@@ -124,9 +136,10 @@
                "state_file": "$XDG_STATE_HOME/hx-island/agenda.json", "ics": ["$XDG_CONFIG_HOME/hx-island/calendars"],
                "caldav_url": "", "caldav_credentials_file": "$XDG_CONFIG_HOME/hx-island/caldav-credentials",
                "caldav_min_gap_min": 15, "meeting_lead_min": 5, "focus_work_min": 25, "focus_break_min": 5,
-               "water_enabled": false, "water_goal": 8, "water_interval_min": 40, "water_from": "09:00", "water_to": "22:00"}
+               "water_enabled": false, "water_goal": 8, "water_interval_min": 40, "water_from": "09:00", "water_to": "22:00"},
     "weather": {"enabled": true, "city": "", "pill": false, "min_gap_ms": 900000, "rain_threshold": 50, "rain_lead_min": 60,
-                "cache_file": "$XDG_CACHE_HOME/hx-island/weather.json"}
+                "cache_file": "$XDG_CACHE_HOME/hx-island/weather.json"},
+    "notify": {"enabled": true, "show_body": false, "otp_hide_s": 60, "ignore": []}
   }
 }
 ```

@@ -56,6 +56,9 @@ QJsonObject defaultSections() {
                                         {QStringLiteral("rain_threshold"), 50},
                                         {QStringLiteral("rain_lead_min"), 60},
                                         {QStringLiteral("cache_file"), QStringLiteral("$XDG_CACHE_HOME/hx-island/weather.json")}})},
+        {QStringLiteral("notify"), on({{QStringLiteral("show_body"), false},
+                                       {QStringLiteral("otp_hide_s"), 60},
+                                       {QStringLiteral("ignore"), QJsonArray{}}})},
     };
 }
 
@@ -88,9 +91,10 @@ QString Config::defaultPath() {
 
 QStringList Config::defaultCompact() {
     // Apple's priority: an approval waiting on the user, the live recording, a reminder firing, what is playing,
-    // a running job. Stats and toggles (pxy nodes, webx 在线/总数, hako, top) are never idle pill content
-    return {QStringLiteral("approval"), QStringLiteral("voice"), QStringLiteral("reminder"), QStringLiteral("media"),
-            QStringLiteral("progress")};
+    // a running job, then unread notifications; a verification code right after the approval. Stats and toggles
+    // (pxy nodes, webx 在线/总数, hako, top) are never idle pill content
+    return {QStringLiteral("approval"), QStringLiteral("otp"),      QStringLiteral("voice"),  QStringLiteral("reminder"),
+            QStringLiteral("media"),    QStringLiteral("progress"), QStringLiteral("notify")};
 }
 
 Config Config::defaults() {
@@ -98,7 +102,7 @@ Config Config::defaults() {
     // live-activity sources first; order only breaks ties after urgency and updatedAt
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
                QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda"),
-               QStringLiteral("weather")};
+               QStringLiteral("weather"), QStringLiteral("notify")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;

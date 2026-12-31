@@ -8,6 +8,7 @@
 #include "../providers/hako_provider.h"
 #include "../providers/mpris_provider.h"
 #include "../providers/net_provider.h"
+#include "../providers/notify_provider.h"
 #include "../providers/pxy_provider.h"
 #include "../providers/top_provider.h"
 #include "../providers/voice_provider.h"
@@ -39,6 +40,8 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new AgendaProvider(cfg, parent);
     if (id == QLatin1String("weather"))
         return new WeatherProvider(cfg, parent);
+    if (id == QLatin1String("notify"))
+        return new NotifyProvider(cfg, parent);
     return nullptr;
 }
 
