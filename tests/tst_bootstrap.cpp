@@ -20,6 +20,7 @@ private slots:
         QVERIFY(m_home.isValid());
         qputenv("XDG_CONFIG_HOME", m_home.filePath("config").toUtf8());
         qputenv("XDG_STATE_HOME", m_home.filePath("state").toUtf8());
+        qputenv("XDG_CACHE_HOME", m_home.filePath("cache").toUtf8());
         qputenv("XDG_RUNTIME_DIR", m_home.path().toUtf8());
     }
 
@@ -51,11 +52,13 @@ private slots:
         QJsonObject providers{{"pxy", QJsonObject{{"ports", QJsonArray{1}}}},
                               {"webx", QJsonObject{{"url", "http://127.0.0.1:1"}}},
                               {"hako", QJsonObject{{"command", "/nonexistent/hako"}}},
-                              {"top", QJsonObject{{"command", "/nonexistent/hx-top"}}}};
+                              {"top", QJsonObject{{"command", "/nonexistent/hx-top"}}},
+                              {"weather", QJsonObject{{"forecast_url", "http://127.0.0.1:1/forecast"},
+                                                      {"ip_urls", QJsonArray{"http://127.0.0.1:1/ip"}}}}};
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), 9);
+        QCOMPARE(hub->providers().size(), 10);
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);

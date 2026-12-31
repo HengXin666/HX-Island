@@ -21,6 +21,9 @@ island_test(tst_tray)
 target_compile_definitions(tst_tray PRIVATE ISLAND_TEST_ICON="${CMAKE_CURRENT_SOURCE_DIR}/../assets/hx-island.png")
 island_test(tst_mpris)
 island_test(tst_net)
+# weather: fixture replies, next rain, cache, the provider against a loopback fake web
+island_test(tst_weather)
+target_compile_definitions(tst_weather PRIVATE WEATHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/weather")
 
 # the agenda: todo recurrence and the field's parser, .ics reading (tests/fixtures/agenda), the provider end to end
 foreach(t tst_agenda tst_ics tst_agenda_provider)

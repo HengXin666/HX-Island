@@ -99,6 +99,11 @@ Item {
     // the pages: PageFocus keeps this list fixed while the island is open (new activity waits for the next opening)
     readonly property list<string> pageIds: pager.order
     readonly property var pinned: tray ? tray.pinned : []
+    // config.json weather.pill: the cached weather (glyph + temperature) beside the hint's clock and in the idle pill
+    readonly property var weatherPill: {
+        const c = cardById["weather/now"]
+        return c && c.detail && c.detail.pill && c.value ? c : null
+    }
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
     readonly property string shown: forcedState !== "" ? forcedState : focusCard ? "focus"
@@ -235,7 +240,7 @@ Item {
     readonly property int compactW: Math.max(120, Math.min(360, 10 + lead.implicitWidth + 8 + label.implicitWidth
                                                            + (trail.implicitWidth > 0 ? 12 + trail.implicitWidth : 0) + 16))
     readonly property int hintW: hintRow.implicitWidth + 26
-    readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : 104
+    readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : weatherPill ? Math.max(104, idleWeather.implicitWidth + 28) : 104
     readonly property int idleH: pinned.length ? pillH : 26
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
@@ -310,6 +315,14 @@ Item {
                 }
             }
         }
+        Row { // idle (alwaysShowPill): the weather, when weather.pill is set
+            id: idleWeather
+            visible: root.shown === "idle" && root.pinned.length === 0 && !!root.weatherPill
+            anchors.centerIn: parent
+            spacing: 5
+            CardIcon { icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+        }
         Row { // hint: what this is, when nothing is live
             id: hintRow
             visible: root.shown === "hint" && !root.closing
@@ -320,6 +333,8 @@ Item {
             CardIcon { icon: Island.face; size: 22; anchors.verticalCenter: parent.verticalCenter }
             Text { text: "灵动岛"; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Text { text: root.hintTime; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+            CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: Qt.rgba(1, 1, 1, 0.85); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
         }
         Item { // compact: face / art, the activity's glyph + short label, its live part
             id: compact

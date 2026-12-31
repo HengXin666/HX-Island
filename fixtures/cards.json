@@ -580,6 +580,77 @@
           "style": "plain"
         }
       ]
+    },
+    {
+      "id": "weather/now",
+      "provider": "weather",
+      "kind": "weather",
+      "title": "上海",
+      "subtitle": "多云 · 体感 7° · 湿度 82%",
+      "icon": "cloud-sun",
+      "value": "9°",
+      "urgency": 0,
+      "ageSec": 420,
+      "detail": {
+        "place": "上海",
+        "failed": false,
+        "pill": true,
+        "now": {"temp": 9, "feels": 7, "humidity": 82, "wind": 11, "windDir": 45, "windText": "东北风", "code": 2, "icon": "cloud-sun", "text": "多云"},
+        "sunrise": 1798699920000,
+        "sunset": 1798736460000,
+        "days": [
+          {"date": 1798718400000, "max": 12, "min": 4, "code": 2, "icon": "cloud-sun", "text": "多云", "rain": 10},
+          {"date": 1798804800000, "max": 9, "min": 3, "code": 61, "icon": "cloud-rain", "text": "小雨", "rain": 70},
+          {"date": 1798891200000, "max": 6, "min": -1, "code": 3, "icon": "cloud", "text": "阴", "rain": 20},
+          {"date": 1798977600000, "max": 7, "min": -2, "code": 0, "icon": "sun", "text": "晴", "rain": 0},
+          {"date": 1799064000000, "max": 9, "min": 0, "code": 1, "icon": "cloud-sun", "text": "晴间多云", "rain": 0},
+          {"date": 1799150400000, "max": 8, "min": 2, "code": 80, "icon": "cloud-rain", "text": "小阵雨", "rain": 40},
+          {"date": 1799236800000, "max": 10, "min": 3, "code": 2, "icon": "cloud-sun", "text": "多云", "rain": 10}
+        ]
+      }
+    },
+    {
+      "id": "weather/cached",
+      "provider": "weather",
+      "kind": "weather",
+      "title": "上海",
+      "subtitle": "多云 · 体感 7° · 湿度 82%",
+      "icon": "cloud-sun",
+      "value": "9°",
+      "urgency": 0,
+      "ageSec": 7300,
+      "detail": {
+        "place": "上海",
+        "failed": true,
+        "pill": false,
+        "now": {"temp": 9, "feels": 7, "humidity": 82, "wind": 11, "windDir": 45, "windText": "东北风", "code": 2, "icon": "cloud-sun", "text": "多云"},
+        "sunrise": 1798699920000,
+        "sunset": 1798736460000,
+        "days": [
+          {"date": 1798718400000, "max": 12, "min": 4, "code": 2, "icon": "cloud-sun", "text": "多云", "rain": 10},
+          {"date": 1798804800000, "max": 9, "min": 3, "code": 61, "icon": "cloud-rain", "text": "小雨", "rain": 70},
+          {"date": 1798891200000, "max": 6, "min": -1, "code": 3, "icon": "cloud", "text": "阴", "rain": 20},
+          {"date": 1798977600000, "max": 7, "min": -2, "code": 0, "icon": "sun", "text": "晴", "rain": 0},
+          {"date": 1799064000000, "max": 9, "min": 0, "code": 1, "icon": "cloud-sun", "text": "晴间多云", "rain": 0},
+          {"date": 1799150400000, "max": 8, "min": 2, "code": 80, "icon": "cloud-rain", "text": "小阵雨", "rain": 40},
+          {"date": 1799236800000, "max": 10, "min": 3, "code": 2, "icon": "cloud-sun", "text": "多云", "rain": 10}
+        ]
+      }
+    },
+    {
+      "id": "weather/rain",
+      "provider": "weather",
+      "kind": "reminder",
+      "title": "14:00 前后有雨",
+      "subtitle": "小雨 · 降水概率 80% · 出门记得带伞",
+      "icon": "umbrella",
+      "value": "天气",
+      "active": true,
+      "urgency": 1,
+      "ageSec": 5,
+      "actions": [
+        {"id": "dismiss", "label": "知道了", "icon": "check", "style": "primary"}
+      ]
     }
   ],
   "scenes": [
@@ -712,6 +783,9 @@
         "agenda/today",
         "mpris/hxloli_studio"
       ]
-    }
+    },
+    {"name": "weather", "cards": ["weather/now", "hako/last", "webx/services"]},
+    {"name": "weather-stale", "cards": ["weather/cached", "hako/last"]},
+    {"name": "rain", "cards": ["weather/rain", "weather/now", "pxy/proxy"]}
   ]
 }

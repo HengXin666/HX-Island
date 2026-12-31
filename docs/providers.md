@@ -17,6 +17,7 @@
 | dbus | `dbus:<name>/<id>`, `dbus:push/<id>` | NameOwnerChanged, 各 APP 的 `Changed`, 方法调用 Register / Push; Push 卡片的 ttl 单次定时器 | - |
 | net | `net/total` stat (物理网卡合计 ↑/↓) | 无 | 每秒读一次 `/proc/net/dev`; 收起即停, 卡片也消失 (不显示过时的速率) |
 | agenda | `agenda/today` agenda (今天的页), `agenda/focus` progress (专注时), `agenda/remind/<id>` reminder | 下一个到点的单次定时器 (待办, 会前, 专注结束, 饮水); todos.json 与日历文件 / 目录的 inotify (250 ms 合并); 专注时进度环的单次步进 (阶段的 1/120, 5 到 60 s); 本地零点一次; logind PrepareForSleep(false) | 刷新时间线的「现在 / 下一个」; 配了 CalDAV 时读一次 (两次至少隔 15 min) |
+| weather | `weather/now` weather, `weather/rain` reminder | 下雨提醒的单次定时器 (到点出卡, 雨开始一小时后收卡) | 展开时读一次 Open-Meteo (两次至少隔 15 min, 失败按 15, 30, 60 min, 2 h 退避) |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 
@@ -90,6 +91,16 @@
 - 饮水: `water_enabled` (默认关, 页上点「饮水提醒」开关), `water_goal` 杯, 每 `water_interval_min` 分钟, 只在 `water_from`–`water_to` 之间; 卡上「喝了」记一杯, 页上 +1 和撤销上一杯; 喝够了今天不再响. webx 自己的喝水提醒 (现在是关的) 和这个是两个, 不要都开
 - `agenda/today` 的 `detail`: `day`, `items` (每行 `kind` todo / event / focus, `time`, `end`, `title`, `sub`, `done`, `state` past / now / next / later, `action`), `water`, `focus`, `error` (输入框的错); 动作 `focus-start`, `focus-stop`, `water-drink`, `water-undo`, `water-toggle`, `done:<id>`, `delete:<id>`, `join:<key>`
 
+## weather
+
+- 地点: `city` 写了就用 Open-Meteo 地理编码 (`language=zh`, 中文城市名可以) 取第一条; 没写按 IP 定位, 先 `ipwho.is` 再 `free.freeipapi.com`, IP 地点 6 h 内不再查. 走普通的 Qt 网络 (系统代理 / TUN 照常生效), 所以开着 hx-pxy TUN 时 IP 定位得到的是出口所在地, 这时写 `city`
+- 预报: 一次 `GET /v1/forecast` (`timeformat=unixtime`, `timezone=auto`): current 温度, 体感, 湿度, 风速风向, WMO 天气码, 是否白天; daily 七天的最高最低, 天气码, 最大降水概率, 日出日落; hourly 未来 24 h 的降水概率, 降水量, 天气码
+- 只在展开时读 (与 top 一样, 启动时不读); 两次至少隔 `min_gap_ms` (15 min); 失败 (断网, 超时 10 s, Open-Meteo 的 `{"error": true}` 如每日限额) 后间隔按 15, 30, 60 min 翻倍, 最多 2 h; 成功清零
+- 缓存 `$XDG_CACHE_HOME/hx-island/weather.json`: 地点和 Open-Meteo 原样的回复, 带读取时刻; 启动时只读缓存出卡 (不联网), 页面写「几点更新」, 上次读失败时标出来. 换了 `city` 时旧缓存照显示, 第一次展开马上重读
+- 卡片 `weather/now`: kind `weather`, urgency 0 (只在展开里), value 温度, icon 天气图标 (HX-UI-Qt 的 Lucide 天气图标), `detail` 见 contract.md
+- 下雨提醒 `weather/rain`: 每次读到预报 (以及启动时 3 h 内的缓存) 在逐小时预报里找 12 h 内第一个降水概率 >= `rain_threshold` (50 %) 且有雨雪的小时; 现在已经在下就不提醒. 只挂一个单次定时器, 在开始前 `rain_lead_min` (60 min) 出卡 (已经不到 60 min 就马上出), 雨开始一小时后同一个定时器收卡. kind reminder, active, urgency 1: 收起的岛显示伞和「14:00 前后有雨」, 不自动展开, 不出声; 「知道了」关掉, 同一场雨之后不再提醒
+- `pill: true`: 提示小黑丸 (和 `alwaysShowPill` 的空闲小黑丸) 在时间旁显示天气图标和温度, 用的是缓存里的值, 不为它联网
+
 ## 配置 `~/.config/hx-island/config.json`
 
 文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
@@ -98,7 +109,7 @@
 
 ```json
 {
-  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top"],
+  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "weather"],
   "compact": ["approval", "voice", "reminder", "media", "progress"],
   "providers": {
     "mpris": {"enabled": true},
@@ -114,6 +125,8 @@
                "caldav_url": "", "caldav_credentials_file": "$XDG_CONFIG_HOME/hx-island/caldav-credentials",
                "caldav_min_gap_min": 15, "meeting_lead_min": 5, "focus_work_min": 25, "focus_break_min": 5,
                "water_enabled": false, "water_goal": 8, "water_interval_min": 40, "water_from": "09:00", "water_to": "22:00"}
+    "weather": {"enabled": true, "city": "", "pill": false, "min_gap_ms": 900000, "rain_threshold": 50, "rain_lead_min": 60,
+                "cache_file": "$XDG_CACHE_HOME/hx-island/weather.json"}
   }
 }
 ```
