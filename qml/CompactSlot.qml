@@ -36,6 +36,7 @@ Item {
                        : root.kind === "progress" && root.card.provider === "agenda" ? focus // the focus run: ring + mm:ss
                        : (root.kind === "progress" || root.kind === "quota") && root.card.progress >= 0 ? ring
                        : root.kind === "approval" || root.kind === "reminder" || root.kind === "otp" ? null // the label says it all
+                       : root.kind === "notify" ? notifyPill
                        : root.card.value ? value : null
     }
     Component {
@@ -93,6 +94,10 @@ Item {
     Component {
         id: focus
         FocusPill { card: root.card; shown: root.shown }
+    }
+    Component {
+        id: notifyPill
+        NotifyPill { card: root.card }
     }
     Component {
         id: ring

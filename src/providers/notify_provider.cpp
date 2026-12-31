@@ -170,7 +170,7 @@ void NotifyProvider::onReplied(const QString &caller, quint32 serial, quint32 id
     p.notice.id = id;
     m_book.add(p.notice, p.replaces);
     if (p.otp) {
-        m_otp = otpCard(*p.otp, p.notice, false);
+        m_otp = otpCard(*p.otp, p.notice, false, m_settings.otpHideMs / 1000);
         m_otpHide.start(m_settings.otpHideMs);
     }
     emit cardsChanged();
@@ -257,7 +257,7 @@ void NotifyProvider::copyOtp() {
     from.icon = m_otp->icon;
     from.app = m_otp->app;
     from.at = m_otp->updatedAt;
-    m_otp = otpCard({code}, from, true);
+    m_otp = otpCard({code}, from, true, m_settings.otpHideMs / 1000);
     emit cardsChanged();
 }
 

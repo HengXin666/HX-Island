@@ -81,6 +81,6 @@ private:
 // empty unless showBody). No card when nothing is unread
 std::optional<Card> inboxCard(const NoticeBook &book, bool showBody, int rows = 3);
 // The 复制 card (notify/otp, kind otp): the code as value, the app as title, urgency 2; active once copied
-Card otpCard(const Otp &otp, const Notice &from, bool copied);
+Card otpCard(const Otp &otp, const Notice &from, bool copied, int hideSec = 0);
 
 } // namespace island

@@ -208,6 +208,7 @@ std::optional<Card> inboxCard(const NoticeBook &book, bool showBody, int rows) {
     c.app = top.desktopEntry.isEmpty() ? top.app : top.desktopEntry;
     c.updatedAt = top.latest();
     c.actions = {{QStringLiteral("clear"), QStringLiteral("全部已读"), QStringLiteral("check"), QStringLiteral("plain")}};
+    c.detail = {{QStringLiteral("bodyHidden"), !showBody}}; // the page says so instead of showing empty rows
     for (const AppGroup &g : groups) {
         QVariantList list;
         for (const Notice &n : g.notices.mid(0, rows))
@@ -224,7 +225,7 @@ std::optional<Card> inboxCard(const NoticeBook &book, bool showBody, int rows) {
     return c;
 }
 
-Card otpCard(const Otp &otp, const Notice &from, bool copied) {
+Card otpCard(const Otp &otp, const Notice &from, bool copied, int hideSec) {
     Card c;
     c.id = QStringLiteral("notify/otp");
     c.provider = QStringLiteral("notify");
@@ -237,6 +238,8 @@ Card otpCard(const Otp &otp, const Notice &from, bool copied) {
     c.urgency = 2;
     c.app = from.desktopEntry.isEmpty() ? from.app : from.desktopEntry;
     c.updatedAt = from.at;
+    if (hideSec > 0)
+        c.detail = {{QStringLiteral("hideSec"), hideSec}}; // the page counts down from updatedAt
     c.actions = {{QStringLiteral("dismiss"), QStringLiteral("关闭"), QStringLiteral("x"), QStringLiteral("plain")},
                  {QStringLiteral("copy"), copied ? QStringLiteral("已复制") : QStringLiteral("复制"), QStringLiteral("copy"),
                   QStringLiteral("primary")}};
