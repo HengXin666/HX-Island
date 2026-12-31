@@ -4,12 +4,14 @@
 #include <QQmlEngine>
 
 #include "../providers/agenda_provider.h"
+#include "../providers/clip_provider.h"
 #include "../providers/dbus_provider.h"
 #include "../providers/hako_provider.h"
 #include "../providers/mpris_provider.h"
 #include "../providers/net_provider.h"
 #include "../providers/notify_provider.h"
 #include "../providers/pxy_provider.h"
+#include "../providers/shelf_provider.h"
 #include "../providers/top_provider.h"
 #include "../providers/voice_provider.h"
 #include "../providers/weather_provider.h"
@@ -42,6 +44,10 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new WeatherProvider(cfg, parent);
     if (id == QLatin1String("notify"))
         return new NotifyProvider(cfg, parent);
+    if (id == QLatin1String("shelf"))
+        return new ShelfProvider(cfg, parent);
+    if (id == QLatin1String("clip"))
+        return new ClipProvider(cfg, parent);
     return nullptr;
 }
 

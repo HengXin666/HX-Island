@@ -53,7 +53,8 @@ struct Card {
     // a provider's own page data beyond the fields above (agenda: the day's timeline, water and focus; weather: now,
     // today and the days ahead; contract.md), display only; empty = none
     QVariantMap detail;
-    // a list page's rows (notify: per app {app, name, icon, unread, rows}), display only; empty = none
+    // a list page's rows, each a map the provider documents (docs/providers.md): notify per app {app, name, icon,
+    // unread, rows}; shelf files; clip texts. Display only; empty = none
     QVariantList items;
 
     bool operator==(const Card &) const = default;

@@ -19,6 +19,8 @@
 | agenda | `agenda/today` agenda (今天的页), `agenda/focus` progress (专注时), `agenda/remind/<id>` reminder | 下一个到点的单次定时器 (待办, 会前, 专注结束, 饮水); todos.json 与日历文件 / 目录的 inotify (250 ms 合并); 专注时进度环的单次步进 (阶段的 1/120, 5 到 60 s); 本地零点一次; logind PrepareForSleep(false) | 刷新时间线的「现在 / 下一个」; 配了 CalDAV 时读一次 (两次至少隔 15 min) |
 | weather | `weather/now` weather, `weather/rain` reminder | 下雨提醒的单次定时器 (到点出卡, 雨开始一小时后收卡) | 展开时读一次 Open-Meteo (两次至少隔 15 min, 失败按 15, 30, 60 min, 2 h 退避) |
 | notify | `notify/inbox` notify (按应用的未读), `notify/otp` otp (验证码) | 监视连接上的 Notify 调用, 通知服务的回复与 NotificationClosed / ActionInvoked; 通知服务换主人 (NameOwnerChanged); 验证码卡的单次隐藏定时器 | - |
+| shelf | `shelf/files` shelf (有文件时才有) | 无 (只在拖入, 点按时动) | 展开时查一次每个文件还在不在 |
+| clip | `clip/history` clip (Klipper 在或有固定时) | Klipper `clipboardHistoryUpdated` 只置脏标记; 服务出现 / 消失 (NameOwnerChanged) | 展开时若脏就读一次 `getClipboardHistoryMenu` |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 
@@ -113,6 +115,22 @@
 - 验证码: summary + body 里离关键字 (验证码 校验码 动态码 确认码 code OTP passcode PIN ...) 40 个字以内的 4 到 8 位数字, 或带数字的大写字母数字串; 价格, 日期里的年份, 时间, 手机号不算. 出 `notify/otp` (kind otp, urgency 2, value 是完整的码), 动作 `copy` (复制) 和 `dismiss`; `otp_hide_s` 秒 (默认 60, 可设 30 / 300) 后自己消失. 复制: 岛进程里用 QClipboard (点击刚发生, Wayland 允许设剪贴板), 带 `x-kde-passwordManagerHint: secret` 不进 Klipper 历史; 没有 GUI 时走 Klipper `setClipboardContents`
 - 收起的岛: 验证码排在授权之后 (`key` 图标, 「验证码 4••••0」), 未读排在最后 (应用图标, 应用名, 未读数); 验证码卡即使那个应用在前台也弹出
 
+## shelf
+
+- 把文件拖到屏幕顶边中间 (岛空闲时那条 160x4 的热区, 或岛本身) 岛就长成投放目标「松手放进置物架」, 松手后打开置物架页. 只存路径 (`$XDG_DATA_HOME/hx-island/shelf.json`, 0600), 不复制文件; 同一个文件再拖进来只是挪到最上面
+- 页面: 点一下选中, 双击打开; 每行 打开 (`QDesktopServices`), 在文件管理器中显示 (`org.freedesktop.FileManager1.ShowItems`, Dolphin 选中它), 移除 (只删引用, 文件不动). 选中几个后拖出去, 一起作为 `text/uri-list` 给别的 APP; 拖出时岛不收起
+- 文件被移走或删了: 下次展开时那行变灰, 写「已不在原处」, 不能打开和拖出, 只能移除
+- 收起的黑丸默认不显示置物架; 想看件数就把 `shelf` 加进 `compact` (如 `["approval", "voice", "reminder", "media", "progress", "shelf"]`), 有文件时显示「置物架 N 个文件」
+- 动作: `add:<text/uri-list>`, `open:` `reveal:` `remove:` 后面每行一个路径 (只认已在置物架上的), `clear`; 置物架空着时没有卡片, `Hub.activate("shelf/files", "add:...")` 照样送到 shelf provider (卡片 id 的 `/` 前就是 provider)
+
+## clip
+
+- 读 KDE Klipper (`org.kde.klipper` `/klipper` `org.kde.klipper.klipper`): `getClipboardHistoryMenu` 新的在前, 取前 `limit` (默认 30) 条文字; 空白, 图片条目 (Klipper 写成「▨ 宽x高 ...」) 和重复的跳过
+- 点一行: `setClipboardContents(全文)`, Klipper 把它放回剪贴板并挪到历史最上面; 行上显示「已复制」1.4 s
+- 固定: 存在岛这边 (`$XDG_DATA_HOME/hx-island/clip-pins.json`, 0600, 最多 20 条, 存全文), 排在最前; Klipper 清了历史或没在运行也还在
+- 密码: 带 `x-kde-passwordManagerHint: secret` 的复制 (KeePassXC, Bitwarden 等) Klipper 自己就不进历史; 岛在能读到剪贴板时 (QClipboard dataChanged) 再记下它的摘要, 同样的文字不列出
+- 「保持展开」(置物架页和剪贴板页右上): 开着时指针离开岛也不收起, 方便拖到别的窗口或对照着复制; 每次展开重置
+
 ## 配置 `~/.config/hx-island/config.json`
 
 文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
@@ -139,7 +157,9 @@
                "water_enabled": false, "water_goal": 8, "water_interval_min": 40, "water_from": "09:00", "water_to": "22:00"},
     "weather": {"enabled": true, "city": "", "pill": false, "min_gap_ms": 900000, "rain_threshold": 50, "rain_lead_min": 60,
                 "cache_file": "$XDG_CACHE_HOME/hx-island/weather.json"},
-    "notify": {"enabled": true, "show_body": false, "otp_hide_s": 60, "ignore": []}
+    "notify": {"enabled": true, "show_body": false, "otp_hide_s": 60, "ignore": []},
+    "shelf": {"enabled": true, "file": "$XDG_DATA_HOME/hx-island/shelf.json"},
+    "clip": {"enabled": true, "limit": 30, "pins_file": "$XDG_DATA_HOME/hx-island/clip-pins.json"}
   }
 }
 ```

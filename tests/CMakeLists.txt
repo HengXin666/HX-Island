@@ -35,6 +35,8 @@ endforeach()
 island_test(tst_notify)
 # the notify monitor against a private dbus-daemon and a fake notification server (skipped without dbus-daemon)
 island_test(tst_notify_bus)
+island_test(tst_shelf)
+island_test(tst_clip)
 
 # every icon draws (providers, fixtures, fallbacks) and the app icon provider
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
