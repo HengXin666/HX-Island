@@ -134,10 +134,10 @@ function liveLabel(c) {
     }
 }
 
-// "482910" -> "4••••0": a verification code wherever it is only previewed (= notify_parse maskOtp)
+// "482910" -> "4****0": a verification code wherever it is only previewed (= notify_parse maskOtp)
 function maskOtp(code) {
     const s = String(code || "")
-    return s.length <= 2 ? "•".repeat(s.length) : s[0] + "•".repeat(s.length - 2) + s[s.length - 1]
+    return s.length <= 2 ? "*".repeat(s.length) : s[0] + "*".repeat(s.length - 2) + s[s.length - 1]
 }
 
 // the system notice to show in the pill right now (the osd provider keeps one card, gone after a moment), or null

@@ -112,10 +112,10 @@
 - 匹配: 所有 `Notify` 调用; 通知服务主人 (`GetNameOwner org.freedesktop.Notifications`, 之后 NameOwnerChanged 时重建监视连接) 发出的方法回复 (拿到它给的 id) 和 `NotificationClosed`, `ActionInvoked` 信号
 - 应用: `desktop-entry` 提示, 没有时按发送者进程 (`GetConnectionUnixProcessID`, 与 Plasma 同一做法) 找 desktop entry; 名字取 `x-kde-display-appname` > desktop entry 的 Name > app_name; 图标取 desktop entry 的 Icon (`app:<名字>` 或文件路径) > app_icon; `transient` 的通知 (音量之类) 和 `ignore` 里的应用不算
 - 已读: 用户在 Plasma 里关掉或点了它 (NotificationClosed 原因 2, ActionInvoked), 应用自己撤回 (原因 3, QQ 看过会话就撤), 或在岛上点了那个应用 / 全部已读; 只是弹窗超时 (原因 1) 仍算未读. 每个应用最多记 99 条
-- 卡片 `notify/inbox` (kind notify, urgency 1): 最新那个应用的图标和名字, value 是总未读, `items` 是每个应用 `{app, name, icon, unread, rows}`, rows 是最近 3 条 `{id, summary, body, at}`; body 默认为空 (`show_body: true` 才给), 验证码在 summary / body 里一律打码 (`4••••0`)
+- 卡片 `notify/inbox` (kind notify, urgency 1): 最新那个应用的图标和名字, value 是总未读, `items` 是每个应用 `{app, name, icon, unread, rows}`, rows 是最近 3 条 `{id, summary, body, at}`; body 默认为空 (`show_body: true` 才给), 验证码在 summary / body 里一律打码 (`4****0`); `detail.bodyHidden` 为真时页头写「正文已隐藏」
 - 点一个应用: 它最新一条带 `default` 动作的通知走 Plasma 的 `org.kde.NotificationManager.InvokeAction(id, "default")` (应用自己打开对应会话); 没有这个动作或不是 Plasma 时按 desktop entry 启动 (`kioclient exec` / `gio launch` / `gtk-launch`, 单实例应用会把已有窗口叫出来); 之后这个应用记为已读. Wayland 下应用拿不到激活令牌时 KWin 可能只让任务栏闪一下
-- 验证码: summary + body 里离关键字 (验证码 校验码 动态码 确认码 code OTP passcode PIN ...) 40 个字以内的 4 到 8 位数字, 或带数字的大写字母数字串; 价格, 日期里的年份, 时间, 手机号不算. 出 `notify/otp` (kind otp, urgency 2, value 是完整的码), 动作 `copy` (复制) 和 `dismiss`; `otp_hide_s` 秒 (默认 60, 可设 30 / 300) 后自己消失. 复制: 岛进程里用 QClipboard (点击刚发生, Wayland 允许设剪贴板), 带 `x-kde-passwordManagerHint: secret` 不进 Klipper 历史; 没有 GUI 时走 Klipper `setClipboardContents`
-- 收起的岛: 验证码排在授权之后 (`key` 图标, 「验证码 4••••0」), 未读排在最后 (应用图标, 应用名, 未读数); 验证码卡即使那个应用在前台也弹出
+- 验证码: summary + body 里离关键字 (验证码 校验码 动态码 确认码 code OTP passcode PIN ...) 40 个字以内的 4 到 8 位数字, 或带数字的大写字母数字串; 价格, 日期里的年份, 时间, 手机号不算. 出 `notify/otp` (kind otp, urgency 2, value 是完整的码), 动作 `copy` (复制) 和 `dismiss`; `otp_hide_s` 秒 (默认 60, 可设 30 / 300) 后自己消失, `detail.hideSec` 带上这个秒数, 页面从 updatedAt 倒数「N 秒后隐藏」 (只在页面在屏上时每秒走一次). 复制: 岛进程里用 QClipboard (点击刚发生, Wayland 允许设剪贴板), 带 `x-kde-passwordManagerHint: secret` 不进 Klipper 历史; 没有 GUI 时走 Klipper `setClipboardContents`
+- 收起的岛: 验证码排在授权之后 (`key` 图标, 「验证码 4****0」), 未读排在最后 (应用图标, 应用名, 未读数); 验证码卡即使那个应用在前台也弹出
 
 ## shelf
 

@@ -117,6 +117,13 @@ Rectangle {
         { scene: "notify", state: "expanded", page: "notify/inbox", h: 460, name: "expanded-notify" },
         { scene: "otp", state: "compact", h: 130, name: "compact-otp" },
         { scene: "otp", state: "expanded", page: "notify/otp", h: 330, name: "expanded-otp" },
+        // overflow stress: 108 unread over 6 apps, long group / app names, long Chinese bodies, an 8-character code
+        { scene: "notify-stress", state: "compact", h: 130, name: "compact-notify-stress" },
+        { scene: "notify-stress", state: "expanded", page: "notify/stress", h: 520, name: "expanded-notify-stress" },
+        { scene: "notify-body", state: "expanded", page: "notify/stress-body", h: 560, name: "expanded-notify-body" },
+        { scene: "otp-stress", state: "compact", h: 130, name: "compact-otp-stress" },
+        { scene: "otp-stress", state: "expanded", page: "notify/otp-stress", h: 400, name: "expanded-otp-stress" },
+        { scene: "notify-stress", state: "expanded", page: "notify/stress", h: 520, name: "light-expanded-notify-stress", light: true },
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 360, name: "expanded-shelf" },
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 400, name: "shelf-selected", select: 2 },
         { scene: "shelf", state: "expanded", page: "clip/history", h: 400, name: "expanded-clip" },

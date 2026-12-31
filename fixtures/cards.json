@@ -417,6 +417,7 @@
       "urgency": 1,
       "app": "wechat",
       "ageSec": 40,
+      "detail": {"bodyHidden": true},
       "items": [
         {"app": "wechat", "name": "微信", "icon": "app:wechat|brand:wechat", "unread": 3, "rows": [
           {"summary": "妈妈", "body": "", "ageSec": 40},
@@ -439,15 +440,232 @@
       "provider": "notify",
       "kind": "otp",
       "title": "微信",
-      "subtitle": "【腾讯云】验证码：4••••0，5 分钟内有效，请勿泄露",
+      "subtitle": "【腾讯云】验证码：4****0，5 分钟内有效，请勿泄露",
       "icon": "app:wechat|brand:wechat",
       "value": "482910",
       "urgency": 2,
       "app": "wechat",
       "ageSec": 4,
+      "detail": {"hideSec": 60},
       "actions": [
         {"id": "dismiss", "label": "关闭", "icon": "x", "style": "plain"},
         {"id": "copy", "label": "复制", "icon": "copy", "style": "primary"}
+      ]
+    },
+    {
+      "id": "notify/stress",
+      "provider": "notify",
+      "kind": "notify",
+      "title": "微信（工作号 · HXLoLi 二次元开发与设计协作）",
+      "subtitle": "HXLoLi 二次元开发与设计协作超长群名称测试群（2027 新年版）",
+      "icon": "app:wechat|brand:wechat",
+      "value": "108",
+      "urgency": 1,
+      "app": "wechat",
+      "ageSec": 20,
+      "detail": {
+        "bodyHidden": true
+      },
+      "items": [
+        {
+          "app": "wechat",
+          "name": "微信（工作号 · HXLoLi 二次元开发与设计协作）",
+          "icon": "app:wechat|brand:wechat",
+          "unread": 99,
+          "rows": [
+            {
+              "summary": "HXLoLi 二次元开发与设计协作超长群名称测试群（2027 新年版）· 恒心：@所有人 今晚八点开会",
+              "body": "",
+              "ageSec": 20
+            },
+            {
+              "summary": "妈妈",
+              "body": "",
+              "ageSec": 310
+            },
+            {
+              "summary": "文件传输助手",
+              "body": "",
+              "ageSec": 1500
+            }
+          ]
+        },
+        {
+          "app": "qq",
+          "name": "QQ",
+          "icon": "app:qq|brand:qq",
+          "unread": 4,
+          "rows": [
+            {
+              "summary": "小唐的灵动岛岛仔用户交流与反馈群（官方）",
+              "body": "",
+              "ageSec": 200
+            },
+            {
+              "summary": "Q 群管家",
+              "body": "",
+              "ageSec": 4000
+            }
+          ]
+        },
+        {
+          "app": "org.telegram.desktop",
+          "name": "Telegram Desktop",
+          "icon": "app:org.telegram.desktop|brand:telegram",
+          "unread": 2,
+          "rows": [
+            {
+              "summary": "Hengxin",
+              "body": "",
+              "ageSec": 620
+            }
+          ]
+        },
+        {
+          "app": "thunderbird",
+          "name": "Thunderbird Daily 邮件与新闻组客户端（夜间构建版）",
+          "icon": "app:thunderbird",
+          "unread": 1,
+          "rows": [
+            {
+              "summary": "GitHub · [HX-Island] PR #60 restyle(notify): 通知与验证码页对标岛仔",
+              "body": "",
+              "ageSec": 3700
+            }
+          ]
+        },
+        {
+          "app": "discord",
+          "name": "Discord",
+          "icon": "app:discord|brand:discord",
+          "unread": 1,
+          "rows": [
+            {
+              "summary": "#general",
+              "body": "",
+              "ageSec": 5000
+            }
+          ]
+        },
+        {
+          "app": "steam",
+          "name": "Steam",
+          "icon": "app:steam|brand:steam",
+          "unread": 1,
+          "rows": [
+            {
+              "summary": "冬季特卖",
+              "body": "",
+              "ageSec": 7000
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "clear",
+          "label": "全部已读",
+          "icon": "check",
+          "style": "plain"
+        }
+      ]
+    },
+    {
+      "id": "notify/stress-body",
+      "provider": "notify",
+      "kind": "notify",
+      "title": "微信",
+      "subtitle": "HXLoLi 开发群",
+      "icon": "app:wechat|brand:wechat",
+      "value": "12",
+      "urgency": 1,
+      "app": "wechat",
+      "ageSec": 30,
+      "detail": {
+        "bodyHidden": false
+      },
+      "items": [
+        {
+          "app": "wechat",
+          "name": "微信",
+          "icon": "app:wechat|brand:wechat",
+          "unread": 9,
+          "rows": [
+            {
+              "summary": "HXLoLi 二次元开发与设计协作超长群名称测试群（2027 新年版）",
+              "body": "恒心：今晚八点在二号会议室开会，讨论灵动岛 0.3.1 的样式重做：通知分组卡、验证码大卡、收起胶囊的未读徽章，以及长中文正文在 2 倍缩放下是否溢出。请大家提前看一下 #54 和 #60 的截图，带上电脑。",
+              "ageSec": 30
+            },
+            {
+              "summary": "妈妈",
+              "body": "天冷了记得多穿点，周末回家吃饭吗？给你炖了排骨汤，还有你最爱吃的糖醋里脊和红烧肉，别忘了带上次借的那本书。",
+              "ageSec": 900
+            }
+          ]
+        },
+        {
+          "app": "qq",
+          "name": "QQ",
+          "icon": "app:qq|brand:qq",
+          "unread": 2,
+          "rows": [
+            {
+              "summary": "小唐",
+              "body": "岛仔 0.6 发了，验证码卡改成点一下就复制，你们那边 KDE 版也可以抄一下这个交互。",
+              "ageSec": 200
+            }
+          ]
+        },
+        {
+          "app": "thunderbird",
+          "name": "Thunderbird",
+          "icon": "app:thunderbird",
+          "unread": 1,
+          "rows": [
+            {
+              "summary": "GitHub",
+              "body": "[HX-Island] CI run failed: island-shots",
+              "ageSec": 4000
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "clear",
+          "label": "全部已读",
+          "icon": "check",
+          "style": "plain"
+        }
+      ]
+    },
+    {
+      "id": "notify/otp-stress",
+      "provider": "notify",
+      "kind": "otp",
+      "title": "中国工商银行手机银行企业版客户端（测试环境）",
+      "subtitle": "【中国工商银行】您正在进行网上银行登录操作，动态验证码 A******Z，10 分钟内有效。如非本人操作请立即致电 95588，切勿将验证码告知他人，工作人员不会向您索取。",
+      "icon": "app:icbc",
+      "value": "A7K9X2QZ",
+      "urgency": 2,
+      "app": "icbc",
+      "ageSec": 12,
+      "detail": {
+        "hideSec": 300
+      },
+      "actions": [
+        {
+          "id": "dismiss",
+          "label": "关闭",
+          "icon": "x",
+          "style": "plain"
+        },
+        {
+          "id": "copy",
+          "label": "复制",
+          "icon": "copy",
+          "style": "primary"
+        }
       ]
     },
     {
@@ -2132,6 +2350,28 @@
         "notify/otp",
         "notify/inbox",
         "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "notify-stress",
+      "cards": [
+        "notify/stress",
+        "pxy/proxy",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "notify-body",
+      "cards": [
+        "notify/stress-body",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "otp-stress",
+      "cards": [
+        "notify/otp-stress",
+        "notify/stress"
       ]
     },
     {
