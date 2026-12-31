@@ -1,5 +1,7 @@
 #include "ui/page_focus.h"
 
+#include <algorithm>
+
 #include <QDateTime>
 #include <QSettings>
 
@@ -9,8 +11,11 @@ void PageSelection::sync(const QList<PageEntry> &cards, const QStringList &extra
     m_cards = cards;
     m_extra = extra;
     m_rank.clear();
-    for (const auto &c : cards)
+    m_slot.clear();
+    for (const auto &c : cards) {
         m_rank.insert(c.id, c.rank);
+        m_slot.insert(c.id, c.slot);
+    }
     if (!m_open)
         reorder();
     settle(now);
@@ -28,6 +33,10 @@ void PageSelection::reorder() {
     for (const auto &id : std::as_const(m_extra))
         if (!order.contains(id))
             order.append(id);
+    // 岛仔's page order (daozai src/model.rs:575 page_order): by slot, extras (the tray) last, arrival breaks ties
+    std::stable_sort(order.begin(), order.end(), [this](const QString &a, const QString &b) {
+        return m_slot.value(a, 1000) < m_slot.value(b, 1000);
+    });
     m_order = order;
 }
 
@@ -173,7 +182,8 @@ void PageFocus::sync(const QVariantList &cards, const QStringList &extra) {
     entries.reserve(cards.size());
     for (const auto &v : cards) {
         const QVariantMap m = v.toMap();
-        entries.append({m.value(QStringLiteral("id")).toString(), m.value(QStringLiteral("rank"), -1).toInt()});
+        entries.append({m.value(QStringLiteral("id")).toString(), m.value(QStringLiteral("rank"), -1).toInt(),
+                        m.value(QStringLiteral("slot"), 99).toInt()});
     }
     m_cards = entries;
     m_extra = extra;

@@ -93,8 +93,8 @@ Item {
         return m
     }
     // re-evaluated when a card's kind, activity or urgency changes, not only when rows come and go
-    readonly property var pagerInput: cards.filter(c => Island.template(c) !== "osd")
-                                           .map(c => ({ id: c.id, rank: Island.liveRank(c, compactKinds, frontApps) }))
+    // every 岛仔 page in its order (island.js pagerEntries): cards plus card-less pages, so each page shows its empty state
+    readonly property var pagerInput: Island.pagerEntries(cards, compactKinds, frontApps)
     onPagerInputChanged: pager.sync(pagerInput, tray ? ["tray"] : [])
     readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
@@ -340,7 +340,7 @@ Item {
             visible: root.shown === "idle" && root.pinned.length === 0
             anchors.centerIn: parent
             spacing: 5
-            Text { text: root.clockNow; color: "#ffffff"; font.pixelSize: 15.5; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; rightPadding: Dz.RESIDENT_GAP - 5 } // PILL_CLOCK 15.5 (daozai src/theme.rs:65)
+            Text { text: root.clockNow; color: "#ffffff"; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; rightPadding: Dz.RESIDENT_GAP - 5 } // PILL_CLOCK 15.5 (daozai src/theme.rs:65)
             CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
         }

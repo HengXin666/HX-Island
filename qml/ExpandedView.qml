@@ -29,11 +29,45 @@ Item {
     // the pointer leaves (IslandSurface.held). Reset each time the island opens
     property bool keepOpen: false
     property bool dragging: false
-    // the page ring in 岛仔's default order (island.js daozaiPages), stable for pages of the same slot
-    readonly property var ring: pageIds.map((id, i) => ({ id: id, i: i, r: id === "tray" ? 98 : Island.daozaiIndex(cardById[id] || null) }))
-                                       .sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.id)
-    readonly property int index: Math.max(0, ring.indexOf(pageId))
+    // the page ring: one entry per 岛仔 page in its default order (island.js daozaiPages; PageFocus sorts the same way),
+    // a card-less page ("dz:<key>") shows its empty state; several cards on one page (邮箱 inbox + code, 置物架 shelf +
+    // clips) are one page led by its primary card; 系统性能/工作台 stay off (daozai src/model.rs:575)
+    function slotFor(id) { return Island.slotOf(id, cardById[id] || null) }
+    readonly property var ring: {
+        const bySlot = {}, out = []
+        for (const id of pageIds) {
+            const s = slotFor(id)
+            if (s < 99 && !Island.pageOn(s))
+                continue
+            if (s >= 98) { out.push({ id: id, s: s }); continue }
+            const c = cardById[id] || null, prim = Island.primaryKind(s)
+            if (bySlot[s] === undefined) { bySlot[s] = out.length; out.push({ id: id, s: s }) }
+            else if (prim !== "" && c && Island.template(c) === prim) out[bySlot[s]].id = id
+            else if (out[bySlot[s]].id.indexOf("dz:") === 0) out[bySlot[s]].id = id
+        }
+        return out.sort((a, b) => a.s - b.s).map(x => x.id)
+    }
+    // pageId may be a secondary card of a page (the code card of 邮箱): it shows that page
+    readonly property int index: {
+        const i = ring.indexOf(pageId)
+        if (i >= 0) return i
+        const s = slotFor(pageId)
+        return Math.max(0, s < 98 ? ring.findIndex(id => slotFor(id) === s) : 0)
+    }
     readonly property string shownId: focusCard ? "focus" : index < ring.length ? ring[index] : ""
+    readonly property int shownSlot: focusCard ? 99 : slotFor(shownId)
+    // the other cards on the shown page, by template (otp for 邮箱, clip for 置物架)
+    function sideCard(kind) {
+        for (const id of pageIds) {
+            const c = cardById[id]
+            if (c && Island.template(c) === kind)
+                return c
+        }
+        return null
+    }
+    readonly property var otpCard: shownSlot === 5 ? sideCard("otp") : null
+    readonly property var clipCard: shownSlot === 3 ? sideCard("clip") : null
+    readonly property var shelfCard: shownSlot === 3 ? sideCard("shelf") : null
     // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
     // drop to null and back between the card leaving and PageFocus moving to another page
     readonly property var liveCard: cardById[shownId] || null
@@ -44,7 +78,7 @@ Item {
     property string heldKind: ""
     onLiveKindChanged: if (liveKind !== "") heldKind = liveKind
     readonly property string kind: shownId === "" ? "" : liveKind || heldKind
-    readonly property bool multi: !focusCard && pageIds.length > 1
+    readonly property bool multi: !focusCard && ring.length > 1
     signal pageRequested(string id)
     signal pinRequested(string id) // toggles: the pinned page unpins
     signal act(var card, string actionId)
@@ -126,12 +160,21 @@ Item {
     readonly property var headerActions: pageItem && pageItem.headerActions !== undefined ? pageItem.headerActions : null
     Row { // title: x 15, baseline 25, 14.5 Bold, two colours, gap 1.5 (daozai src/app.rs:6151,6180)
         z: 3
-        visible: !root.focusCard && root.pageTitle !== ""
+        visible: !root.focusCard && root.pageTitle !== "" && !titleLoader.active
         x: 15; y: 25 - titleA.ascent
         spacing: 1.5
-        Text { id: titleA; readonly property real ascent: fm.ascent; text: root.pageTitle; color: "#ffffff"; font.pixelSize: 14.5; font.weight: Font.Bold
+        Text { id: titleA; readonly property real ascent: fm.ascent; text: root.pageTitle; color: "#ffffff"; font.pointSize: 14.5 * 0.75; /* 14.5 px at 96 dpi: pixelSize is int */ font.weight: Font.Bold
                FontMetrics { id: fm; font: titleA.font } }
         Text { text: root.pageTitleAccent; color: root.pageTitleAccentColor; font: titleA.font }
+    }
+    // a page that puts its own control at the title spot (置物架 | 剪贴板 pill, daozai src/pages.rs:800) gives headerTitle
+    readonly property var headerTitle: pageItem && pageItem.headerTitle !== undefined ? pageItem.headerTitle : null
+    Loader {
+        id: titleLoader
+        z: 3
+        x: 15; y: 18 - (item ? item.height / 2 : 0)
+        active: !root.focusCard && root.headerTitle !== null && typeof root.headerTitle === "object" && root.headerTitle.createObject !== undefined
+        sourceComponent: active ? root.headerTitle : null
     }
     Row { // centre: date (11, #D2D2D6) + clock (12.5 Bold), baseline 22.5, clamped to x 155..300 (daozai src/app.rs:5708-5750)
         id: dateClock
@@ -143,7 +186,7 @@ Item {
         FontMetrics { id: dateFm; font.pixelSize: 11 }
         Text { text: (root.now.getMonth() + 1) + "月" + root.now.getDate() + "日 " + root.weekdays[root.now.getDay()]
                color: "#d2d2d6"; font.pixelSize: 11; anchors.baseline: clockText.baseline }
-        Text { id: clockText; text: Qt.formatTime(root.now, "hh:mm"); color: "#ffffff"; font.pixelSize: 12.5; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+        Text { id: clockText; text: Qt.formatTime(root.now, "hh:mm"); color: "#ffffff"; font.pointSize: 12.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 } }
     }
     Loader { // page header actions (the 300–380 band), when the page gives them as a Component
         z: 3
@@ -152,6 +195,36 @@ Item {
         sourceComponent: active && root.headerActions.createObject !== undefined ? root.headerActions : null
         anchors.right: parent.right; anchors.rightMargin: 39
         y: 18 - (item ? item.height / 2 : 0)
+    }
+    signal settingsRequested(string page) // the gear opens this page's settings tab (daozai src/app.rs:6010-6030)
+    Rectangle { // gear: circle centre (394, 18), r 13, hover white α24, glyph scale 0.8 GRAY → WHITE (daozai src/app.rs:6010)
+        z: 3
+        visible: !root.focusCard
+        x: 394 - 13; y: 18 - 13; width: 26; height: 26; radius: 13
+        color: gearHover.hovered ? Qt.rgba(1, 1, 1, 24 / 255) : "transparent"
+        Icon { anchors.centerIn: parent; name: "settings"; size: 16; color: gearHover.hovered ? "#ffffff" : Dz.GRAY }
+        HoverHandler { id: gearHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { margin: 1; onTapped: root.settingsRequested(root.shownSlot < 98 ? Island.daozaiPages[root.shownSlot].key : "") }
+    }
+    // playing music on another page: the playback bars at (367, 18), click → 音乐 (daozai src/app.rs:5799-5805)
+    readonly property string playingId: {
+        for (const id of pageIds) {
+            const c = cardById[id]
+            if (c && Island.template(c) === "media" && c.active)
+                return id
+        }
+        return ""
+    }
+    Row {
+        z: 3
+        visible: !root.focusCard && root.playingId !== "" && root.shownSlot !== 0 && !(root.headerActions && root.headerActions.createObject !== undefined)
+        x: 367 - width / 2; y: 18 - 6
+        spacing: 1.5
+        Repeater {
+            model: [0.55, 1, 0.7, 0.85]
+            Rectangle { required property real modelData; width: 2; radius: 1; height: 12 * modelData; anchors.bottom: parent.bottom; color: Dz.GREEN }
+        }
+        TapHandler { onTapped: root.pageRequested(root.playingId) }
     }
     Repeater { // ‹ › at (21, 68) / (PW-21, 68), r 9, ARROW_BG → hover rgb(78,78,82) (daozai src/paint.rs:579, app.rs:6187)
         model: root.multi ? [-1, 1] : []
@@ -351,19 +424,17 @@ Item {
             objectName: "pageContent"
             width: body.width
             transform: Translate { id: shift }
-            // 岛仔 pages owned by other lanes that may not exist yet in this tree: loaded by file name, guarded
-            readonly property string named: Island.daozaiIndex(root.card) < 99 && ["TodoPage.qml", "HealthPage.qml", "WirelessPage.qml", "TimeIslandPage.qml", "MailPage.qml"]
-                                            .indexOf(Island.daozaiPages[Island.daozaiIndex(root.card)].file) >= 0 && !root.focusCard
-                                            ? Island.daozaiPages[Island.daozaiIndex(root.card)].file : ""
-            sourceComponent: named !== "" ? namedPage : root.kind === "tray" ? trayPage : root.kind === "media" ? media
+            // 岛仔 pages by slot (also card-less: the page's own empty state); the pages other lanes add are loaded by file
+            readonly property int slot: root.shownSlot
+            readonly property string named: !root.focusCard && [2, 4, 5, 9, 11].indexOf(slot) >= 0 ? Island.daozaiPages[slot].file : ""
+            sourceComponent: named !== "" ? namedPage : root.kind === "tray" ? trayPage
+                           : slot === 0 ? media : slot === 1 ? focusRun : slot === 3 ? shelf : slot === 6 ? quota
+                           : slot === 7 ? agenda : slot === 8 ? weather : slot === 10 ? stat
+                           : root.kind === "media" ? media
                            : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
-                           : root.kind === "agenda" ? agenda
-                           : root.kind === "progress" && root.card && root.card.provider === "agenda" ? focusRun
-                           : root.kind === "weather" ? weather
                            : root.kind === "notify" ? notify : root.kind === "otp" ? otp
-                           : root.kind === "shelf" ? shelf : root.kind === "clip" ? clip
-                           : root.kind === "quota" ? quota
+                           : root.kind === "clip" ? clip
                            : root.kind !== "" ? stat : null
         }
     }
@@ -408,7 +479,9 @@ Item {
     Component {
         id: shelf
         ShelfPage {
-            card: root.card || ({})
+            card: root.shelfCard || ({})
+            clipCard: root.clipCard || ({})
+            tab: root.kind === "clip" ? 1 : 0
             hub: root.hub
             keepOpen: root.keepOpen
             onKeepOpenToggled: root.keepOpen = !root.keepOpen
@@ -443,7 +516,12 @@ Item {
         Loader { // a missing file only logs a warning; the frame stays up
             property var card: root.card
             source: Qt.resolvedUrl(content.named)
-            onLoaded: if (item && item.card !== undefined) item.card = Qt.binding(() => root.card)
+            onLoaded: {
+                if (!item) return
+                if (item.card !== undefined) item.card = Qt.binding(() => content.slot === 5 && root.otpCard === root.card ? null : root.card)
+                if (item.otpCard !== undefined) item.otpCard = Qt.binding(() => root.otpCard)
+                if (item.hub !== undefined) item.hub = root.hub
+            }
             onStatusChanged: if (status === Loader.Error) console.warn("[page] missing", content.named)
             implicitHeight: item ? item.implicitHeight : 0
             property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
@@ -451,6 +529,7 @@ Item {
             property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.CYAN
             property bool drawsUnderHeader: !!(item && item.drawsUnderHeader)
             property var headerActions: item && item.headerActions !== undefined ? item.headerActions : null
+            property var headerTitle: item && item.headerTitle !== undefined ? item.headerTitle : null
         }
     }
 }

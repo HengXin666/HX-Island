@@ -28,6 +28,7 @@ namespace island {
 struct PageEntry {
     QString id;
     int rank = -1; // island.js liveRank: >= 0 while a live activity (lower wins), else -1
+    int slot = 99; // 岛仔 page order (island.js daozaiPages index): the pager sorts by it, arrival breaks ties
 };
 
 // The rules above as a plain value, time passed in (tests drive it directly)
@@ -62,6 +63,7 @@ private:
 
     QList<PageEntry> m_cards;
     QHash<QString, int> m_rank;
+    QHash<QString, int> m_slot;
     QStringList m_extra;
     QStringList m_order;
     Mode m_mode = Mode::Auto;
