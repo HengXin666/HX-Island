@@ -63,13 +63,13 @@ Item {
 
     // ---- left column: the day and the month -------------------------------------------------------------
     Text { // weekday, accent, 8pt (calendar_ui.rs:442)
-        x: root.X(34); y: root.Y(46)
+        x: root.X(34); y: root.Y(65) - root.S(13) - baselineOffset
         text: ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][root.today.getDay()]
         color: root.accent
         font.pixelSize: root.S(8)
     }
     Text { // 11月2日, 13pt semibold (calendar_ui.rs:441)
-        x: root.X(34); y: root.Y(56)
+        x: root.X(34); y: root.Y(65) - baselineOffset
         text: (root.today.getMonth() + 1) + "月" + root.today.getDate() + "日"
         color: "#ffffff"
         font.pixelSize: root.S(13)
@@ -134,7 +134,7 @@ Item {
 
     // ---- right column: the day's items --------------------------------------------------------------------
     Text { // 今天 · 11月2日, 8.8pt semibold accent (calendar_ui.rs:488)
-        x: root.X(167); y: root.Y(44) - height / 2
+        x: root.X(167); y: root.Y(44) - baselineOffset
         text: "今天 · " + (root.today.getMonth() + 1) + "月" + root.today.getDate() + "日"
         color: root.accent; font.pixelSize: root.S(8.8); font.weight: Font.DemiBold
     }

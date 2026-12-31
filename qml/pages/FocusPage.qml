@@ -83,19 +83,19 @@ Item {
     }
     Icon { // stopwatch 15.5 (pages.rs:451)
         x: root.X(root.rx) - width / 2; y: root.Y(root.ry + 0.5) - height / 2
-        name: root.resting ? "coffee" : "timer"
+        name: "timer"
         size: root.u * 34
         color: "#ffffff"
     }
     Text { // 25:00 (pages.rs:455)
         objectName: "focusCountdown"
-        x: root.X(264) - width / 2; y: root.Y(61) - height / 2
+        x: root.X(264) - width / 2; y: root.Y(61) - baselineOffset
         text: Agenda.mmss(root.leftMs)
         color: root.resting ? root.sOFT_GREEN : "#ffffff"
         font.pixelSize: root.S(root.hERO + 1); font.weight: Font.Bold; font.features: { "tnum": 1 }
     }
     Text { // 专注时间 (pages.rs:456)
-        x: root.X(264) - width / 2; y: root.Y(81) - height / 2
+        x: root.X(264) - width / 2; y: root.Y(79) - baselineOffset
         text: root.resting ? "休息" : "专注时间"
         color: root.gRAY; font.pixelSize: root.S(root.sMALL)
     }
