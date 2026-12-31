@@ -108,6 +108,10 @@ Item {
     // the pages: PageFocus keeps this list fixed while the island is open (new activity waits for the next opening)
     readonly property list<string> pageIds: pager.order
     readonly property var pinned: tray ? tray.pinned : []
+    // resident bar items from our cards (daozai src/bar_layout.rs:22): battery from the stat/OSD card, else hidden
+    readonly property var batteryCard: cards.find(c => c && (c.provider === "battery" || c.id === "battery") && c.progress >= 0) || null
+    readonly property var quotaCards: cards.filter(c => c && Island.template(c) === "quota" && c.progress >= 0)
+    readonly property var musicCard: cards.find(c => c && Island.template(c) === "media") || null
     // config.json weather.pill: the cached weather (glyph + temperature) beside the hint's clock and in the idle pill
     readonly property var weatherPill: {
         const c = cardById["weather/now"]
@@ -367,14 +371,23 @@ Item {
             color: shell.fill
             z: -1
         }
-        Row { // idle (resident bar): clock, then the weather — daozai src/bar_layout.rs:22 DEFAULT_ORDER
+        Row { // idle (resident bar): battery, clock, weather, quota rings, music — daozai src/bar_layout.rs:22 DEFAULT_ORDER, gap 12 (bar_layout.rs:190)
             id: idleWeather
             visible: root.shown === "idle" && root.pinned.length === 0
             anchors.centerIn: parent
-            spacing: 5
-            Text { text: root.clockNow; color: "#ffffff"; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; rightPadding: Dz.RESIDENT_GAP - 5 } // PILL_CLOCK 15.5 (daozai src/theme.rs:65)
-            CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+            spacing: Dz.RESIDENT_GAP
+            ProgressRing { visible: !!root.batteryCard; value: root.batteryCard ? root.batteryCard.progress : 0; size: 18; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter } // battery 20 (bar_layout.rs:20)
+            Text { text: root.clockNow; color: "#ffffff"; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter } // PILL_CLOCK 15.5 (daozai src/theme.rs:65)
+            Row {
+                visible: !!root.weatherPill; spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                CardIcon { icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+            }
+            Repeater { // AI quota rings, 27 each (bar_layout.rs:20)
+                model: root.quotaCards
+                ProgressRing { required property var modelData; value: Math.max(0, 1 - modelData.progress); size: 18; color: modelData.urgency >= 1 ? Theme.warning : Theme.brand; anchors.verticalCenter: parent.verticalCenter }
+            }
+            CompactSlot { visible: !!root.musicCard; card: root.musicCard; role: "trailing"; audio: root.audio; palette: root.palette; shown: idleWeather.visible; anchors.verticalCenter: parent.verticalCenter } // music 14, bars animate while playing
         }
         Row { // hint: what this is, when nothing is live
             id: hintRow
@@ -435,6 +448,7 @@ Item {
                 onAct: (card, id) => root.act(card, id)
                 onAnswer: (card, text) => root.hub.answer(card.id, text)
                 onMenuRequested: (key, x, y) => root.openTrayMenu(key, x, y)
+                onSettingsRequested: page => console.log("TODO settingsRequested", page) // TODO: no tray 设置 action exists in IslandSurface yet; wire to hx-island --settings
             }
         }
         Rectangle { // dragging files over the open island
