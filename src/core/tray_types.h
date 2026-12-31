@@ -51,31 +51,54 @@ struct TrayItem {
     SniPixmapList iconPixmap;
     SniPixmapList attentionPixmap;
     SniPixmapList overlayPixmap; // drawn small over the bottom-right corner (unread badges)
-    QString tooltip; // plain text: title, then text without markup
+    QString tooltipTitle; // the ToolTip's title, plain text (markup and entities removed)
+    QString tooltipText;  // the ToolTip's text under it, plain text, may have several lines
     QString appName; // the owning process's desktop entry Name (app_lookup.h), may be empty
     QString appIcon; // and its Icon: the fallback when the item's own icon cannot be drawn
-    QString program; // the owning process's executable name: the last resort for a name
+    QString program; // the owning process's name (its AppImage's name for an AppImage): the last resort but the Id
+    qint64 pid = 0;  // the owning process, 0 until the bus answered
     QString menuPath;
     bool itemIsMenu = false;
     int revision = 0; // bumped on every change, so QML reloads the icon
+    bool iconDraws = false; // set by TrayModel::upsert: some icon of the item (or its app) draws; else its initial
     QString look;     // fixtures only: "brand:<slug>" or "glyph:<lucide>", drawn by HxUi instead of an image
 
     bool attention() const { return status == QLatin1String("NeedsAttention"); }
-    // what to call it: its title, else its app's name, else its Id, else the program
+    // what to call it, never empty: its Title, else its ToolTip's title, else its app's desktop entry Name, else
+    // its process, else its Id. A Title that only repeats the Id ("hx-pxy-client", "wechat") is no name of its own;
+    // the process comes before the Id because Ids are often internal ("chrome_status_icon_1")
     QString name() const {
-        for (const QString *s : {&title, &appName, &id, &program})
-            if (!s->trimmed().isEmpty())
-                return s->trimmed();
-        return {};
+        const QString t = title.trimmed();
+        const bool ownTitle = !t.isEmpty() && t.compare(id.trimmed(), Qt::CaseInsensitive) != 0;
+        for (const QString &s : {ownTitle ? t : QString(), tooltipTitle.trimmed(), appName.trimmed(), program.trimmed(),
+                                 id.trimmed(), t})
+            if (!s.isEmpty())
+                return s;
+        return QStringLiteral("托盘图标");
     }
-    // the hover text: the name, the app it belongs to when the name does not say it, then the tooltip's own lines
+    // the letter drawn in a circle for an item with no icon that draws: the name's first character, upper case
+    QString initial() const {
+        const QString n = name();
+        if (n.isEmpty())
+            return QStringLiteral("?");
+        const int len = n.at(0).isHighSurrogate() && n.size() > 1 ? 2 : 1;
+        return n.left(len).toUpper();
+    }
+    // the hover text, plain: the name, the app it belongs to when the name does not say it, the ToolTip's title
+    // when it is not the name, then the ToolTip's lines
     QString hoverText() const {
-        QStringList lines{name()};
-        if (!appName.isEmpty() && !lines.first().contains(appName, Qt::CaseInsensitive))
-            lines << appName;
-        for (const QString &l : tooltip.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
-            if (!lines.contains(l.trimmed()))
-                lines << l.trimmed();
+        QStringList lines;
+        auto add = [&lines](const QString &l) {
+            const QString s = l.trimmed();
+            if (!s.isEmpty() && !lines.contains(s))
+                lines << s;
+        };
+        add(name());
+        if (!appName.isEmpty() && !lines.isEmpty() && !lines.first().contains(appName.trimmed(), Qt::CaseInsensitive))
+            add(appName);
+        add(tooltipTitle);
+        for (const QString &l : tooltipText.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+            add(l);
         return lines.join(QLatin1Char('\n'));
     }
 };

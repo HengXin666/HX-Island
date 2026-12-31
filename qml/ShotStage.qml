@@ -131,12 +131,14 @@ Rectangle {
         { scene: "osd-power", state: "compact", h: 130, name: "osd-power" },
         { scene: "osd-battery", state: "compact", h: 130, name: "osd-battery" },
         { scene: "osd-bt", state: "compact", h: 130, name: "osd-bt" },
-        { scene: "osd-volume", state: "compact", h: 130, name: "light-osd-volume", light: true }
+        { scene: "osd-volume", state: "compact", h: 130, name: "light-osd-volume", light: true },
+        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover", hover: "t16" },
+        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover-initial", hover: "t15" }
     ]
 
     function shotList() {
         return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
-            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.menu || s.chain || s.select ? 500 : 350 }))
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.menu || s.chain || s.select ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
@@ -157,6 +159,14 @@ Rectangle {
             Qt.callLater(openChain)
         if (shot.select)
             Qt.callLater(() => selectShelf(shot.select))
+        if (shot.hover)
+            Qt.callLater(() => hoverTray(shot.hover))
+    }
+    // the tray icon under a pointer (its disc, the line under the grid, its tooltip after the delay)
+    function hoverTray(key) {
+        const page = findByName(island, "trayPage")
+        if (page)
+            page.shotHoverKey = key
     }
     // the first n shelf rows selected, as taps on them would
     function selectShelf(n) {
@@ -194,5 +204,8 @@ Rectangle {
     }
     function finishShot(shot) {
         island.closeTrayMenu()
+        const trayPage = findByName(island, "trayPage")
+        if (trayPage)
+            trayPage.shotHoverKey = ""
     }
 }

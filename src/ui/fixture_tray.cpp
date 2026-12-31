@@ -33,8 +33,12 @@ bool FixtureTray::load(const QString &dir) {
         it.id = o.value(QStringLiteral("id")).toString();
         it.title = o.value(QStringLiteral("title")).toString();
         it.look = o.value(QStringLiteral("look")).toString();
+        it.program = o.value(QStringLiteral("program")).toString(); // what the owning process would be called
         it.status = o.value(QStringLiteral("status")).toString(QStringLiteral("Active"));
-        it.tooltip = o.value(QStringLiteral("tooltip")).toString();
+        // fixtures write the tooltip as "title\ntext"
+        const QString tip = o.value(QStringLiteral("tooltip")).toString();
+        it.tooltipTitle = tip.section(QLatin1Char('\n'), 0, 0);
+        it.tooltipText = tip.section(QLatin1Char('\n'), 1);
         if (o.contains(QStringLiteral("menu"))) {
             it.menuPath = QStringLiteral("/MenuBar");
             menus_.insert(it.key, o.value(QStringLiteral("menu")).toArray());

@@ -2,6 +2,9 @@
 // with the watcher Plasma's kded already runs (org.kde.StatusNotifierWatcher), reads RegisteredStatusNotifierItems,
 // follows StatusNotifierItemRegistered / Unregistered and the watcher's own restarts, and reads each item with one
 // async GetAll, again only after one of its New* signals (coalesced 50 ms). No timer runs while nothing changes.
+// Ghosts never stay: an item goes when its bus name loses its owner (NameOwnerChanged, per owner, since the
+// watcher does not always say Unregistered), when GetAll says it is gone (tray::dropOnError), and when the same
+// process registers the same Id again (tray::staleDuplicates keeps the newest).
 // It is the TrayBackend of a TrayModel: Activate / SecondaryActivate / ContextMenu / Scroll, and the open item's
 // dbusmenu through TrayMenuClient. See docs/tray.md
 #pragma once
@@ -44,17 +47,27 @@ private slots:
     void onWatcherDown();
 
 private:
+    struct Entry {
+        QString key;
+        QString service;
+        int order = 0;      // registration order, for dedupe
+        bool read = false;  // a GetAll answered once
+        qint64 pid = 0;
+    };
     void registerHost();
     void addItem(const QString &address);
-    void removeItem(const QString &address);
+    void removeItem(const QString &address, const char *why);
+    void onOwnerGone(const QString &service);
+    void dedupe();
+    void lookUpApp(const QString &address, const QString &service, const QString &itemId);
 
     TrayModel *model_;
     QString hostName_;
     QDBusServiceWatcher *watcher_ = nullptr;
-    QHash<QString, QString> keys_; // address -> model key
+    QDBusServiceWatcher *owners_ = nullptr; // the bus names of the registered items
+    QHash<QString, Entry> entries_;          // address -> entry
     QHash<QString, TrayItemWatch *> watches_;
     QHash<QString, AppInfo> apps_; // address -> the app of the process that owns the item, looked up once
-    void lookUpApp(const QString &address, const QString &service, const QString &itemId);
     QPointer<TrayMenuClient> menu_;
     int nextKey_ = 1;
 };

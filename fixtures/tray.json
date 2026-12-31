@@ -28,6 +28,10 @@
     { "id": "neteasecloudmusic", "title": "网易云音乐", "look": "brand:neteasecloudmusic", "tooltip": "网易云音乐" },
     { "id": "hx-pxy", "title": "HX-Pxy", "look": "glyph:globe", "tooltip": "HX-Pxy · 香港 02" },
     { "id": "hako", "title": "HX-Hako", "look": "glyph:hard-drive", "tooltip": "HX-Hako · 11 小时前备份" },
-    { "id": "spotify", "title": "Spotify", "look": "brand:spotify", "tooltip": "Spotify", "status": "Passive" }
+    { "id": "spotify", "title": "Spotify", "look": "brand:spotify", "tooltip": "Spotify", "status": "Passive" },
+    { "id": "chrome_status_icon_1", "title": "", "program": "chrome", "tooltip": "" },
+    { "id": "ROG Control Center", "title": "ROG: gpu mode = Ultimate, gpu power = active", "look": "glyph:cpu",
+      "tooltip": "ROG 控制中心\n显卡模式 Ultimate · 独显直连 · 功耗 active · 风扇 平衡模式 · 电池充电上限 80% · 键盘背光 呼吸灯" },
+    { "id": "BotArk_status_icon_1", "title": "", "program": "botark", "tooltip": "BotArk · 9 个任务进行中" }
   ]
 }
