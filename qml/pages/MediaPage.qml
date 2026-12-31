@@ -232,7 +232,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             color: root.showLyrics ? root.dzWhite : root.dzGray
-            font.pixelSize: 11.5
+            font.pixelSize: root.dzBody // 11.5 rounds to 11 (pixelSize is int)
             font.weight: Font.DemiBold
         }
         onClicked: root.showLyrics = !root.showLyrics
