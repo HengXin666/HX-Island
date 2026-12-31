@@ -139,7 +139,13 @@ Rectangle {
         { scene: "osd-bt", state: "compact", h: 130, name: "osd-bt" },
         { scene: "osd-volume", state: "compact", h: 130, name: "light-osd-volume", light: true },
         { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover", hover: "t16" },
-        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover-initial", hover: "t15" }
+        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover-initial", hover: "t15" },
+        // the frame under stress (r-frame): long words in the pill, more glyphs than fit, a page taller than the frame
+        { scene: "frame-long-media", state: "compact", h: 130, name: "frame-pill-long-media" },
+        { scene: "frame-long-job", state: "compact", h: 130, name: "frame-pill-long-job" },
+        { scene: "frame-many", state: "expanded", page: "notify/inbox", h: 420, name: "frame-many-tall" },
+        { scene: "frame-many", state: "expanded", page: "frame/stat-long", h: 420, name: "frame-many-long" },
+        { scene: "frame-long-media", state: "expanded", page: "mpris/frame_long", h: 420, name: "frame-media-long" }
     ]
 
     function shotList() {

@@ -1305,6 +1305,95 @@
         {"id": "lyrics-on", "label": "桌面歌词", "icon": "captions", "style": "plain"}
       ],
       "openApp": "~/Apps/HXLoLi_Studio.AppImage"
+    },
+    {
+      "id": "mpris/frame_long",
+      "provider": "mpris",
+      "kind": "media",
+      "title": "《从前从前有个人爱你很久，但偏偏风渐渐把距离吹得好远》(Live at 武道馆 2026 特别加长版 Remastered)",
+      "subtitle": "一位名字非常非常长的歌手 feat. 另一位名字也很长的合唱团 · HXLoLi Studio",
+      "icon": "fixture:art-haruhikage.png",
+      "progress": 0.31,
+      "positionMs": 61000,
+      "durationMs": 312000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 2,
+      "actions": [
+        {
+          "id": "prev",
+          "label": "上一首",
+          "icon": "skip-back",
+          "style": "plain"
+        },
+        {
+          "id": "play-pause",
+          "label": "播放 / 暂停",
+          "icon": "play",
+          "style": "primary"
+        },
+        {
+          "id": "next",
+          "label": "下一首",
+          "icon": "skip-forward",
+          "style": "plain"
+        }
+      ]
+    },
+    {
+      "id": "frame/job-long",
+      "provider": "frame",
+      "kind": "progress",
+      "title": "正在把 ~/Loli/code/HXLoLis/apps/HX-Island/build/shots 打包上传到 hxoa-assets 图床仓库",
+      "subtitle": "第 3 步, 共 5 步",
+      "icon": "upload",
+      "value": "1,234,567 / 9,876,543 字节",
+      "progress": 0.62,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 1
+    },
+    {
+      "id": "frame/stat-long",
+      "provider": "frame",
+      "kind": "stat",
+      "title": "一个标题特别特别长的统计卡片, 用来检查页头在 420 宽的岛里会不会被挤出去",
+      "subtitle": "副标题同样很长: 这里写着来源应用的完整名字, 更新时间, 还有一大串说明文字, 不应该换行也不应该出框",
+      "icon": "activity",
+      "value": "¥123,456,789.00",
+      "progress": 0.73,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 12,
+      "actions": [
+        {
+          "id": "a1",
+          "label": "查看全部详情",
+          "style": "plain"
+        },
+        {
+          "id": "a2",
+          "label": "复制到剪贴板",
+          "style": "plain"
+        },
+        {
+          "id": "a3",
+          "label": "稍后再提醒我",
+          "style": "plain"
+        },
+        {
+          "id": "a4",
+          "label": "删除",
+          "style": "danger"
+        },
+        {
+          "id": "a5",
+          "label": "立即处理",
+          "style": "primary"
+        }
+      ],
+      "openApp": "~/Apps/HX-Island.AppImage"
     }
   ],
   "scenes": [
@@ -1523,6 +1612,39 @@
         "osd/bt"
       ]
     },
-    {"name": "media-long", "cards": ["mpris/hxloli_studio.long"]}
+    {"name": "media-long", "cards": ["mpris/hxloli_studio.long"]},
+    {
+      "name": "frame-long-media",
+      "cards": [
+        "mpris/frame_long",
+        "pxy/proxy",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "frame-long-job",
+      "cards": [
+        "frame/job-long",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "frame-many",
+      "cards": [
+        "dbus:hx-tokei/today",
+        "hako/last",
+        "webx/services",
+        "pxy/speed",
+        "top/top",
+        "net/total",
+        "notify/inbox",
+        "agenda/today",
+        "weather/now",
+        "shelf/files",
+        "clip/history",
+        "aiquota/all",
+        "frame/stat-long"
+      ]
+    }
   ]
 }
