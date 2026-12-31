@@ -79,6 +79,14 @@ bool FixtureHub::load(const QString &dir) {
         QJsonArray groups = c.value(QStringLiteral("items")).toArray();
         for (auto g = groups.begin(); g != groups.end(); ++g) {
             QJsonObject group = g->toObject();
+            // shelf tiles: "fixture:<file>" pictures; clip rows: "ageSec" -> "at"
+            QStringList art = group.value(QStringLiteral("art")).toString().split(QLatin1Char('|'));
+            if (art.first().startsWith(QLatin1String("fixture:"))) {
+                art.first() = QUrl::fromLocalFile(QDir(dir).absoluteFilePath(art.first().mid(8))).toString();
+                group.insert(QStringLiteral("art"), art.join(QLatin1Char('|')));
+            }
+            if (group.contains(QStringLiteral("ageSec")) && !group.contains(QStringLiteral("rows")))
+                group.insert(QStringLiteral("at"), double(now - group.value(QStringLiteral("ageSec")).toInt() * 1000));
             QJsonArray rows = group.value(QStringLiteral("rows")).toArray();
             for (auto r = rows.begin(); r != rows.end(); ++r) {
                 QJsonObject row = r->toObject();

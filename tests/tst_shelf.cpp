@@ -79,6 +79,13 @@ private slots:
         QCOMPARE(first.value("icon").toString(), QStringLiteral("image"));
         QCOMPARE(first.value("url").toString(), QUrl::fromLocalFile(a).toString());
         QVERIFY(first.value("exists").toBool());
+        // the tile shows the picture itself first, then the theme's mime icon, then the glyph
+        QVERIFY(first.value("art").toString().startsWith(QUrl::fromLocalFile(a).toString() + "|app:"));
+        QVERIFY(first.value("art").toString().endsWith("|image"));
+        QCOMPARE(first.value("ext").toString(), QStringLiteral("PNG"));
+        QCOMPARE(first.value("size").toLongLong(), QFileInfo(a).size());
+        const QVariantMap second = c.items.at(1).toMap();
+        QVERIFY(!second.value("art").toString().startsWith("file:")); // only images get a thumbnail
     }
 
     void removeKeepsTheFileAndOnlyActsOnShelfPaths() {

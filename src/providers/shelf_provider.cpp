@@ -19,17 +19,28 @@ namespace {
 const QString kCardId = QStringLiteral("shelf/files");
 
 // a Lucide glyph for the file's kind (icon::shelfFiles: folder, image, file-music, film, file-text, file)
-QString glyphFor(const QFileInfo &fi) {
+QString glyphFor(const QFileInfo &fi, const QString &mime) {
     const QStringList &g = icon::shelfFiles;
     if (fi.isDir())
         return g.at(0);
-    const QString mime = QMimeDatabase().mimeTypeForFile(fi, QMimeDatabase::MatchExtension).name();
     static const QStringList kinds{QStringLiteral("image/"), QStringLiteral("audio/"), QStringLiteral("video/"),
                                    QStringLiteral("text/")};
     for (int i = 0; i < kinds.size(); ++i)
         if (mime.startsWith(kinds.at(i)))
             return g.at(i + 1);
     return g.last();
+}
+
+// the tile's picture, CardIcon candidates in order: the image itself (thumbnail), the icon theme's mime icon, the glyph
+QString artFor(const QFileInfo &fi, const QMimeType &mime, bool exists, const QString &glyph) {
+    QStringList art;
+    if (exists && mime.name().startsWith(QLatin1String("image/")) && !mime.name().contains(QLatin1String("svg")))
+        art.append(QUrl::fromLocalFile(fi.absoluteFilePath()).toString(QUrl::FullyEncoded));
+    const QString themed = fi.isDir() ? QStringLiteral("folder") : mime.iconName();
+    if (!themed.isEmpty())
+        art.append(QStringLiteral("app:") + themed);
+    art.append(glyph);
+    return art.join(QLatin1Char('|'));
 }
 
 QString homeShort(const QString &path) {
@@ -146,14 +157,21 @@ QList<Card> ShelfProvider::cards() const {
     c.value = QStringLiteral("%1 个文件").arg(m_items.size());
     c.active = true;
     c.updatedAt = m_updatedAt;
+    const QMimeDatabase db;
     for (const ShelfItem &i : m_items) {
         const QFileInfo fi(i.path);
+        const bool exists = m_exists.value(i.path, true);
+        const QMimeType mime = db.mimeTypeForFile(fi, QMimeDatabase::MatchExtension);
+        const QString glyph = glyphFor(fi, mime.name());
         c.items.append(QVariantMap{{QStringLiteral("key"), i.path},
                                    {QStringLiteral("name"), fi.fileName().isEmpty() ? i.path : fi.fileName()},
                                    {QStringLiteral("dir"), homeShort(fi.absolutePath())},
                                    {QStringLiteral("url"), QUrl::fromLocalFile(i.path).toString(QUrl::FullyEncoded)},
-                                   {QStringLiteral("exists"), m_exists.value(i.path, true)},
-                                   {QStringLiteral("icon"), glyphFor(fi)},
+                                   {QStringLiteral("exists"), exists},
+                                   {QStringLiteral("icon"), glyph},
+                                   {QStringLiteral("art"), artFor(fi, mime, exists, glyph)},
+                                   {QStringLiteral("ext"), fi.isDir() ? QString() : fi.suffix().left(4).toUpper()},
+                                   {QStringLiteral("size"), !exists || fi.isDir() ? qint64(-1) : fi.size()},
                                    {QStringLiteral("addedAt"), i.addedAt}});
     }
     return {c};

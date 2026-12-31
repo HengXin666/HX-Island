@@ -410,7 +410,7 @@ Item {
             radius: shell.radius // parent is the shape's content item, which has no radius
             visible: root.dropping && root.open
             color: Qt.rgba(0, 0, 0, 0.86)
-            ShelfDropHint { anchors.centerIn: parent; detail: false }
+            ShelfDropHint { anchors.fill: parent; anchors.margins: 14; detail: false }
         }
     }
 
