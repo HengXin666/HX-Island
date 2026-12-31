@@ -1,4 +1,4 @@
-// ProxyPage: a toggle card (HX-Pxy system proxy): node line, ↑ / ↓ speed in large white figures, a pill that is
+// ProxyPage: a toggle card (HX-Pxy system proxy): node line, ↓ / ↑ speed in large white figures, a pill that is
 // white while on (tap toggles), other actions as plain labels.
 //   ProxyPage { card: activity; hub: Hub }
 import QtQuick
@@ -33,28 +33,34 @@ ColumnLayout {
             onClicked: root.hub.activate(root.card.id, root.toggle.id)
         }
     }
-    RowLayout {
+    RowLayout { // ↓ then ↑, as the network page and 岛仔's strip; each half elides its own figure
         Layout.fillWidth: true
-        spacing: Theme.space6
+        spacing: Theme.space4
         visible: root.connected || !!root.card.value
         Repeater {
-            model: root.speed ? [{ g: "arrow-up", v: root.speed.up }, { g: "arrow-down", v: root.speed.down }]
-                 : root.card.value ? [{ g: "", v: root.card.value }]
-                 : [{ g: "arrow-up", v: "–" }, { g: "arrow-down", v: "–" }]
+            model: root.speed ? [{ g: "arrow-down", v: root.speed.down, c: Theme.info }, { g: "arrow-up", v: root.speed.up, c: Theme.brand }]
+                 : root.card.value ? [{ g: "", v: root.card.value, c: Theme.brand }]
+                 : [{ g: "arrow-down", v: "–", c: Theme.info }, { g: "arrow-up", v: "–", c: Theme.brand }]
             RowLayout {
                 required property var modelData
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.minimumWidth: 0
                 spacing: 6
-                Icon { visible: modelData.g !== ""; name: modelData.g; size: 16; color: Theme.brand; strokeWidth: 2.6 }
+                Icon { visible: modelData.g !== ""; name: modelData.g; size: 16; color: modelData.c; strokeWidth: 2.6 }
                 Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     text: modelData.v
-                    color: "#ffffff"
+                    textFormat: Text.PlainText
+                    color: modelData.v === "–" ? Qt.rgba(1, 1, 1, 0.4) : "#ffffff"
                     font.pixelSize: Theme.fontStat
                     font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
+                    elide: Text.ElideRight
                 }
             }
         }
-        Item { Layout.fillWidth: true }
     }
     ActionBar {
         Layout.fillWidth: true

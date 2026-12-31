@@ -81,6 +81,36 @@ private slots:
         QVERIFY2(icon::osd().contains(c.icon), qPrintable(c.icon)); // so tst_icons checks it draws
     }
 
+    void detailForThePill() {
+        using K = OsdKind;
+        const auto d = [](const OsdEvent &e) { return osdCard(e, 0).detail; };
+        QCOMPARE(d({K::Volume, 45, false, "扬声器", {}}).value(u"osd"_s).toString(), u"volume"_s);
+        QCOMPARE(d({K::Volume, 45, false, "扬声器", {}}).value(u"level"_s).toInt(), 45);
+        QCOMPARE(d({K::Volume, 60, true, {}, {}}).value(u"osd"_s).toString(), u"mute"_s);
+        QCOMPARE(d({K::Brightness, 100, false, {}, {}}).value(u"osd"_s).toString(), u"brightness"_s);
+        QCOMPARE(d({K::CapsLock, -1, true, {}, {}}).value(u"name"_s).toString(), u"大写锁定"_s);
+        QCOMPARE(d({K::NumLock, -1, false, {}, {}}).value(u"name"_s).toString(), u"数字锁定"_s);
+        QCOMPARE(d({K::Power, 0, false, {}, {}}).value(u"level"_s).toInt(), 0);
+        QCOMPARE(d({K::LowBattery, 4, false, {}, {}}).value(u"osd"_s).toString(), u"battery"_s);
+        const auto bt = d({K::Bluetooth, 100, true, "Sony WH-1000XM5 Wireless Noise Cancelling", "audio-headset"});
+        QCOMPARE(bt.value(u"name"_s).toString(), u"Sony WH-1000XM5 Wireless Noise Cancelling"_s);
+        QCOMPARE(bt.value(u"state"_s).toString(), u"已连接"_s);
+        QCOMPARE(d({K::Bluetooth, -1, false, "MX", "input-mouse"}).value(u"state"_s).toString(), u"已断开"_s);
+        QCOMPARE(d({K::BluetoothLow, 8, true, "MX", "input-mouse"}).value(u"state"_s).toString(), u"电量低"_s);
+    }
+
+    void inputMethodBadge() {
+        QCOMPARE(imBadge(u"keyboard-us"_s, u"英语 (美国)"_s), u"EN"_s);
+        QCOMPARE(imBadge(u"keyboard-de-neo"_s, u"德语 (Neo 2)"_s), u"DE"_s);
+        QCOMPARE(imBadge(u"pinyin"_s, u"拼音"_s), u"中"_s);
+        QCOMPARE(imBadge(u"rime"_s, u"Rime"_s), u"中"_s);
+        QCOMPARE(imBadge(u"mozc"_s, u"Mozc"_s), u"あ"_s);
+        QCOMPARE(imBadge(u"hangul"_s, u"Hangul"_s), u"한"_s);
+        QCOMPARE(imBadge(u"unikey"_s, u"Unikey"_s), u"Un"_s);
+        QCOMPARE(imBadge(QString(), QString()), u"Aa"_s);
+        QCOMPARE(osdCard({OsdKind::InputMethod, -1, false, "微信拼音", "wechat-pinyin"}, 0).detail.value(u"badge"_s).toString(), u"中"_s);
+    }
+
     void lingerAndSettings() {
         QCOMPARE(osdLingerMs(OsdKind::Volume, 1500), 1500);
         QCOMPARE(osdLingerMs(OsdKind::CapsLock, 1500), 1500);

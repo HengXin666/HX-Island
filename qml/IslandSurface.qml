@@ -255,7 +255,7 @@ Item {
     onShownChanged: if (shown !== "expanded" && menu.opened) menu.close()
 
     // as wide as what it says, 120..340: the label takes what the face and the live part leave, and elides
-    readonly property int compactW: Math.max(120, Math.min(340, 7 + lead.implicitWidth + 8 + label.naturalWidth
+    readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(120, Math.min(340, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
     readonly property int hintW: hintRow.implicitWidth + 26
     readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : weatherPill ? Math.max(104, idleWeather.implicitWidth + 28) : 104
@@ -353,17 +353,18 @@ Item {
             clip: true
             visible: root.shown === "compact" && !root.closing
             onVisibleChanged: if (visible) root.fadeIn(compact)
-            CompactSlot { id: lead; x: 7; anchors.verticalCenter: parent.verticalCenter; card: root.main; role: "leading" }
+            OsdPill { id: osdPill; anchors.fill: parent; visible: !!root.notice; card: root.notice }
+            CompactSlot { id: lead; x: 7; anchors.verticalCenter: parent.verticalCenter; card: root.notice ? null : root.main; role: "leading" }
             CompactSlot {
                 id: label
                 anchors.left: lead.right; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter
-                card: root.main; role: "label"
+                card: root.notice ? null : root.main; role: "label"
                 maxWidth: root.compactW - 7 - lead.implicitWidth - 8 - (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) - 12
             }
             CompactSlot {
                 id: trail
                 anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                card: root.main; role: "trailing"; audio: root.audio; palette: root.palette; shown: compact.visible
+                card: root.notice ? null : root.main; role: "trailing"; audio: root.audio; palette: root.palette; shown: compact.visible
             }
         }
         ShelfDropHint { // drop: the shelf's drop target

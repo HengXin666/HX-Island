@@ -48,6 +48,8 @@ private slots:
         QCOMPARE(cards.size(), 1);
         QCOMPARE(cards.first().subtitle, QStringLiteral("enp5s0")); // lo is not counted
         QVERIFY(cards.first().value.contains(QStringLiteral("MB/s")));
+        QCOMPARE(cards.first().value, QStringLiteral("↑%1  ↓%2").arg(cards.first().detail.value(QStringLiteral("up")).toString(),
+                                                                   cards.first().detail.value(QStringLiteral("down")).toString()));
         p.setExpanded(false);
         QVERIFY(p.cards().isEmpty()); // a stale rate is never shown
     }

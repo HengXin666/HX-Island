@@ -148,6 +148,12 @@ QList<Card> TopProvider::cards() const {
         parts << (m_problems == 0 ? QStringLiteral("没有问题") : QStringLiteral("问题 %1").arg(m_problems));
     c.subtitle = parts.join(QStringLiteral(" · "));
     c.urgency = m_problems > 0 ? 1 : 0;
+    // the page's two tiles (StatPage): CPU and memory, each a big number and a level bar
+    c.detail = QVariantMap{{QStringLiteral("cpu"), m_cpu >= 0 ? qRound(m_cpu) : -1},
+                           {QStringLiteral("mem"), m_memTotal > 0 ? qRound(100.0 * double(m_memUsed) / double(m_memTotal)) : -1},
+                           {QStringLiteral("memText"), m_memTotal > 0 ? QStringLiteral("%1 / %2 GB").arg(m_memUsed / gb, 0, 'f', 1)
+                                                                             .arg(m_memTotal / gb, 0, 'f', 1) : QString()},
+                           {QStringLiteral("problems"), m_problems}};
     return {c};
 }
 

@@ -403,7 +403,8 @@
       "icon": "activity",
       "value": "67 °C",
       "urgency": 0,
-      "actions": []
+      "actions": [],
+      "detail": {"cpu": 12, "mem": 32, "memText": "9.8 / 31.0 GB", "problems": 0}
     },
     {
       "id": "notify/inbox",
@@ -454,11 +455,12 @@
       "provider": "net",
       "kind": "stat",
       "title": "网络",
-      "subtitle": "↑ 120 KB/s ↓ 2.4 MB/s",
+      "subtitle": "enp5s0 · wlan0",
       "icon": "arrow-up-down",
       "value": "",
       "urgency": 0,
-      "actions": []
+      "actions": [],
+      "detail": {"up": "120 KB/s", "down": "2.4 MB/s"}
     },
     {
       "id": "agenda/today",
@@ -1197,7 +1199,8 @@
       "progress": 0.45,
       "active": false,
       "urgency": 1,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "volume", "level": 45}
     },
     {
       "id": "osd/mute",
@@ -1210,7 +1213,8 @@
       "progress": 0.0,
       "active": false,
       "urgency": 1,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "mute", "level": 60}
     },
     {
       "id": "osd/brightness",
@@ -1223,7 +1227,8 @@
       "progress": 0.8,
       "active": false,
       "urgency": 1,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "brightness", "level": 80}
     },
     {
       "id": "osd/caps",
@@ -1236,7 +1241,8 @@
       "progress": -1,
       "active": true,
       "urgency": 1,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "lock", "name": "大写锁定", "level": -1}
     },
     {
       "id": "osd/im",
@@ -1249,7 +1255,8 @@
       "progress": -1,
       "active": false,
       "urgency": 1,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "im", "badge": "中", "level": -1}
     },
     {
       "id": "osd/power",
@@ -1262,7 +1269,8 @@
       "progress": 0.76,
       "active": true,
       "urgency": 1,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "power", "level": 76}
     },
     {
       "id": "osd/battery",
@@ -1275,7 +1283,8 @@
       "progress": 0.09,
       "active": false,
       "urgency": 2,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "battery", "level": 9}
     },
     {
       "id": "osd/bt",
@@ -1288,7 +1297,359 @@
       "progress": 0.8,
       "active": true,
       "urgency": 1,
-      "ageSec": 0
+      "ageSec": 0,
+      "detail": {"osd": "bt", "name": "WH-1000XM4", "state": "已连接", "level": 80}
+    },
+    {
+      "id": "osd/im-long",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "Rime 中州韵 · 朙月拼音 · 简化字 (luna_pinyin_simp)",
+      "subtitle": "输入法",
+      "icon": "languages",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "im",
+        "badge": "中",
+        "level": -1
+      }
+    },
+    {
+      "id": "osd/im-en",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "英语 (美国, 国际, 含 AltGr 死键)",
+      "subtitle": "输入法",
+      "icon": "keyboard",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "im",
+        "badge": "EN",
+        "level": -1
+      }
+    },
+    {
+      "id": "osd/bt-long",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "Sony WH-1000XM5 Wireless Noise Cancelling Headphones 已连接",
+      "subtitle": "蓝牙",
+      "icon": "headphones",
+      "value": "100%",
+      "progress": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "bt",
+        "name": "Sony WH-1000XM5 Wireless Noise Cancelling Headphones",
+        "state": "已连接",
+        "level": 100
+      }
+    },
+    {
+      "id": "osd/bt-off",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "罗技 MX Master 3S 无线鼠标 (办公室) 已断开",
+      "subtitle": "蓝牙",
+      "icon": "bluetooth-off",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "bt",
+        "name": "罗技 MX Master 3S 无线鼠标 (办公室)",
+        "state": "已断开",
+        "level": -1
+      }
+    },
+    {
+      "id": "osd/bt-low",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "AirPods Pro 电量低",
+      "subtitle": "蓝牙",
+      "icon": "headphones",
+      "value": "8%",
+      "progress": 0.08,
+      "active": true,
+      "urgency": 2,
+      "ageSec": 0,
+      "detail": {
+        "osd": "bt",
+        "name": "AirPods Pro",
+        "state": "电量低",
+        "level": 8
+      }
+    },
+    {
+      "id": "osd/volume-max",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "音量",
+      "subtitle": "HDMI / DisplayPort 2 · Navi 31 HDMI/DP Audio Controller",
+      "icon": "volume-2",
+      "value": "150%",
+      "progress": 1.0,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "volume",
+        "level": 150
+      }
+    },
+    {
+      "id": "osd/brightness-zero",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "亮度",
+      "subtitle": "",
+      "icon": "sun-dim",
+      "value": "0%",
+      "progress": 0.0,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "brightness",
+        "level": 0
+      }
+    },
+    {
+      "id": "osd/power-full",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "已接通电源",
+      "subtitle": "",
+      "icon": "plug-zap",
+      "value": "100%",
+      "progress": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "power",
+        "level": 100
+      }
+    },
+    {
+      "id": "osd/battery-zero",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "电量严重不足",
+      "subtitle": "",
+      "icon": "battery-low",
+      "value": "0%",
+      "progress": 0.0,
+      "active": false,
+      "urgency": 2,
+      "ageSec": 0,
+      "detail": {
+        "osd": "battery",
+        "level": 0
+      }
+    },
+    {
+      "id": "osd/num-off",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "数字锁定已关",
+      "subtitle": "",
+      "icon": "hash",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0,
+      "detail": {
+        "osd": "lock",
+        "name": "数字锁定",
+        "level": -1
+      }
+    },
+    {
+      "id": "top/full",
+      "provider": "top",
+      "kind": "stat",
+      "title": "HX-Top",
+      "subtitle": "内存 125.7/125.8 GB · 问题 12",
+      "icon": "activity",
+      "value": "CPU 100%",
+      "progress": 1.0,
+      "urgency": 1,
+      "actions": [],
+      "openApp": "~/Apps/HX-Top.AppImage",
+      "detail": {
+        "cpu": 100,
+        "mem": 100,
+        "memText": "125.7 / 125.8 GB",
+        "problems": 12
+      }
+    },
+    {
+      "id": "net/busy",
+      "provider": "net",
+      "kind": "stat",
+      "title": "网络",
+      "subtitle": "enp5s0 · wlp4s0 · enx00e04c680001 · tailscale0 · docker0 · virbr0 · vnet12",
+      "icon": "arrow-up-down",
+      "value": "↑1023.9 MB/s  ↓1023.9 MB/s",
+      "urgency": 0,
+      "actions": [],
+      "detail": {
+        "up": "1023.9 MB/s",
+        "down": "1023.9 MB/s"
+      }
+    },
+    {
+      "id": "pxy/proxy-long",
+      "provider": "pxy",
+      "kind": "toggle",
+      "title": "HX-Pxy 系统代理 · 工作机 (hx-desktop-arch-5950x)",
+      "subtitle": "日本 东京 IIJ 原生 IPv6 专线 BGP 04 · 2381 ms · 全局模式 · 订阅 HX-Cloud Premium",
+      "icon": "globe",
+      "value": "↑1023.9 MB/s  ↓1023.9 MB/s",
+      "progress": -1,
+      "active": true,
+      "urgency": 0,
+      "ageSec": 1,
+      "actions": [
+        {
+          "id": "toggle",
+          "label": "系统代理",
+          "style": "plain"
+        },
+        {
+          "id": "fastest",
+          "label": "切到最快节点",
+          "icon": "zap",
+          "style": "plain"
+        },
+        {
+          "id": "diagnose",
+          "label": "诊断",
+          "icon": "activity",
+          "style": "plain"
+        }
+      ],
+      "openApp": "~/Apps/HX-Pxy.AppImage"
+    },
+    {
+      "id": "dbus:archguard/long",
+      "provider": "dbus:archguard",
+      "kind": "approval",
+      "title": "允许「星火应用商店 Spark Store 社区版」以管理员身份安装 32 个软件包并修改 /etc/pacman.conf 与 /etc/pacman.d/mirrorlist 中的镜像源配置",
+      "subtitle": "HX-ArchGuard · polkit · org.freedesktop.packagekit.package-install-untrusted",
+      "icon": "shield",
+      "value": "/usr/bin/pkexec /opt/apps/store.spark-app.spark-store/files/bin/spark-store-installer --install /home/hx/下载/星火应用商店离线安装包合集-2026-12-31/*.pkg.tar.zst",
+      "requester": {
+        "kind": "app",
+        "name": "星火应用商店 Spark Store 社区版 (Flatpak 沙盒外的辅助进程)",
+        "process": "spark-store-installer-helper",
+        "pid": 1234567,
+        "id": "store.spark-app.spark-store.installer.helper",
+        "unverified": true,
+        "chain": "plasmashell › 星火应用商店 Spark Store 社区版 › spark-store-installer-helper › pkexec",
+        "nodes": [
+          {
+            "label": "plasmashell",
+            "pid": 1502,
+            "cmd": "/usr/bin/plasmashell --no-respawn"
+          },
+          {
+            "label": "星火应用商店 Spark Store 社区版",
+            "pid": 1234500,
+            "cmd": "/opt/apps/store.spark-app.spark-store/files/bin/spark-store",
+            "cwd": "/home/hx"
+          }
+        ]
+      },
+      "progress": -1,
+      "active": true,
+      "urgency": 2,
+      "ageSec": 3,
+      "input": {
+        "prompt": "请输入 hx 的密码以允许「星火应用商店 Spark Store 社区版」安装软件包:",
+        "secret": true,
+        "error": "认证失败: 密码不正确, 已尝试 3 次, 再错 2 次将锁定此账户 10 分钟 (pam_faillock)",
+        "identity": "hx (HengXin 衡心 · 本机管理员 · wheel)",
+        "busy": false
+      },
+      "actions": [
+        {
+          "id": "deny",
+          "label": "拒绝",
+          "icon": "x",
+          "style": "danger"
+        },
+        {
+          "id": "allow",
+          "label": "授权",
+          "icon": "lock-open",
+          "style": "primary"
+        }
+      ]
+    },
+    {
+      "id": "voice/long",
+      "provider": "voice",
+      "kind": "progress",
+      "title": "正在听写 · 中文 (普通话) 与英文混合识别",
+      "subtitle": "wxv · 按住说话 · 松开后自动粘贴到 Konsole 当前标签页 (zsh)",
+      "icon": "activity",
+      "value": "明天下午三点提醒我把灵动岛系统提示胶囊和性能页面的前后对比截图发给衡心看一下顺便问问他 0.3.1 什么时候发版还有那个蓝牙耳机电量显示的问题",
+      "progress": -1,
+      "active": true,
+      "urgency": 2,
+      "level": 0.9,
+      "ageSec": 0,
+      "actions": [
+        {
+          "id": "stop",
+          "label": "完成",
+          "icon": "check",
+          "style": "primary"
+        },
+        {
+          "id": "cancel",
+          "label": "取消",
+          "icon": "x",
+          "style": "plain"
+        }
+      ]
+    },
+    {
+      "id": "hako/capture-long",
+      "provider": "hako",
+      "kind": "progress",
+      "title": "正在备份 /home/hx/Loli/code/HXLoLis 到 Samsung T7 Shield 2TB 外置固态硬盘",
+      "subtitle": "HX-Hako · 1234.5 GB / 1863.0 GB · 剩余约 2 小时 15 分",
+      "icon": "hard-drive",
+      "progress": 0.66,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 2,
+      "actions": [
+        {
+          "id": "cancel",
+          "label": "取消",
+          "icon": "x",
+          "style": "plain"
+        }
+      ],
+      "openApp": "~/Apps/HX-Hako.AppImage"
     },
     {
       "id": "mpris/hxloli_studio.long",
@@ -1655,6 +2016,96 @@
         "clip/history",
         "aiquota/all",
         "webx/frame-stat-long"
+      ]
+    },
+    {
+      "name": "osd-im-long",
+      "cards": [
+        "osd/im-long"
+      ]
+    },
+    {
+      "name": "osd-im-en",
+      "cards": [
+        "osd/im-en"
+      ]
+    },
+    {
+      "name": "osd-bt-long",
+      "cards": [
+        "osd/bt-long"
+      ]
+    },
+    {
+      "name": "osd-bt-off",
+      "cards": [
+        "osd/bt-off"
+      ]
+    },
+    {
+      "name": "osd-bt-low",
+      "cards": [
+        "osd/bt-low"
+      ]
+    },
+    {
+      "name": "osd-volume-max",
+      "cards": [
+        "osd/volume-max"
+      ]
+    },
+    {
+      "name": "osd-brightness-zero",
+      "cards": [
+        "osd/brightness-zero"
+      ]
+    },
+    {
+      "name": "osd-power-full",
+      "cards": [
+        "osd/power-full"
+      ]
+    },
+    {
+      "name": "osd-battery-zero",
+      "cards": [
+        "osd/battery-zero"
+      ]
+    },
+    {
+      "name": "osd-num-off",
+      "cards": [
+        "osd/num-off"
+      ]
+    },
+    {
+      "name": "perf-full",
+      "cards": [
+        "top/full",
+        "net/busy",
+        "pxy/proxy-long",
+        "hako/capture-long"
+      ]
+    },
+    {
+      "name": "approval-long",
+      "cards": [
+        "dbus:archguard/long",
+        "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "voice-long",
+      "cards": [
+        "voice/long",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "backup-long",
+      "cards": [
+        "hako/capture-long",
+        "hako/last"
       ]
     }
   ]

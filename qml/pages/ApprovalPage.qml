@@ -45,6 +45,7 @@ ColumnLayout {
         spacing: 10
         Icon { name: root.high ? "triangle-alert" : "shield"; size: 20; color: root.tint; strokeWidth: 2.2 }
         Text {
+            Layout.minimumWidth: implicitWidth
             text: root.high ? "需要授权 · 高风险" : "需要授权"
             color: root.high ? "#ff8a8a" : "#ffffff"
             font.pixelSize: Theme.fontLarge
@@ -59,6 +60,7 @@ ColumnLayout {
             font.pixelSize: Theme.fontCaption
             elide: Text.ElideLeft
             Layout.maximumWidth: 170
+            Layout.minimumWidth: 0
         }
     }
     RowLayout {
@@ -174,8 +176,10 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !!root.input && (root.input.identity || "") !== ""
         text: "身份 " + (root.input ? root.input.identity : "")
+        textFormat: Text.PlainText
         color: Qt.rgba(1, 1, 1, 0.45)
         font.pixelSize: Theme.fontCaption
+        elide: Text.ElideMiddle
     }
     TextField {
         id: field
@@ -193,9 +197,12 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: text !== ""
         text: root.input ? (root.input.error || "") : ""
+        textFormat: Text.PlainText
         color: "#ff8a8a"
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
     }
     ActionBar {
         Layout.fillWidth: true
