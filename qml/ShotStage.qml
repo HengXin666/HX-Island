@@ -138,6 +138,7 @@ Rectangle {
         // overflow stress: a long place with extreme temperatures (hourly row), eight services, a long model, a big balance
         { scene: "weather-extreme", state: "expanded", page: "weather/extreme", h: 380, name: "expanded-weather-extreme" },
         { scene: "weather-hourly", state: "expanded", page: "weather/hourly", h: 380, name: "expanded-weather-hourly" },
+        { scene: "weather-unset", state: "expanded", page: "weather/unset", h: 260, name: "expanded-weather-unset" },
         { scene: "quota-many", state: "compact", h: 130, name: "compact-quota-many" },
         { scene: "quota-many", state: "expanded", page: "aiquota/many", h: 400, name: "expanded-quota-many" },
         { scene: "quota-model", state: "expanded", page: "aiquota/model", h: 360, name: "expanded-quota-model" },

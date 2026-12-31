@@ -35,8 +35,11 @@
 #include <HxUi/HxUi.h>
 
 #include <QColor>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QUrl>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlEngine>
@@ -133,6 +136,22 @@ QObject *makeTray(QQmlEngine &engine, const IslandConfig &cfg, const AppOptions 
 #endif
 }
 
+// A card's "settings:<section>" action (the weather card's 去设置). Until the settings window lands (#69) this opens
+// config.json in the default editor, creating it with an empty weather city when there is none
+void openSettings(const QString &section) {
+    Q_UNUSED(section);
+#ifdef ISLAND_REAL_HUB
+    const QString path = Config::defaultPath();
+    if (!QFile::exists(path)) {
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile f(path);
+        if (f.open(QIODevice::WriteOnly))
+            f.write("{\n  \"providers\": {\n    \"weather\": {\"city\": \"\", \"ip_locate\": false}\n  }\n}\n");
+    }
+    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+#endif
+}
+
 int runShots(QGuiApplication &app, QQmlEngine &engine, const QVariantMap &props, const AppOptions &opt) {
     auto *view = new QQuickView(&engine, nullptr);
     view->setColor(Qt::transparent);
@@ -200,6 +219,12 @@ int main(int argc, char *argv[]) {
     applyTheme(engine, cfg, opt.theme);
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);
+    if (fixtures)
+        QObject::connect(fixtures, &FixtureHub::settingsRequested, &app, &openSettings);
+#ifdef ISLAND_REAL_HUB
+    else if (auto *real = qobject_cast<ProviderHub *>(hub))
+        QObject::connect(real, &ProviderHub::settingsRequested, &app, &openSettings);
+#endif
     QObject *tray = makeTray(engine, cfg, opt);
     // screenshots never read or write the user's pin
     const QString pagerFile = opt.shooting() ? QDir::temp().filePath(QStringLiteral("hx-island-shots-pager.conf")) : QString();

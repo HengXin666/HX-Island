@@ -58,6 +58,8 @@ public:
     void setLiveLevel(bool on) { liveLevel_ = on; syncLevelTimer(); }
 
 signals:
+    // an action "settings:<section>" (the weather card's 去设置): main opens the settings window there
+    void settingsRequested(const QString &section);
     void topChanged();
     void countChanged();
     void sceneChanged();

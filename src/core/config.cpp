@@ -58,9 +58,13 @@ QJsonObject defaultSections() {
                                        {QStringLiteral("water_interval_min"), 40},
                                        {QStringLiteral("water_from"), QStringLiteral("09:00")},
                                        {QStringLiteral("water_to"), QStringLiteral("22:00")}})},
-        // city: a place name for Open-Meteo's geocoding (中文可), empty = locate by IP; pill: icon + temperature
+        // where: lat / lon (written with city by the settings window's search) > city geocoded by Open-Meteo
+        // (中文可) > the IP's place only when ip_locate is true (off: behind a proxy it is the exit's city). None of
+        // them: no request at all, the card says 未设置城市. units: celsius | fahrenheit. pill: icon + temperature
         // beside the clock of the idle pill
         {QStringLiteral("weather"), on({{QStringLiteral("city"), QString()},
+                                        {QStringLiteral("ip_locate"), false},
+                                        {QStringLiteral("units"), QStringLiteral("celsius")},
                                         {QStringLiteral("pill"), false},
                                         {QStringLiteral("min_gap_ms"), 15 * 60 * 1000},
                                         {QStringLiteral("rain_threshold"), 50},

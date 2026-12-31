@@ -13,7 +13,7 @@
 | active | bool | 开关态 / 正在播放 / 正在录音 / 提醒正在响 |
 | urgency | int | 0 静默 1 普通 2 需要注意 (岛自动展开) 3 打断 (提醒卡片, 每屏弹出) |
 | level | double | 0..1 实时电平 (录音波形), 只在 voice 卡片 |
-| actions | list<Action{id,label,icon,style}> | style: primary, danger, plain |
+| actions | list<Action{id,label,icon,style}> | style: primary, danger, plain; id 以 `settings:` 开头 (如 `settings:weather`) 的动作不送 provider, hub 发 `settingsRequested(<分区>)` 打开设置 |
 | openApp | QString | 「打开完整 APP」要执行的命令, 可空 |
 | app | QString | 卡片属于哪个 APP (desktop entry 或窗口 class, 如 `mpv` `firefox` `hx-hako`), 可空; 它的窗口在前台时卡片不弹出 |
 | pid | qint64 | 该 APP 的进程, 0 = 不知道; mpris 取总线名的 GetConnectionUnixProcessID |
@@ -24,7 +24,7 @@
 | input | map | 只在 approval: 卡片要用户输入一段文字 (polkit 密码): `prompt`, `secret` (不回显), `error`, `identity`, `busy`; 空 = 没有输入框 |
 | items | list<map> | 只在列表页 (shelf, clip): 页面列出的行, 每行的键见 `providers.md` 对应一节; 动作 id 写成 `动词:参数` |
 | requester | map | 只在 approval: 谁在要权限 (HX-ArchGuard 的发起者): `name`, `icon` (file: 图片), `kind` (app / terminal / agent / unit / ssh), `process`, `pid`, `id` (desktop / 包 / 单元 id), `unverified` + `trustNote` (名字可被伪造), `chain` (一行「终端 Konsole › zsh › mkdir」), `nodes` (每节 `label`, `pid`, `cmd`, `cwd`); 只用于显示, provider 已清洗; 空 = 没给, 卡片照旧只看 subtitle |
-| detail | map | 某个 provider 自己那一页的数据, 只用于显示; agenda: `day`, `items` (今天的时间线), `water`, `focus` (见 docs/providers.md); weather: `place`, `failed` (上次读失败; 读取时刻是卡片的 updatedAt), `pill`, `now` {`temp`, `feels`, `humidity`, `wind` (km/h), `windDir` (度), `code` (WMO), `icon`, `text`}, `sunrise` / `sunset` (ms), `days` [{`date` (ms), `max`, `min`, `code`, `icon`, `text`, `rain` (降水概率 %)}], `hours` [{`at` (整点 ms), `temp` (没有就不给), `icon`, `rain` (%)}] (回复里的每个小时, 页面只取从当前小时起的 10 个; fixtures 用 `inSec` 代替 `at`), `view` (仅 fixtures: `hours` 时页面先显示逐小时); 空 = 没有 |
+| detail | map | 某个 provider 自己那一页的数据, 只用于显示; agenda: `day`, `items` (今天的时间线), `water`, `focus` (见 docs/providers.md); weather: `place`, `failed` (上次读失败; 读取时刻是卡片的 updatedAt), `pill`, `now` {`temp`, `feels`, `humidity`, `wind` (km/h), `windDir` (度), `code` (WMO), `icon`, `text`}, `sunrise` / `sunset` (ms), `days` [{`date` (ms), `max`, `min`, `code`, `icon`, `text`, `rain` (降水概率 %)}], `hours` [{`at` (整点 ms), `temp` (没有就不给), `icon`, `rain` (%)}] (回复里的每个小时, 页面只取从当前小时起的 10 个; fixtures 用 `inSec` 代替 `at`), `view` (仅 fixtures: `hours` 时页面先显示逐小时); 没设城市时只有 `unset: true` (页面显示「未设置城市」和卡片的 `settings:weather` 动作); 空 = 没有 |
 | items | list | 列表页的行, 只用于显示: notify 是每个应用 `{app, name, icon, unread, rows: [{id, summary, body, at}]}`; shelf, clip 见 docs/providers.md; quota 见下一行; 空 = 没有 |
 | items (quota) | list | quota 的 items: 每个 AI 服务一项 (`name`, `plan`, `model` (记录里的模型, 可空), `balance`, `note`, `updatedAt`, `alert`, `alertPct`, `windows`: 每个窗口 `label`, `minutes`, `used` 0..1 或 -1, `resetsAt` epoch ms, `reset`); 空 = 没有 |
 
