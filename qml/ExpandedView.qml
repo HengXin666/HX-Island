@@ -120,26 +120,26 @@ Item {
         y: root.padTop
         width: root.width - 2 * root.padX
         height: 26
-        Flickable { // more glyphs than fit: the strip clips and follows the page shown
+        Flickable { // more glyphs than fit: the strip shows the ones in view only and follows the page shown
             id: strip
             anchors.left: parent.left
             width: Math.max(0, parent.width - status.width - Theme.space2)
             height: parent.height
-            clip: contentWidth > width
+            clip: true
             contentWidth: glyphRow.width
             contentHeight: height
             interactive: contentWidth > width
             flickableDirection: Flickable.HorizontalFlick
             boundsBehavior: Flickable.StopAtBounds
+            readonly property int cell: 32 // a glyph's slot: its width and the row's spacing
             readonly property Item at: glyphs.count > root.index ? glyphs.itemAt(root.index) : null
             function follow() {
-                if (at && contentWidth > width)
-                    contentX = Math.max(0, Math.min(contentWidth - width, at.x - (width - at.width) / 2))
-                else
-                    contentX = 0
+                const over = contentWidth - width
+                contentX = over > 0 ? Math.max(0, Math.min(over, root.index * cell - (width - cell) / 2)) : 0
             }
-            onAtChanged: follow()
+            Connections { target: root; function onIndexChanged() { strip.follow() } }
             onWidthChanged: follow()
+            onContentWidthChanged: follow()
             Behavior on contentX { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
             Rectangle { // the page shown: a soft block behind its glyph, springing from glyph to glyph
                 objectName: "pageCursor"
@@ -147,7 +147,7 @@ Item {
                 x: target
                 y: 1
                 width: 30; height: 24; radius: 8
-                visible: !!strip.at
+                visible: !!strip.at && strip.at.inView
                 color: Qt.rgba(1, 1, 1, 0.14)
                 Behavior on x { enabled: !Theme.reducedMotion; SpringAnimation { spring: 3.2; damping: 0.3; epsilon: 0.25 } }
             }
@@ -162,6 +162,9 @@ Item {
                         required property string modelData
                         required property int index
                         readonly property bool current: modelData === root.shownId
+                        // past the strip's edge its glyph is not drawn at all (a clip alone does not hold under
+                        // every renderer while the island scales in)
+                        readonly property bool inView: x + width > strip.contentX + 1 && x < strip.contentX + strip.width - 1
                         width: 30; height: 26
                         // the page shown is white, the rest stay readable
                         opacity: current ? 1 : hover.hovered ? 0.85 : 0.55
@@ -169,6 +172,7 @@ Item {
                         CardIcon {
                             id: glyphIcon
                             objectName: "glyphIcon"
+                            visible: parent.inView
                             anchors.centerIn: parent
                             icon: modelData === "tray" ? Island.face : Island.glyph(root.cardById[modelData] || null)
                             size: 18
@@ -178,7 +182,7 @@ Item {
                             Behavior on scale { SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.002 } }
                         }
                         Icon { // the pinned page
-                            visible: modelData === root.pinnedId
+                            visible: modelData === root.pinnedId && parent.inView
                             anchors.right: parent.right
                             anchors.top: parent.top
                             name: "pin"; size: 9; color: Theme.brand
@@ -192,6 +196,7 @@ Item {
         }
         Row {
             id: status
+            z: 1
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space2
