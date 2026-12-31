@@ -14,14 +14,14 @@ ColumnLayout {
     property QtObject hub
     readonly property int hideSec: card.detail && card.detail.hideSec ? card.detail.hideSec : 0
     property real now: Date.now()
-    readonly property int left: hideSec > 0 && card.updatedAt
+    readonly property int secondsLeft: hideSec > 0 && card.updatedAt
                                 ? Math.max(0, Math.ceil(hideSec - (now - card.updatedAt) / 1000)) : 0
     spacing: Theme.space2
 
     Timer {
         interval: 1000
         repeat: true
-        running: root.visible && root.left > 0
+        running: root.visible && root.secondsLeft > 0
         onTriggered: root.now = Date.now()
     }
 
@@ -38,8 +38,8 @@ ColumnLayout {
             elide: Text.ElideRight
         }
         Text {
-            visible: root.left > 0
-            text: root.left + " 秒后隐藏"
+            visible: root.secondsLeft > 0
+            text: root.secondsLeft + " 秒后隐藏"
             color: Qt.rgba(1, 1, 1, 0.55)
             font.pixelSize: Theme.fontCaption
             font.features: { "tnum": 1 }
