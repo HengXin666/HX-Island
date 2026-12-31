@@ -27,8 +27,13 @@ Item {
     readonly property color dzORANGE: "#ff8a3d" // daozai src/theme.rs:37
     readonly property color dzRED: "#f23046"    // daozai src/theme.rs:13
     readonly property color dzLINK: "#0a84ff"   // daozai src/theme.rs:17
-    readonly property real dzRING_R: 36                 // daozai src/bluetooth_ui.rs ring radius
-    readonly property real dzRING_W: 6
+    readonly property real dzRING_R: 29                 // daozai src/bluetooth_ui.rs:477 (r, non-compact)
+    readonly property real dzRING_W: 4    // daozai src/bluetooth_ui.rs:477 (w)
+    readonly property real dzCOL_W: 82   // daozai src/bluetooth_ui.rs:477
+    readonly property real dzGAP: 12     // daozai src/bluetooth_ui.rs:477
+    readonly property real dzRING_Y: 80  // daozai src/bluetooth_ui.rs:477
+    readonly property real dzPCT_Y: 127  // daozai src/bluetooth_ui.rs:477 (baseline)
+    readonly property real dzNAME_Y: 146 // daozai src/bluetooth_ui.rs:477 (baseline)
 
     width: pageWidth
     height: pageHeight
@@ -48,20 +53,20 @@ Item {
         delegate: Item {
             readonly property bool hasBattery: modelData.battery !== undefined && modelData.battery !== null
             readonly property color ink: hasBattery ? root.tone(modelData.battery) : root.dzLINK
-            readonly property real cx: 209.5 + (index - (root.devices.length - 1) / 2) * 112
-            x: cx - 56; y: 44; width: 112; height: 140
+            readonly property real cx: 209.5 + (index - (root.devices.length - 1) / 2) * (root.dzCOL_W + root.dzGAP)
+            x: cx - root.dzCOL_W / 2; y: 0; width: root.dzCOL_W; height: root.pageHeight
             Shape {
                 anchors.fill: parent
                 ShapePath { strokeColor: Qt.rgba(1, 1, 1, 0.08); strokeWidth: root.dzRING_W; fillColor: "transparent"
-                    PathAngleArc { centerX: 56; centerY: 42; radiusX: root.dzRING_R; radiusY: root.dzRING_R; startAngle: 0; sweepAngle: 360 } }
+                    PathAngleArc { centerX: root.dzCOL_W / 2; centerY: root.dzRING_Y; radiusX: root.dzRING_R; radiusY: root.dzRING_R; startAngle: 0; sweepAngle: 360 } }
                 ShapePath { strokeColor: ink; strokeWidth: hasBattery ? root.dzRING_W : 1.5; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-                    PathAngleArc { centerX: 56; centerY: 42; radiusX: root.dzRING_R; radiusY: root.dzRING_R; startAngle: -90
+                    PathAngleArc { centerX: root.dzCOL_W / 2; centerY: root.dzRING_Y; radiusX: root.dzRING_R; radiusY: root.dzRING_R; startAngle: -90
                         sweepAngle: hasBattery ? 3.6 * modelData.battery : 360 } }
             }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; y: 94; text: hasBattery ? modelData.battery + "%" : (modelData.charging ? "充电中" : "已连接")
+            Text { anchors.horizontalCenter: parent.horizontalCenter; y: root.dzPCT_Y - 15; text: hasBattery ? modelData.battery + "%" : (modelData.charging ? "充电中" : "已连接")
                 color: ink; font.pixelSize: 15; font.weight: Font.Bold }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; y: 116; width: 104; horizontalAlignment: Text.AlignHCenter
-                text: modelData.name || ""; color: root.dzGRAY; font.pixelSize: 11; elide: Text.ElideRight }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; y: root.dzNAME_Y - 10; width: root.dzCOL_W - 2; horizontalAlignment: Text.AlignHCenter
+                text: modelData.name || ""; color: root.dzGRAY; font.pixelSize: 10; elide: Text.ElideRight }
         }
     }
 }
