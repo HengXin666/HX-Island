@@ -116,6 +116,14 @@ target_link_libraries(tst_tab_sync PRIVATE Qt6::Quick)
 hxui_link(tst_tab_sync)
 target_compile_definitions(tst_tab_sync PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
 
+# hovering a tray icon names it: the line under the grid and the Tooltip (the real island, pointer driven)
+island_test(tst_tray_hover fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+add_dependencies(tst_tray_hover tst_media_click_qml)
+target_include_directories(tst_tray_hover PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_tray_hover PRIVATE Qt6::Quick)
+hxui_link(tst_tray_hover)
+target_compile_definitions(tst_tray_hover PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
+
 # never pop the island for what the user already looks at: an activity of the app in front is not live
 island_test(tst_front_apps fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 add_dependencies(tst_front_apps tst_media_click_qml)

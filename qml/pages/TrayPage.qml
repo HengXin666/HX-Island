@@ -45,6 +45,7 @@ ColumnLayout {
         }
     }
     Text {
+        objectName: "trayHoverLine"
         visible: grid.visible
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
