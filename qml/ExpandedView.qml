@@ -29,6 +29,8 @@ Item {
     // the pointer leaves (IslandSurface.held). Reset each time the island opens
     property bool keepOpen: false
     property bool dragging: false
+    // config.json general.hover_switch, live through the hub (the fixture hub has none: off)
+    readonly property bool hoverSwitch: !!hub && hub.hoverSwitch === true
     readonly property int index: Math.max(0, pageIds.indexOf(pageId))
     readonly property string shownId: focusCard ? "focus" : index < pageIds.length ? pageIds[index] : ""
     // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
@@ -188,6 +190,12 @@ Item {
                             name: "pin"; size: 9; color: Theme.brand
                         }
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                        // 悬停切换页面 (config general.hover_switch, settings 通用): resting ~200 ms on a glyph opens it
+                        Timer {
+                            interval: 200
+                            running: hover.hovered && !parent.current && root.hoverSwitch
+                            onTriggered: root.pageRequested(modelData)
+                        }
                         TapHandler { onTapped: root.pageRequested(modelData); onLongPressed: root.pinRequested(modelData) }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.pinRequested(modelData) }
                     }
@@ -333,6 +341,10 @@ Item {
     }
     Component {
         id: trayPage
-        TrayPage { tray: root.tray; onMenuRequested: (key, x, y) => root.menuRequested(key, x, y) }
+        TrayPage {
+            tray: root.tray
+            onMenuRequested: (key, x, y) => root.menuRequested(key, x, y)
+            onSettingsRequested: if (root.hub) root.hub.activate("tray", "settings:general")
+        }
     }
 }

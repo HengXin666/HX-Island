@@ -78,14 +78,17 @@ if(NOT ISLAND_FAKE_HUB) # the tray drawer needs islandcore's tray host
         src/ui/tray_icon_provider.cpp src/ui/tray_icon_provider.h
         src/ui/fixture_tray.cpp src/ui/fixture_tray.h
         src/ui/tray_cli.cpp src/ui/tray_cli.h
-        src/ui/todo_cli.cpp src/ui/todo_cli.h)
+        src/ui/todo_cli.cpp src/ui/todo_cli.h
+        src/ui/settings_controller.cpp src/ui/settings_controller.h
+        src/ui/settings_window.cpp src/ui/settings_window.h)
 endif()
 target_include_directories(hx-island PRIVATE src)
 target_compile_options(hx-island PRIVATE -Wall -Wextra)
 target_compile_definitions(hx-island PRIVATE HX_ISLAND_VERSION="${PROJECT_VERSION}")
 
 file(GLOB ISLAND_QML CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js
-    ${CMAKE_CURRENT_SOURCE_DIR}/qml/pages/*.qml) # pages/ is flattened into the module by the alias below
+    ${CMAKE_CURRENT_SOURCE_DIR}/qml/pages/*.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/*.qml) # pages/ and settings/
+                                                                     # are flattened into the module by the alias below
 list(SORT ISLAND_QML)
 foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
@@ -152,4 +155,15 @@ if(BUILD_TESTING)
         COMMAND hx-island --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures
                 --screenshot-dir ${CMAKE_CURRENT_BINARY_DIR}/shots --screenshot-all)
     set_tests_properties(island_shots PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+    if(NOT ISLAND_FAKE_HUB)
+        # the settings window, every section in both themes from fixtures/settings-config.json, at 1x and 2x
+        add_test(NAME settings_shots
+            COMMAND hx-island --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures --settings-shots ${CMAKE_CURRENT_BINARY_DIR}/shots)
+        add_test(NAME settings_shots_2x
+            COMMAND hx-island --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures --settings-shots ${CMAKE_CURRENT_BINARY_DIR}/shots)
+        set_tests_properties(settings_shots PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/island-test" TIMEOUT 60)
+        set_tests_properties(settings_shots_2x PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=2;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/island-test" TIMEOUT 60)
+    endif()
 endif()

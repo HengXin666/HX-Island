@@ -52,7 +52,7 @@ media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - position
 - 接入: `auto *hub = island::createHub(island::Config::load(), &app); island::registerHubSingleton(hub);` (`src/core/bootstrap.h`, 等于 `qmlRegisterSingletonInstance("Island", 1, 0, "Hub", hub)`)
 
 ## D-Bus: org.hx.Island1 (会话总线)
-- 岛自己: 服务名 `org.hx.Island1`, 对象 `/org/hx/Island1`, 接口 `org.hx.Island1`
+- 岛自己: 服务名 `org.hx.Island1`, 对象 `/org/hx/Island1`, 接口 `org.hx.Island1`; 另有 `/org/hx/Island1/Settings` 接口 `org.hx.Island1.Settings` 的 `Open(s section)` 打开设置窗口 (`hx-island --settings` 用)
   - `Register(s busName, s objectPath)`: 不按前缀命名的 APP 手动登记; objectPath 空时用 `/org/hx/Island1/Provider`; 该名字下线自动移除
   - `Push(s cardJson) -> s cardId`: 一次性卡片, 字段同 Card, 另可带 `ttlMs`; 不带时 urgency < 3 的 10 秒后消失, urgency 3 留到用户点; 没带 actions 时补一个 `dismiss`; id 变成 `dbus:push/<id 或自动编号>`
   - `SetActiveOutput(s name)`, `SetFullscreenOutputs(s names)`, `SetFrontApps(s json)`: 只给岛自己的 KWin 脚本 (`kwin/hx-island`) 用: 焦点窗口所在屏, 最上面窗口是全屏的屏 (岛在那里收起), 前台窗口 `[{"pid":12,"app":"mpv","cls":"mpv"}]`. 脚本只连当前 KWin 有的信号 (KWin 6.8 没有 `workspace.stackingOrderChanged`), 否则顶层抛错整个脚本被卸载

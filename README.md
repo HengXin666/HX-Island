@@ -145,7 +145,9 @@ qdbus6 org.kde.plasmashell /PlasmaShell evaluateScript "$(cat plasmoid/tools/che
 
 ## 配置
 
-两个文件: 卡片从哪来写在 `~/.config/hx-island/config.json` (islandcore), 窗口怎么摆写在 `~/.config/HXLoLi/hx-island.conf` (界面). 都只在启动时读一次
+两个文件: 卡片从哪来写在 `~/.config/hx-island/config.json` (islandcore), 窗口怎么摆写在 `~/.config/HXLoLi/hx-island.conf` (界面). config.json 改了岛马上用 (变了的 provider 重建), hx-island.conf 只在启动时读
+
+常用的键不用手改: 设置窗口 (托盘页右下的「设置…」, 天气页的「去设置」, 或 `hx-island --settings [general|pages|weather|aiquota|providers|about]`; 岛在运行时只是让它打开窗口, 不会再起一个岛) 有 通用 (悬停切换页面), 页面管理 (开关, 拖动排序), 天气 (搜城市, 按 IP 定位默认关, 单位), AI 额度 (DeepSeek key 文件等), 提供者 (逐个开关), 关于. 天气没设城市时不发任何请求
 
 <details open>
 <summary><b><code>~/.config/hx-island/config.json</code></b>: 启用哪些 provider, 顺序, 收起时显示什么</summary>
