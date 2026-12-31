@@ -14,6 +14,11 @@ Item {
     objectName: "focusPage"
     property var card
     property QtObject hub
+    // page contract (ROUTE.md): the top bar draws the title and the header buttons
+    readonly property string pageTitle: "番茄"
+    readonly property string pageTitleAccent: "专注"
+    readonly property color pageTitleAccentColor: rED_TOP
+    readonly property var headerActions: [{ id: "settings", label: "设置" }]
 
     readonly property color rED: Qt.rgb(242/255, 48/255, 70/255)        // daozai src/theme.rs:13 RED
     readonly property color rED_TOP: Qt.rgb(253/255, 104/255, 92/255)   // daozai src/theme.rs:14 RED_TOP
@@ -25,12 +30,12 @@ Item {
     readonly property real sMALL: 11                                    // daozai src/theme.rs:68 size::SMALL
     readonly property real rx: 79; readonly property real ry: 74; readonly property real rr: 32 // daozai src/pages.rs:420
 
-    readonly property real ox: 36
-    readonly property real oy: 34
-    readonly property real u: width / 352
+    readonly property real ox: 0
+    readonly property real oy: 0
+    readonly property real u: width / 419
     function X(v) { return (v - ox) * u }
     function Y(v) { return (v - oy) * u }
-    function S(v) { return v * u * 1.3 }
+    function S(v) { return v * u }
 
     readonly property var run: (card && card.detail) || ({})
     readonly property bool resting: run.phase === "break"
@@ -41,8 +46,8 @@ Item {
     readonly property real progress: total > 0 ? 1 - leftMs / total : (card ? card.progress : 0)
     property real clock: Date.now()
 
-    implicitWidth: 352
-    implicitHeight: Y(126)
+    implicitWidth: 419
+    implicitHeight: 140 * u
 
     function act(id) { if (root.hub && id) root.hub.activate(root.card.id, id) }
     function hasAction(id) { return (root.card.actions || []).some(a => a.id === id) }

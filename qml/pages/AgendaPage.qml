@@ -15,6 +15,11 @@ Item {
     objectName: "agendaPage"
     property var card
     property QtObject hub
+    // page contract (ROUTE.md): the top bar draws the title and the header buttons
+    readonly property string pageTitle: ""
+    readonly property string pageTitleAccent: ""
+    readonly property color pageTitleAccentColor: "transparent"
+    readonly property var headerActions: [{ id: "today", label: "日程", pill: true }, { id: "add", label: "＋ 新增", pill: true }]
     property bool showPast: false
 
     // daozai constants
@@ -26,12 +31,12 @@ Item {
     readonly property color chipBg: Qt.rgb(28/255, 48/255, 68/255) // daozai src/calendar_ui.rs:550
     readonly property color btnBg: Qt.rgb(30/255, 30/255, 33/255)  // daozai src/calendar_ui.rs:400
     // 岛仔 lays the page out on a card from x≈28 to x≈384 and y≈36 to y≈206
-    readonly property real ox: 28
-    readonly property real oy: 34
-    readonly property real u: width / 356
+    readonly property real ox: 0
+    readonly property real oy: 0
+    readonly property real u: width / 419
     function X(v) { return (v - ox) * u }
     function Y(v) { return (v - oy) * u }
-    function S(v) { return v * u * 1.3 } // 岛仔 font pt -> px (egui points at 1.3 of its card unit)
+    function S(v) { return v * u }
 
     readonly property var detail: (card && card.detail) || ({})
     readonly property var all: (detail.items || []).filter(r => r.kind !== "focus")
@@ -49,8 +54,8 @@ Item {
     property int monthShift: 0
     readonly property date month: new Date(today.getFullYear(), today.getMonth() + monthShift, 1)
 
-    implicitWidth: 356
-    implicitHeight: Y(208)
+    implicitWidth: 419
+    implicitHeight: 216 * u
 
     function act(id) { if (root.hub && id) root.hub.activate(root.card.id, id) }
 
