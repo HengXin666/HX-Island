@@ -27,7 +27,9 @@ public:
                 // media, as islandcore's Card: position (ms at positionAt), duration (ms), playback rate
                 PositionMsRole, DurationMsRole, RateRole, PositionAtRole,
                 // approval: the input field it asks for (polkit password), who asked
-                InputRole, RequesterRole, DetailRole };
+                InputRole, RequesterRole,
+                // a provider's own page data (agenda: the day's timeline; weather: now and the days ahead)
+                DetailRole };
 
     explicit FixtureHub(QObject *parent = nullptr);
     bool load(const QString &dir); // false: no readable DIR/cards.json (the hub stays empty)

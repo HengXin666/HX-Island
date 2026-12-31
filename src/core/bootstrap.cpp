@@ -11,6 +11,7 @@
 #include "../providers/pxy_provider.h"
 #include "../providers/top_provider.h"
 #include "../providers/voice_provider.h"
+#include "../providers/weather_provider.h"
 #include "../providers/webx_provider.h"
 
 namespace island {
@@ -36,6 +37,8 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new NetProvider(parent);
     if (id == QLatin1String("agenda"))
         return new AgendaProvider(cfg, parent);
+    if (id == QLatin1String("weather"))
+        return new WeatherProvider(cfg, parent);
     return nullptr;
 }
 

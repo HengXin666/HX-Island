@@ -48,6 +48,14 @@ QJsonObject defaultSections() {
                                        {QStringLiteral("water_interval_min"), 40},
                                        {QStringLiteral("water_from"), QStringLiteral("09:00")},
                                        {QStringLiteral("water_to"), QStringLiteral("22:00")}})},
+        // city: a place name for Open-Meteo's geocoding (中文可), empty = locate by IP; pill: icon + temperature
+        // beside the clock of the idle pill
+        {QStringLiteral("weather"), on({{QStringLiteral("city"), QString()},
+                                        {QStringLiteral("pill"), false},
+                                        {QStringLiteral("min_gap_ms"), 15 * 60 * 1000},
+                                        {QStringLiteral("rain_threshold"), 50},
+                                        {QStringLiteral("rain_lead_min"), 60},
+                                        {QStringLiteral("cache_file"), QStringLiteral("$XDG_CACHE_HOME/hx-island/weather.json")}})},
     };
 }
 
@@ -89,7 +97,8 @@ Config Config::defaults() {
     Config c;
     // live-activity sources first; order only breaks ties after urgency and updatedAt
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
-               QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda")};
+               QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda"),
+               QStringLiteral("weather")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;
@@ -143,6 +152,7 @@ QString expandPath(const QString &path) {
                   env("XDG_RUNTIME_DIR", QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)));
     p.replace(QLatin1String("$XDG_CONFIG_HOME"), env("XDG_CONFIG_HOME", home + QStringLiteral("/.config")));
     p.replace(QLatin1String("$XDG_STATE_HOME"), env("XDG_STATE_HOME", home + QStringLiteral("/.local/state")));
+    p.replace(QLatin1String("$XDG_CACHE_HOME"), env("XDG_CACHE_HOME", home + QStringLiteral("/.cache")));
     p.replace(QLatin1String("$HOME"), home);
     return p;
 }

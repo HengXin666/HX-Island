@@ -38,6 +38,8 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/voice_provider.h ${ISLAND_PROVIDERS_DIR}/voice_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/webx_client.h ${ISLAND_PROVIDERS_DIR}/webx_client.cpp
     ${ISLAND_PROVIDERS_DIR}/webx_provider.h ${ISLAND_PROVIDERS_DIR}/webx_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/weather_parse.h ${ISLAND_PROVIDERS_DIR}/weather_parse.cpp
+    ${ISLAND_PROVIDERS_DIR}/weather_provider.h ${ISLAND_PROVIDERS_DIR}/weather_provider.cpp
 )
 set_target_properties(islandcore PROPERTIES AUTOMOC ON)
 target_compile_features(islandcore PUBLIC cxx_std_20)

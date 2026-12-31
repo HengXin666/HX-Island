@@ -104,7 +104,13 @@ Rectangle {
         { scene: "agenda", state: "expanded", page: "agenda/today", h: 520, name: "expanded-agenda" },
         { scene: "focus", state: "expanded", page: "agenda/focus", h: 300, name: "expanded-focus" },
         { scene: "meeting", state: "focus", h: 330, name: "meeting", interrupt: true },
-        { scene: "agenda", state: "expanded", page: "agenda/today", h: 520, name: "light-expanded-agenda", light: true }
+        { scene: "agenda", state: "expanded", page: "agenda/today", h: 520, name: "light-expanded-agenda", light: true },
+        { scene: "weather", state: "expanded", page: "weather/now", h: 360, name: "expanded-weather" },
+        { scene: "weather-stale", state: "expanded", page: "weather/cached", h: 380, name: "expanded-weather-stale" },
+        { scene: "rain", state: "compact", h: 130, name: "compact-rain" },
+        { scene: "rain", state: "expanded", page: "weather/rain", h: 330, name: "expanded-rain" },
+        { scene: "weather", state: "hint", h: 130, name: "hint-weather" },
+        { scene: "weather", state: "expanded", page: "weather/now", h: 360, name: "light-expanded-weather", light: true }
     ]
 
     function shotList() {
@@ -122,6 +128,7 @@ Rectangle {
         shotController.card = shot.interrupt ? hub.top : ({})
         island.forcedState = shot.state
         island.forcedPage = shot.page || ""
+        island.hintTime = shot.state === "hint" ? "00:32" : ""
         height = shot.h
         if (shot.menu)
             Qt.callLater(() => openMenu(shot))

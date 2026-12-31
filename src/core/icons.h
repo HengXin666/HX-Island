@@ -25,13 +25,22 @@ inline const QString agenda = QStringLiteral("calendar"); // the day's page, a m
 inline const QString todo = QStringLiteral("circle-check");
 inline const QString focus = QStringLiteral("timer");
 
+// weather (weather_parse.cpp weatherIcon, the rain card, the weather page's rows)
+inline QStringList weather() {
+    return {QStringLiteral("sun"), QStringLiteral("moon"), QStringLiteral("cloud"), QStringLiteral("cloud-sun"),
+            QStringLiteral("cloud-moon"), QStringLiteral("cloud-fog"), QStringLiteral("cloud-drizzle"),
+            QStringLiteral("cloud-rain"), QStringLiteral("cloud-snow"), QStringLiteral("cloud-lightning"),
+            QStringLiteral("umbrella"), QStringLiteral("droplets"), QStringLiteral("wind"), QStringLiteral("sunrise"),
+            QStringLiteral("sunset"), QStringLiteral("thermometer"), QStringLiteral("map-pin")};
+}
+
 // every icon a provider can put on a card or an action (the test walks this list)
 inline QStringList all() {
-    return {hako, media, video, pxy, webx, top, voice, reminder, audio, audioMuted, net, agenda, todo, focus,
+    return QStringList{hako, media, video, pxy, webx, top, voice, reminder, audio, audioMuted, net, agenda, todo, focus,
             // actions
             QStringLiteral("skip-back"), QStringLiteral("skip-forward"), QStringLiteral("play"), QStringLiteral("pause"),
             QStringLiteral("zap"), QStringLiteral("volume-x"), QStringLiteral("clock"), QStringLiteral("check"),
-            QStringLiteral("save"), QStringLiteral("external-link"), QStringLiteral("x"), QStringLiteral("plus")};
+            QStringLiteral("save"), QStringLiteral("external-link"), QStringLiteral("x"), QStringLiteral("plus")} + weather();
 }
 
 } // namespace island::icon
