@@ -62,7 +62,18 @@ struct RainSpell {
     int code = 0;
 };
 
+// One result of Open-Meteo's geocoding search, as the settings window lists it
+struct GeoMatch {
+    QString name;    // 上海
+    QString admin1;  // 上海市 (province / state), may be empty
+    QString country; // 中国, may be empty
+    double lat = 0;
+    double lon = 0;
+};
+
 std::optional<WeatherPlace> parseGeocode(const QByteArray &json, const QString &city);
+// every usable result, in Open-Meteo's order (results without sane coordinates are dropped)
+QList<GeoMatch> parseGeocodeMatches(const QByteArray &json);
 std::optional<WeatherPlace> parseIpwho(const QByteArray &json);
 std::optional<WeatherPlace> parseFreeIpApi(const QByteArray &json);
 // either of the two above
@@ -70,8 +81,9 @@ std::optional<WeatherPlace> parseIpLocation(const QByteArray &json);
 // error: Open-Meteo's own "reason" when it answers {"error": true} (rate limit), else what did not parse
 std::optional<Forecast> parseForecast(const QByteArray &json, QString *error = nullptr);
 
-QUrl geocodeUrl(const QString &base, const QString &city);
-QUrl forecastUrl(const QString &base, const WeatherPlace &place);
+QUrl geocodeUrl(const QString &base, const QString &city, int count = 1);
+// fahrenheit: temperatures in °F (temperature_unit=fahrenheit), else Open-Meteo's °C
+QUrl forecastUrl(const QString &base, const WeatherPlace &place, bool fahrenheit = false);
 
 // A Lucide name from HX-UI-Qt's set (src/core/icons.h lists them for tst_icons)
 QString weatherIcon(int code, bool isDay = true);
@@ -93,6 +105,7 @@ struct WeatherCache {
     WeatherPlace place;
     QByteArray forecast;
     qint64 fetchedAt = 0;
+    QString unit = QStringLiteral("celsius"); // the temperature unit it was read in (config units)
 };
 QByteArray weatherCacheJson(const WeatherCache &c);
 std::optional<WeatherCache> parseWeatherCache(const QByteArray &json);

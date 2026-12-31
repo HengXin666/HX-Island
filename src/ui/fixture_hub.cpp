@@ -234,6 +234,10 @@ void FixtureHub::answer(const QString &id, const QString &text) {
 
 void FixtureHub::activate(const QString &id, const QString &action) {
     qInfo("[fixtures] activate %s %s", qPrintable(id), qPrintable(action));
+    if (action.startsWith(QLatin1String("settings:"))) {
+        emit settingsRequested(action.mid(9));
+        return;
+    }
     for (int i = 0; i < rows_.size(); ++i) {
         if (rows_[i].value(QStringLiteral("id")).toString() != id)
             continue;
