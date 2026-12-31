@@ -82,7 +82,7 @@ Item {
             x: 10; width: 120; y: 75 - 36 - 20
             text: !root.otpCard ? "------" : root.codeHidden ? "••••••" : (root.otpCard.value || "")
             color: root.otpCard ? root.cGreen : root.cGray
-            font.pixelSize: 22; font.bold: true; font.features: { "tnum": 1 }
+            font.pixelSize: 26; font.bold: true; font.features: { "tnum": 1 }
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12
         }
         Text {
@@ -130,12 +130,12 @@ Item {
             TapHandler { onTapped: root.hub.activate(root.card.id, "clear") }
         }
         Column {
-            x: 186; y: 56; width: 375 - 186
+            x: 186; y: 40; width: 375 - 186
             Repeater {
-                model: root.rows.slice(0, 2)
+                model: root.rows.slice(0, 3)
                 Item {
                     required property var modelData
-                    width: parent.width; height: 30
+                    width: parent.width; height: 26
                     Rectangle { x: 2; y: 7; width: 5; height: 5; radius: 2.5; color: root.cDot }
                     Text {
                         x: 12; width: parent.width - 56; y: 2
@@ -147,7 +147,7 @@ Item {
                         text: root.hm(modelData.at); color: root.cGray; font.pixelSize: 9.5
                     }
                     Text {
-                        x: 12; width: parent.width - 12; y: 16
+                        x: 12; width: parent.width - 12; y: 13
                         text: modelData.body || ""; elide: Text.ElideRight
                         color: root.cGray; font.pixelSize: 10
                     }
@@ -162,38 +162,47 @@ Item {
         }
     }
 
-    // ── reading view, height 236 ───────────────────────────────────────────────
-    Item {
+    // ── reading view, height 236: one card (36,36)-(383,222) r11 as ref mail.webp ─────────────
+    Rectangle {
         visible: !!root.reading
-        anchors.fill: parent
+        x: 36; y: 36; width: 347; height: root.readH - 36 - 14; radius: 11; color: root.cCard
+        Text { x: 14; y: 6; text: root.group ? (root.group.name || root.group.app || "") : ""; color: "#ffffff"; font.pixelSize: 12 }
         Text {
-            x: 42; y: 36
-            text: "‹ 返回"; color: root.cBlue; font.pixelSize: 10.5
+            x: parent.width - 14 - implicitWidth; y: 6; text: "返回"; color: root.cGray; font.pixelSize: 11
             TapHandler { onTapped: root.reading = null }
         }
         Text {
-            x: 377 - implicitWidth; y: 36
-            text: "打开"; color: root.cBlue; font.pixelSize: 10.5
+            x: parent.width - 70 - implicitWidth; y: 6; text: "阅读全文"; color: root.cGray; font.pixelSize: 11
             TapHandler { onTapped: root.hub.activate(root.card.id, "open:" + (root.group ? root.group.app : "")) }
         }
         Text {
-            x: 42; width: 335; y: 56
+            x: 14; width: parent.width - 28; y: 26
             text: root.reading ? (root.reading.summary || "") : ""; elide: Text.ElideRight
-            color: "#ffffff"; font.pixelSize: 13; font.bold: true
+            color: "#ffffff"; font.pixelSize: 14; font.bold: true
+        }
+        Text { x: 14; y: 50; text: root.group ? (root.group.name || "") : ""; color: root.cGray; font.pixelSize: 10 }
+        Text { x: parent.width - 14 - implicitWidth; y: 50; text: root.reading ? root.hm(root.reading.at) : ""; color: root.cGray; font.pixelSize: 10 }
+        Flickable {
+            x: 14; y: 70; width: parent.width - 28; height: parent.height - 70 - 34
+            clip: true; contentHeight: bodyText.implicitHeight
+            Text {
+                id: bodyText; width: parent.width
+                text: root.reading ? (root.reading.body || "正文已隐藏") : ""
+                color: Qt.rgba(1, 1, 1, 0.85); font.pixelSize: 11.5; wrapMode: Text.Wrap; lineHeight: 1.4
+            }
+        }
+        Rectangle { x: 14; y: parent.height - 30; width: parent.width - 28; height: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+        Text {
+            x: 14; y: parent.height - 24
+            text: root.codeHidden ? "验证码已隐藏（不代表失效）" : "验证码已显示"
+            color: root.cGray; font.pixelSize: 10.5
         }
         Text {
-            x: 42; width: 335; y: 76
-            text: (root.group ? (root.group.name || "") : "") + (root.reading ? " · " + root.hm(root.reading.at) : "")
-            color: root.cGray; font.pixelSize: 10
-        }
-        Rectangle {
-            x: 36; y: 94; width: 347; height: root.readH - 94 - 14; radius: 11; color: root.cCard
-            Text {
-                anchors.fill: parent; anchors.margins: 10
-                text: root.reading ? (root.reading.body || "正文已隐藏") : ""
-                color: Qt.rgba(1, 1, 1, 0.8); font.pixelSize: 11
-                wrapMode: Text.Wrap; elide: Text.ElideRight
-            }
+            visible: root.secondsLeft > 0 || root.codeHidden
+            x: parent.width - 14 - implicitWidth; y: parent.height - 24
+            text: root.codeHidden ? "查看 " + root.hideSec + " 秒" : root.secondsLeft + " 秒后隐藏"
+            color: root.cBlue; font.pixelSize: 10.5
+            TapHandler { onTapped: { root.revealed = true } }
         }
     }
 }
