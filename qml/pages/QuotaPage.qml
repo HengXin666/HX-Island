@@ -1,18 +1,14 @@
-// QuotaPage: the AI quota card (aiquota provider), laid out as 岛仔's quota page: a row of chips, one per service
-// (its mark and name; a dot when it is nearly used up), and the chosen service below. A service with usage windows
-// shows what is left as two rings (5 小时 outside, 每周 inside) with the tightest window's figure in the middle, and one
-// line per window: its colour, its name, when it resets, what is left. A service with a balance (DeepSeek) shows the
-// amount large with what it is made of; one with no numbers says why. The chosen service starts as the one closest
-// to its limit. A window at or past alertPct turns the warning colour; used up is 用尽. Reset times count down from
-// the island's clock, ticking only while the page is shown.
+// QuotaPage: the AI quota card (aiquota provider) drawn 1:1 as 岛仔's AI 额度 page (daozai src/quota_ui.rs:636-895,
+// page_quota). Coordinates are panel coordinates (419 × 176). Account chips (three to a row, ‹ › past three) under
+// the header; the chosen account below: Claude Code / Codex as concentric remaining-rings (5 小时 outside, 本周 inside,
+// same-colour dark track) with one row per window (dot, name, reset time, % left); DeepSeek as its badge, the
+// balance large and 充值 / 赠送 on the right. Bottom status line: when it was read. Empty state as 岛仔's.
 //   QuotaPage { card: activity }
 import QtQuick
-import QtQuick.Layouts
+import QtQuick.Shapes
 import HxUi
 
-import "island.js" as Island
-
-ColumnLayout {
+Item {
     id: root
     objectName: "quotaPage"
     property var card
@@ -21,375 +17,315 @@ ColumnLayout {
     readonly property real pageHeight: 176 // daozai src/app.rs:3370
     readonly property string pageTitle: "AI"
     readonly property string pageTitleAccent: "额度"
-    readonly property color pageTitleAccentColor: "#76c497" // daozai src/theme.rs:21 SOFT_GREEN
-    readonly property var headerActions: [{ "text": "刷新", "action": "quota.refresh" }]
-    property real now: Date.now()
-    readonly property var services: card.items || []
-    // the service shown: the one the user picked, else the one nearest its limit
+    readonly property color pageTitleAccentColor: dzSOFT_GREEN
+    readonly property var headerActions: [{ "text": "刷新", "action": "quota.refresh" }] // daozai src/quota_ui.rs:642 (319,23) 10.5 dzGRAY
+    width: pageWidth
+    height: pageHeight
+
+    // 岛仔 constants
+    readonly property color dzSOFT_GREEN: "#76c497" // daozai src/theme.rs:21
+    readonly property color dzWHITE: "#ffffff"
+    readonly property color dzGRAY: "#b2b2ba"       // daozai src/theme.rs:27
+    readonly property color dzDIM: "#8e8e99"        // daozai src/theme.rs:28
+    readonly property color dzBTN: "#28282b"        // daozai src/theme.rs:29
+    readonly property color dzBTN_HOVER: "#38383c"  // daozai src/theme.rs:30
+    readonly property color dzWARN: "#ffa64d" // daozai src/quota_ui.rs:712 stale / exhausted
+    readonly property color dzACCENT_VIOLET: "#8e43ff" // daozai src/quota_ui.rs:128 Codex
+    readonly property color dzACCENT_ORANGE: "#ff741a" // daozai src/quota_ui.rs:128 Claude
+    readonly property color dzACCENT_CYAN: "#00d5f2"          // daozai src/quota_ui.rs:128 default
+    readonly property color dzDEEPSEEK_BLUE: "#4d6bfe" // daozai src/quota_ui.rs:126
+    readonly property real dzCHIP_X0: 59     // daozai src/quota_ui.rs:693 x = 59 + column·99
+    readonly property real dzCHIP_STEP: 99   // daozai src/quota_ui.rs:693
+    readonly property real dzCHIP_Y: 30      // daozai src/quota_ui.rs:694 capsule (x,30,94,21)
+    readonly property real dzCHIP_W: 94
+    readonly property real dzCHIP_H: 21
+    readonly property real dzRING_X: 103     // daozai src/quota_ui.rs:880 ring(c,a,snapshot,103,105,70)
+    readonly property real dzRING_Y: 105
+    readonly property real dzRING_SIZE: 70
+
+    readonly property var services: (card && card.items) || []
     property string picked: ""
-    readonly property int shownIndex: {
+    readonly property int pos: {
         for (let i = 0; i < services.length; ++i)
             if (services[i].id === picked)
                 return i
-        let best = 0, most = -2
-        for (let i = 0; i < services.length; ++i) {
-            const u = usedMost(services[i])
-            if (u > most) { most = u; best = i }
-        }
-        return best
+        return 0
     }
-    readonly property var shown: services.length ? services[shownIndex] : ({})
-    readonly property var windows: (shown.windows || []).slice(0, 3)
-    readonly property real hot: (shown.alertPct || 80) / 100
-    readonly property color dim: Qt.rgba(1, 1, 1, 0.55)
-    readonly property color faint: Qt.rgba(1, 1, 1, 0.4)
-    // three chips to a row as 岛仔 does; more page sideways with the arrows
-    readonly property int perRow: 3
-    readonly property int chipPage: Math.floor(shownIndex / perRow)
-    property int pageShift: 0
-    readonly property int chipStart: Math.max(0, Math.min(services.length - 1, (chipPage + pageShift) * perRow))
-    spacing: Theme.space3
+    readonly property var shown: services.length ? services[pos] : ({})
+    readonly property int start: Math.floor(pos / 3) * 3 // daozai src/quota_ui.rs:675
+    property real now: Date.now()
 
-    Timer {
-        interval: 30000
-        repeat: true
-        running: root.visible
-        onTriggered: root.now = Date.now()
-    }
+    Timer { interval: 30000; repeat: true; running: root.visible; onTriggered: root.now = Date.now() }
     onVisibleChanged: if (visible) now = Date.now()
-    onShownIndexChanged: pageShift = 0
 
-    function usedMost(s) {
-        let m = s.alert ? 1 : -1
-        for (const w of s.windows || [])
-            if (w.used >= 0 && !w.reset)
-                m = Math.max(m, w.used)
-        return m
+    // ---- helpers -------------------------------------------------------------------------------------------
+    function accentOf(s) { // daozai src/quota_ui.rs:125 accent_color (Brand)
+        return s.id === "codex" ? dzACCENT_VIOLET : s.id === "claude" ? dzACCENT_ORANGE
+             : s.id === "deepseek" ? dzDEEPSEEK_BLUE : dzACCENT_CYAN
     }
-    function remain(w) { return w.reset ? 1 : w.used >= 0 ? Math.max(0, 1 - w.used) : -1 }
-    function warm(w) { return w.used >= 0 && !w.reset && w.used >= hot }
-    function leftText(w) {
-        const l = remain(w)
-        return l < 0 ? "–" : l <= 0 ? "用尽" : Math.round(l * 100) + "%"
-    }
-    // the mark for a service: Claude Code is Claude's, Codex OpenAI's; an unknown one gets HX-UI-Qt's letter tile
-    function brandOf(s) { return s.id === "codex" ? "openai" : s.id === "claude" ? "claude" : "" }
-    function inkOf(s) {
-        const slug = brandOf(s) || HxBrands.brandFor(s.name || "")
-        if (!slug || !HxBrands.has(slug))
-            return Theme.brand
-        const c = HxBrands.color(slug)
-        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b < 0.15 ? "#ffffff" : c // OpenAI's black on the black island
+    function rgb(c) { const h = String(c); return [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255) } // colours pass through JS arrays as "#rrggbb"
+    function mix(a, b, t) { const x = rgb(a), y = rgb(b); return Qt.rgba(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t, 1) }
+    function fifth(c) { const x = rgb(c); return Qt.rgba(x[0] / 5, x[1] / 5, x[2] / 5, 1) } // Color32(r/5,g/5,b/5), quota_ui.rs:694
+    function colorsOf(s) { const m = accentOf(s); return [m, mix(m, "#ffffff", 0.16)] } // quota_ui.rs:131
+    function brandOf(s) { return s.id === "codex" ? "openai" : s.id === "claude" ? "claude" : s.id === "deepseek" ? "deepseek" : "" }
+    // remaining in percent (0..100), -1 when unknown
+    function remainPct(w) { return w.reset ? 100 : w.used >= 0 ? Math.max(0, 100 - w.used * 100) : -1 }
+    function rings(s) { return (s.windows || []).filter(w => remainPct(w) >= 0).slice(0, 2) }
+    function label(w) { const l = w.label || ""; return l === "每周" ? "本周" : l } // 岛仔's window names
+    function valueText(w) { // daozai src/quota.rs:334 value_text
+        const r = remainPct(w)
+        return r < 0 ? "—" : r > 0 && r < 1 ? "<1%" : Math.round(r) + "%"
     }
     function two(n) { return String(n).padStart(2, "0") }
-    function resetText(w) {
+    function resetText(w) { // daozai src/quota_ui.rs:297 reset_text
         if (w.reset)
-            return "已重置"
+            return "等待刷新"
         if (!(w.resetsAt > 0))
             return "重置时间未知"
-        const d = w.resetsAt - now
-        if (d <= 0)
-            return "已重置"
-        const m = Math.ceil(d / 60000)
-        if (m < 60)
-            return m + " 分钟后重置"
-        if (m < 24 * 60)
-            return Math.floor(m / 60) + " 小时 " + (m % 60) + " 分后重置"
-        const t = new Date(w.resetsAt)
-        return (t.getMonth() + 1) + " 月 " + t.getDate() + " 日 " + two(t.getHours()) + ":" + two(t.getMinutes()) + " 重置"
+        const at = new Date(w.resetsAt), n = new Date(now)
+        if (w.resetsAt <= now)
+            return "等待刷新"
+        const hm = two(at.getHours()) + ":" + two(at.getMinutes())
+        if (at.toDateString() === n.toDateString())
+            return "今天 " + hm + " 重置"
+        if (at.getFullYear() === n.getFullYear())
+            return (at.getMonth() + 1) + "月" + at.getDate() + "日 " + hm + " 重置"
+        return at.getFullYear() + "/" + (at.getMonth() + 1) + "/" + at.getDate() + " " + hm + " 重置"
     }
-    function updatedText(ms) {
-        if (!(ms > 0))
+    function planText(p) { // daozai src/quota_ui.rs:881
+        const m = { "pro": "Pro", "prolite": "Pro", "pro_lite": "Pro", "plus": "Plus", "free": "Free", "team": "Business", "business": "Business", "enterprise": "Enterprise" }
+        return m[p] || p || ""
+    }
+    function nameLine(s) {
+        if (s.id === "claude")
+            return "Claude · 本地记录"
+        const p = planText(s.plan)
+        return p ? (s.name + " · " + p) : (s.name || "")
+    }
+    function statusText(s) { // daozai src/quota_ui.rs:703-711
+        if (!(s.updatedAt > 0))
             return ""
-        const t = new Date(ms)
-        const hm = two(t.getHours()) + ":" + two(t.getMinutes())
-        return t.toDateString() === new Date(now).toDateString() ? hm + " 更新" : (t.getMonth() + 1) + " 月 " + t.getDate() + " 日更新"
+        const t = new Date(s.updatedAt)
+        const time = t.toDateString() === new Date(now).toDateString() ? two(t.getHours()) + ":" + two(t.getMinutes())
+                   : two(t.getMonth() + 1) + "/" + two(t.getDate()) + " " + two(t.getHours()) + ":" + two(t.getMinutes())
+        if (s.id === "claude")
+            return "本地记录 · " + time
+        return time + " 更新"
+    }
+    // DeepSeek "充值 ¥a · 赠送 ¥b" → [a, b]
+    function walletPart(s, key) {
+        const m = String(s.note || "").match(new RegExp(key + "\\s*([^·;]+)"))
+        return m ? m[1].trim() : "—"
     }
 
-    PageHeader {
-        Layout.fillWidth: true
-        icon: Island.glyph(root.card)
-        tint: root.card.urgency >= 1 ? Theme.warning : "#ffffff"
-        title: root.card.title || "AI 额度"
-        subtitle: root.card.urgency >= 1 && root.card.value ? root.card.value : root.card.subtitle || ""
+    // text placed like egui: x anchor by h (0 left, 1 center, 2 right); y is the baseline, or the centre when mid
+    component T: Text {
+        property real ax: 0
+        property real ay: 0
+        property int h: 0
+        property bool mid: false
+        property real px: 11
+        property int wt: Font.Normal
+        x: h === 0 ? ax : h === 1 ? ax - implicitWidth / 2 : ax - implicitWidth
+        y: mid ? ay - implicitHeight / 2 : ay - baselineOffset
+        color: root.dzWHITE
+        font.pixelSize: Math.round(px) // egui points → px (x.5 sizes round)
+        font.weight: wt
+        font.family: "Noto Sans SC"
+        elide: Text.ElideRight
     }
 
-    RowLayout { // the chips; the arrows only when there are more than three services
-        Layout.fillWidth: true
-        visible: root.services.length > 1
-        spacing: Theme.space1
-        Repeater {
-            model: root.services.length > root.perRow ? [-1] : []
-            Icon {
-                required property var modelData
-                name: "chevron-left"; size: 16
-                color: root.chipStart > 0 ? root.dim : Qt.rgba(1, 1, 1, 0.15)
-                MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: if (root.chipStart > 0) root.pageShift-- }
+    // one ring: remaining value 0..100 from the top, clockwise; dark track = mix(col, black, 0.8)
+    component Ring: Shape {
+        id: ring
+        property real r
+        property real w
+        property real value
+        property color col
+        readonly property color dark: root.mix(col, "#000000", 0.8)
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath { // track
+            strokeColor: ring.value >= 100 ? ring.col : ring.dark
+            strokeWidth: ring.w; fillColor: "transparent"; capStyle: ShapePath.FlatCap
+            PathAngleArc { centerX: root.dzRING_X; centerY: root.dzRING_Y; radiusX: ring.r; radiusY: ring.r; startAngle: -90; sweepAngle: 359.99 }
+        }
+        ShapePath { // what is left, round caps at both ends (quota_ui.rs:276)
+            strokeColor: ring.value > 0 && ring.value < 100 ? ring.col : "transparent"
+            strokeWidth: ring.w; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+            PathAngleArc { centerX: root.dzRING_X; centerY: root.dzRING_Y; radiusX: ring.r; radiusY: ring.r; startAngle: -90; sweepAngle: 360 * Math.min(100, Math.max(0, ring.value)) / 100 }
+        }
+    }
+
+    // ---- empty: daozai src/quota_ui.rs:666-672 --------------------------------------------------------------
+    Item {
+        anchors.fill: parent
+        visible: root.services.length === 0
+        T { ax: 43; ay: 61; px: 13; wt: Font.Bold; text: "还没有添加 AI 账号" }
+        T { ax: 43; ay: 80; px: 10.5; color: root.dzGRAY; text: "连接 AI 账号，查看剩余额度" }
+        Rectangle {
+            x: 43; y: 92; width: 94; height: 24; radius: 12
+            color: addMa.containsMouse ? root.dzBTN_HOVER : root.dzBTN
+            MouseArea { id: addMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor }
+        }
+        T { ax: 90; ay: 108; h: 1; px: 10; wt: Font.DemiBold; text: "添加账号" }
+    }
+
+    // ---- chips: daozai src/quota_ui.rs:677-697 -------------------------------------------------------------
+    Repeater {
+        model: root.services.length > 3 ? [[42, -1, "‹"], [357, 1, "›"]] : []
+        Item {
+            required property var modelData
+            x: modelData[0] - 7; y: 30; width: 18; height: 19
+            T { ax: 9; ay: 14; h: 1; px: 13; color: root.dzGRAY; text: parent.modelData[2] }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    const n = root.services.length
+                    root.picked = root.services[((root.pos + parent.modelData[1]) % n + n) % n].id
+                }
             }
         }
+    }
+    Repeater {
+        model: root.services.slice(root.start, root.start + 3)
+        Rectangle {
+            id: chip
+            objectName: "quotaChip"
+            required property var modelData
+            required property int index
+            readonly property bool on: root.start + index === root.pos
+            readonly property var cols: root.colorsOf(modelData)
+            x: root.dzCHIP_X0 + index * root.dzCHIP_STEP; y: root.dzCHIP_Y
+            width: root.dzCHIP_W; height: root.dzCHIP_H; radius: height / 2
+            color: on ? root.fifth(cols[0]) : chipMa.containsMouse ? root.dzBTN_HOVER : "#000000"
+            T {
+                ax: 47; ay: 15; h: 1; px: 10.5
+                width: Math.min(implicitWidth, 84)
+                x: 47 - width / 2
+                text: chip.modelData.name || ""
+                color: chip.on ? chip.cols[1] : root.dzGRAY
+            }
+            MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.picked = chip.modelData.id }
+        }
+    }
+
+    // ---- ring accounts (Claude Code, Codex): daozai src/quota_ui.rs:880-894 ---------------------------------
+    Item {
+        id: ringView
+        anchors.fill: parent
+        readonly property bool balance: !!root.shown.balance || root.shown.id === "deepseek"
+        visible: root.services.length > 0 && !balance
+        readonly property var ws: root.rings(root.shown)
+        readonly property bool dual: ws.length > 1
+        readonly property var cols: root.colorsOf(root.shown)
+        // quota_ui.rs:262-264: dual stroke 6.5, gap 3; single stroke size·0.102
+        readonly property real stroke: dual ? 6.5 : Math.min(6.5, Math.max(3, root.dzRING_SIZE * 0.102))
+        readonly property real radius: root.dzRING_SIZE / 2 - stroke / 2 - 1
+
         Repeater {
-            model: root.services.slice(root.chipStart, root.chipStart + root.perRow)
-            Rectangle {
-                id: chip
-                objectName: "quotaChip"
+            model: ringView.ws
+            Ring {
                 required property var modelData
                 required property int index
-                readonly property bool on: root.chipStart + index === root.shownIndex
-                readonly property color ink: root.inkOf(modelData)
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.minimumWidth: 0
-                Layout.maximumWidth: 150
-                implicitHeight: 26
-                radius: height / 2
-                color: on ? Qt.rgba(ink.r, ink.g, ink.b, 0.2) : "#161618"
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space2
-                    anchors.rightMargin: Theme.space2
-                    spacing: 5
-                    BrandIcon {
-                        brand: root.brandOf(chip.modelData)
-                        name: chip.modelData.name || ""
-                        size: 14
-                        colored: true
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: chip.modelData.name || ""
-                        color: chip.on ? "#ffffff" : root.dim
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: chip.on ? Font.DemiBold : Font.Normal
-                        elide: Text.ElideRight
-                    }
-                    Rectangle { // nearly used up
-                        visible: root.usedMost(chip.modelData) >= (chip.modelData.alertPct || 80) / 100
-                        implicitWidth: 6; implicitHeight: 6; radius: 3
-                        color: Theme.warning
-                    }
-                }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.picked = chip.modelData.id }
+                r: ringView.radius - index * (ringView.stroke + 3)
+                w: ringView.stroke
+                value: root.remainPct(modelData)
+                col: ringView.cols[index]
             }
         }
-        Item { Layout.fillWidth: true; visible: root.services.length < root.perRow } // two chips keep their size
-        Repeater {
-            model: root.services.length > root.perRow ? [1] : []
-            Icon {
-                required property var modelData
-                readonly property bool more: root.chipStart + root.perRow < root.services.length
-                name: "chevron-right"; size: 16
-                color: more ? root.dim : Qt.rgba(1, 1, 1, 0.15)
-                MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: if (parent.more) root.pageShift++ }
+        BrandIcon { // dual: the mark in the middle, 24 (quota_ui.rs:291)
+            visible: ringView.dual
+            x: root.dzRING_X - 12; y: root.dzRING_Y - 12
+            size: 24; brand: root.brandOf(root.shown); name: root.shown.name || ""; color: root.dzWHITE
+        }
+        Item { // single: the number, 28 Bold (22 past two digits) + "%" 11 Semibold dzGRAY (quota_ui.rs:281)
+            visible: !ringView.dual
+            readonly property string v: ringView.ws.length ? String(Math.round(root.remainPct(ringView.ws[0]))) : ""
+            T {
+                id: num; visible: parent.v !== ""
+                px: parent.v.length > 2 ? 22 : 28; wt: Font.Bold; mid: true; ay: root.dzRING_Y
+                ax: root.dzRING_X - (implicitWidth + pct.implicitWidth + 2) / 2
+                text: parent.v
             }
+            T { id: pct; visible: num.visible; px: 11; wt: Font.DemiBold; color: root.dzGRAY; mid: true; ay: root.dzRING_Y + 3; ax: num.x + num.implicitWidth + 2; text: "%" }
+            T { visible: parent.v === "" && ringView.ws.length === 0; ax: root.dzRING_X; ay: root.dzRING_Y; h: 1; mid: true; px: 24; wt: Font.DemiBold; color: root.dzDIM; text: "—" }
+        }
+
+        T { objectName: "quotaName"; ax: 157; ay: 64; px: 12; wt: Font.DemiBold; width: Math.min(implicitWidth, 145); text: root.nameLine(root.shown) }
+
+        // two windows: 剩余 + rows at y 86 / 121 (quota_ui.rs:889-894)
+        T { visible: ringView.dual; ax: 355; ay: 64; h: 2; px: 10.5; color: root.dzGRAY; text: "剩余" }
+        Repeater {
+            model: ringView.dual ? ringView.ws : []
+            Item {
+                objectName: "quotaWindow"
+                required property var modelData
+                required property int index
+                readonly property real yy: 86 + index * 35
+                Rectangle { x: 159 - 2.5; y: parent.yy - 4 - 2.5; width: 5; height: 5; radius: 2.5; color: ringView.cols[parent.index] }
+                T { ax: 168; ay: parent.yy; px: 11.5; wt: Font.DemiBold; text: root.label(parent.modelData) }
+                T { ax: 168; ay: parent.yy + 17; px: 11; color: root.dzGRAY; width: Math.min(implicitWidth, 185); text: root.resetText(parent.modelData) }
+                T { ax: 355; ay: parent.yy + 4; h: 2; mid: true; px: 22; wt: Font.DemiBold; text: root.valueText(parent.modelData) }
+            }
+        }
+        // one window: "<name>剩余" + reset (quota_ui.rs:885-888)
+        T { visible: ringView.ws.length === 1; ax: 157; ay: 103; px: 12; wt: Font.DemiBold; text: ringView.ws.length ? root.label(ringView.ws[0]) + "剩余" : "" }
+        T { visible: ringView.ws.length === 1; ax: 157; ay: 124; px: 11; color: root.dzGRAY; width: Math.min(implicitWidth, 197); text: ringView.ws.length ? root.resetText(ringView.ws[0]) : "" }
+        // no numbers: why, 11 dzGRAY wrapped 2 lines at 157,103 (quota_ui.rs:895)
+        Text {
+            visible: ringView.ws.length === 0
+            x: 157; y: 103 - fontMetrics.ascent; width: 197
+            text: root.shown.note || "等待更新额度"
+            color: root.dzGRAY; font.pixelSize: 11; font.family: "Noto Sans SC"
+            wrapMode: Text.WrapAnywhere; maximumLineCount: 2; elide: Text.ElideRight
+            lineHeight: 17; lineHeightMode: Text.FixedHeight
+            FontMetrics { id: fontMetrics; font.pixelSize: 11; font.family: "Noto Sans SC" }
         }
     }
 
-    RowLayout { // the chosen service: the rings (or its mark) on the left, its windows or balance on the right
-        Layout.fillWidth: true
-        visible: root.services.length > 0
-        spacing: Theme.space4
-
-        Item {
-            id: dial
-            readonly property color ink: root.inkOf(root.shown)
-            readonly property color inner: Qt.rgba(ink.r, ink.g, ink.b, 0.55) // the second window, a step back
-            readonly property bool rings: root.windows.length > 0
-            // the window closest to its limit gives the figure in the middle
-            readonly property var tight: {
-                let t = null
-                for (const w of root.windows)
-                    if (root.remain(w) >= 0 && (!t || root.remain(w) < root.remain(t)))
-                        t = w
-                return t
-            }
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: 84
-            implicitHeight: 84
-            ProgressRing {
-                objectName: "quotaRing"
-                visible: dial.rings
-                anchors.centerIn: parent
-                size: 84; thickness: 7
-                value: root.windows.length ? Math.max(0, root.remain(root.windows[0])) : 0
-                color: root.windows.length && root.warm(root.windows[0]) ? Theme.warning : dial.ink
-                // used up: the empty ring is drawn in the warning colour, so it does not read as "no data"
-                trackColor: root.windows.length && root.remain(root.windows[0]) === 0 ? Theme.warningSoft : Qt.rgba(1, 1, 1, 0.12)
-            }
-            ProgressRing {
-                visible: root.windows.length > 1
-                anchors.centerIn: parent
-                size: 64; thickness: 6
-                value: root.windows.length > 1 ? Math.max(0, root.remain(root.windows[1])) : 0
-                color: root.windows.length > 1 && root.warm(root.windows[1]) ? Theme.warning : dial.inner
-                trackColor: root.windows.length > 1 && root.remain(root.windows[1]) === 0 ? Theme.warningSoft : Qt.rgba(1, 1, 1, 0.12)
-            }
-            Text {
-                visible: dial.rings
-                anchors.centerIn: parent
-                width: 48
-                horizontalAlignment: Text.AlignHCenter
-                text: dial.tight ? root.leftText(dial.tight) : "–"
-                color: dial.tight && root.warm(dial.tight) ? Theme.warning : "#ffffff"
-                font.pixelSize: text.length > 3 ? Theme.fontLarge : Theme.fontStat
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: Theme.fontCaption
-            }
-            Rectangle { // a balance or no numbers: the service's mark on a quiet disc
-                visible: !dial.rings
-                anchors.centerIn: parent
-                width: 72; height: 72; radius: 36
-                color: "#161618"
-                BrandIcon {
-                    anchors.centerIn: parent
-                    brand: root.brandOf(root.shown)
-                    name: root.shown.name || ""
-                    size: 36
-                    colored: true
-                }
+    // ---- DeepSeek balance: daozai src/quota_ui.rs:731-748 ---------------------------------------------------
+    Item {
+        anchors.fill: parent
+        visible: root.services.length > 0 && ringView.balance
+        Rectangle { // deepseek_badge: circle r48/100 fill #e9edff rim #cfd7ff 3/100, whale 75 % (quota_ui.rs:241)
+            x: 85 - 24; y: 105 - 24; width: 48; height: 48; radius: 24
+            color: "#e9edff"; border.color: "#cfd7ff"; border.width: 1.5
+            BrandIcon { anchors.centerIn: parent; size: 37; brand: "deepseek"; name: "DeepSeek"; color: root.dzDEEPSEEK_BLUE }
+        }
+        readonly property bool hasWallet: !!root.shown.balance
+        readonly property bool available: !root.shown.alert
+        T { visible: parent.hasWallet; ax: 125; ay: 81; px: 10.5; color: root.dzGRAY; text: parent.available ? "可用余额" : "余额不可用" }
+        T {
+            objectName: "quotaBalance"
+            visible: parent.hasWallet; ax: 125; ay: 109; wt: Font.DemiBold
+            px: 23; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10; width: Math.min(implicitWidth, 145)
+            color: parent.available ? root.dzWHITE : root.dzWARN
+            text: root.shown.balance || ""
+        }
+        Repeater {
+            model: parent.hasWallet ? [[90, "充值"], [118, "赠送"]] : []
+            Item {
+                required property var modelData
+                T { ax: 281; ay: parent.modelData[0]; px: 10; color: root.dzGRAY; text: parent.modelData[1] }
+                T { ax: 357; ay: parent.modelData[0]; h: 2; px: 10; wt: Font.DemiBold; text: root.walletPart(root.shown, parent.modelData[1]) }
             }
         }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
-            spacing: Theme.space2
-
-            RowLayout { // name, plan and model; when it was read on the right
-                Layout.fillWidth: true
-                spacing: Theme.space2
-                Text {
-                    objectName: "quotaName"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: {
-                        const s = root.shown
-                        const bits = [s.name || ""]
-                        if (s.plan)
-                            bits.push(String(s.plan).toUpperCase())
-                        if (s.model)
-                            bits.push(s.model)
-                        return bits.join(" · ")
-                    }
-                    color: "#ffffff"
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-                Text {
-                    Layout.maximumWidth: root.width * 0.3
-                    visible: text !== ""
-                    text: root.windows.length ? "剩余" : ""
-                    color: root.faint
-                    font.pixelSize: Theme.fontCaption
-                    elide: Text.ElideRight
-                }
-            }
-
-            Repeater { // one line per window: colour, name and reset time, what is left
-                model: root.windows
-                RowLayout {
-                    id: win
-                    objectName: "quotaWindow"
-                    required property var modelData
-                    required property int index
-                    readonly property bool hotNow: root.warm(modelData)
-                    Layout.fillWidth: true
-                    spacing: Theme.space2
-                    Rectangle {
-                        Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: 5
-                        implicitWidth: 6; implicitHeight: 6; radius: 3
-                        color: win.hotNow ? Theme.warning : win.index === 0 ? dial.ink : dial.inner
-                        opacity: win.index < 2 ? 1 : 0.4
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        spacing: 1
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            text: win.modelData.label || ""
-                            color: "#ffffff"
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            text: root.resetText(win.modelData)
-                            color: root.dim
-                            font.pixelSize: Theme.fontCaption
-                            font.features: { "tnum": 1 }
-                            elide: Text.ElideRight
-                        }
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.maximumWidth: 72
-                        horizontalAlignment: Text.AlignRight
-                        text: root.leftText(win.modelData)
-                        color: win.hotNow ? Theme.warning : "#ffffff"
-                        font.pixelSize: Theme.fontStat
-                        font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
-                        elide: Text.ElideRight
-                    }
-                }
-            }
-
-            ColumnLayout { // a balance: the amount large, what it is made of below
-                Layout.fillWidth: true
-                visible: !!root.shown.balance
-                spacing: 1
-                Text {
-                    Layout.fillWidth: true
-                    text: root.shown.alert ? "余额不可用" : "可用余额"
-                    color: root.dim
-                    font.pixelSize: Theme.fontCaption
-                    elide: Text.ElideRight
-                }
-                Text {
-                    objectName: "quotaBalance"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: root.shown.balance || ""
-                    color: root.shown.alert ? Theme.warning : "#ffffff"
-                    font.pixelSize: Theme.fontStat
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: Theme.fontSmall
-                    elide: Text.ElideRight
-                }
-            }
-
-            Text { // what the numbers are made of (a balance), or why there are none
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                visible: text !== ""
-                text: root.shown.note || ""
-                color: root.dim
-                font.pixelSize: Theme.fontCaption
-                wrapMode: Text.WrapAnywhere
-                maximumLineCount: root.windows.length || root.shown.balance ? 1 : 3
-                elide: Text.ElideRight
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: root.updatedText(root.shown.updatedAt)
-                color: root.faint
-                font.pixelSize: Theme.fontCaption
-                font.features: { "tnum": 1 }
-                elide: Text.ElideRight
-            }
+        Text { // no balance yet: why (quota_ui.rs:749)
+            visible: !parent.hasWallet
+            x: 125; y: 92 - 11; width: 226
+            text: root.shown.note || "等待更新余额"
+            color: root.dzGRAY; font.pixelSize: 11; font.family: "Noto Sans SC"
+            wrapMode: Text.WrapAnywhere; maximumLineCount: 3; elide: Text.ElideRight
+            lineHeight: 17; lineHeightMode: Text.FixedHeight
         }
+    }
+
+    // ---- status line y 154: daozai src/quota_ui.rs:712-713 --------------------------------------------------
+    T {
+        visible: root.services.length > 0 && text !== ""
+        ax: ringView.balance ? 125 : 157; ay: 154; mid: true; px: 10; color: root.dzDIM
+        width: Math.min(implicitWidth, 357 - ax)
+        text: root.statusText(root.shown)
     }
 }
