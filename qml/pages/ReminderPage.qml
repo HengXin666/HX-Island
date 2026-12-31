@@ -1,14 +1,15 @@
-// ReminderPage: the urgency-3 reminder (water, a meeting, the focus run's end) in the island itself, every screen at
-// once: what kind, a large white title on up to two lines, the message on up to three, then 10 分钟后 / 静音 as
-// labels and 喝了 as the white pill. Acting on any screen collapses all of them (ReminderController).
+// ReminderPage: 岛仔's reminder card 1:1 (ref/reminder.png, daozai health/meeting reminder): the source tile on the
+// left (purple mail / calendar / water), the start time big, "10 分钟后" chip on the right, the title in bold under
+// the time, a hairline, then "今天 · 11月3日" muted on the left and the action as a grey 查看 pill on the right
+// (the card's primary action; the others are kept as small labels left of it). Acting collapses every screen.
 //   ReminderPage { card: controller.card; onAct: id => controller.act(id) }
 import QtQuick
-import QtQuick.Layouts
 import HxUi
 import "island.js" as Island
 
-ColumnLayout {
+Item {
     id: root
+    objectName: "reminderPage"
     property var card
     property bool busy: false
     readonly property var fallbackActions: [
@@ -17,52 +18,81 @@ ColumnLayout {
         { id: "done", label: "喝了", style: "primary" }
     ]
     signal act(string actionId)
-    spacing: Theme.space2
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-        CardIcon { icon: Island.glyph(root.card); size: 16; tint: Theme.brand }
-        Text {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 40
-            text: root.card.value || "提醒"
-            color: Qt.rgba(1, 1, 1, 0.5)
-            font.pixelSize: Theme.fontSmall
-            font.features: { "tnum": 1 }
-            elide: Text.ElideRight
-        }
+    // ref/reminder.png geometry (2x px of 岛仔's card): content x 195..605, y 20..156
+    readonly property real ox: 195
+    readonly property real oy: 22
+    readonly property real u: width / 410
+    function X(v) { return (v - ox) * u }
+    function Y(v) { return (v - oy) * u }
+    readonly property color pURPLE: Qt.rgb(124/255, 92/255, 230/255)  // ref mail tile
+    readonly property color bTN: Qt.rgb(40/255, 40/255, 43/255)       // daozai src/theme.rs:29 BTN
+    readonly property color mUTED: Qt.rgb(142/255, 142/255, 150/255)  // daozai src/calendar_ui.rs:396
+
+    readonly property var actions: card && card.actions && card.actions.length ? card.actions : fallbackActions
+    readonly property var primary: actions.find(a => a.style === "primary") || actions[0]
+    readonly property var others: actions.filter(a => a !== primary)
+    // "会议 15:00" -> time "15:00"; else the first hh:mm in the subtitle
+    readonly property string timeText: {
+        const m = ((card && card.value) || "").match(/\d{1,2}:\d{2}/) || ((card && card.subtitle) || "").match(/\d{1,2}:\d{2}/)
+        return m ? m[0] : ((card && card.value) || "提醒")
     }
-    Text { // a long meeting name takes two lines, then ends in …
+    readonly property date now: new Date()
+
+    implicitWidth: 410
+    implicitHeight: Y(156)
+
+    Rectangle { // source tile 44 x 44, r 9
+        x: root.X(195); y: root.Y(35); width: root.u * 44; height: width; radius: root.u * 9
+        color: root.pURPLE
+        Icon { anchors.centerIn: parent; name: Island.glyph(root.card); size: root.u * 26; color: "#ffffff" }
+    }
+    Text { // 12:17
+        x: root.X(255); y: root.Y(41) - height / 2
+        text: root.timeText
+        color: "#ffffff"; font.pixelSize: root.u * 36; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+    }
+    Rectangle { // 10 分钟后 chip
+        readonly property string label: ((root.card && root.card.value) || "").replace(root.timeText, "").trim()
+        visible: label !== ""
+        x: root.X(605) - width; y: root.Y(29)
+        width: Math.min(chipT.implicitWidth + root.u * 20, root.u * 200); height: root.u * 24; radius: height / 2
+        color: root.bTN
+        Text { id: chipT; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - root.u * 20)
+            text: parent.label; color: "#ffffff"; font.pixelSize: root.u * 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+    }
+    Text { // title
         objectName: "reminderTitle"
-        Layout.fillWidth: true
-        Layout.topMargin: 2
-        text: root.card.title || ""
-        color: "#ffffff"
-        font.pixelSize: Theme.fontTitle + 2
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        maximumLineCount: 2
-        elide: Text.ElideRight
-        lineHeight: 1.1
+        x: root.X(255); y: root.Y(81) - height / 2
+        width: root.X(605) - x
+        text: (root.card && root.card.title) || ""
+        color: "#ffffff"; font.pixelSize: root.u * 17; font.weight: Font.Bold; elide: Text.ElideRight
     }
-    Text { // the time and the place, or the message: three lines at most
-        Layout.fillWidth: true
-        visible: text !== ""
-        text: root.card.subtitle || ""
-        color: Qt.rgba(1, 1, 1, 0.72)
-        font.pixelSize: Theme.fontBody
-        font.features: { "tnum": 1 }
-        wrapMode: Text.Wrap
-        maximumLineCount: 3
-        elide: Text.ElideRight
-        lineHeight: 1.2
+    Rectangle { x: root.X(195); y: root.Y(104); width: root.X(605) - x; height: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    Text { // 今天 · 11月3日, or the subtitle
+        x: root.X(195); y: root.Y(138) - height / 2
+        width: root.X(400) - x
+        text: (root.card && root.card.subtitle) || ("今天 · " + (root.now.getMonth() + 1) + "月" + root.now.getDate() + "日")
+        color: root.mUTED; font.pixelSize: root.u * 13; elide: Text.ElideRight
     }
-    ActionBar {
-        Layout.fillWidth: true
-        Layout.topMargin: Theme.space2
-        actions: root.card.actions && root.card.actions.length ? root.card.actions : root.fallbackActions
-        enabled_: !root.busy
-        onTriggered: id => root.act(id)
+    Row { // the other actions as small labels, then the primary pill
+        x: root.X(605) - width; y: root.Y(123)
+        spacing: root.u * 12
+        Repeater {
+            model: root.others
+            Text {
+                required property var modelData
+                height: root.u * 30; verticalAlignment: Text.AlignVCenter
+                text: modelData.label; color: root.mUTED; font.pixelSize: root.u * 13
+                TapHandler { enabled: !root.busy; onTapped: root.act(parent.modelData.id) }
+            }
+        }
+        Rectangle {
+            width: Math.max(root.u * 90, pT.implicitWidth + root.u * 28); height: root.u * 30; radius: height / 2
+            color: root.bTN
+            Text { id: pT; anchors.centerIn: parent; text: root.primary ? root.primary.label : "查看"
+                color: "#ffffff"; font.pixelSize: root.u * 13; font.weight: Font.Bold }
+            TapHandler { enabled: !root.busy; onTapped: if (root.primary) root.act(root.primary.id) }
+        }
     }
 }

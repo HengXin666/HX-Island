@@ -1,25 +1,40 @@
-// AgendaPage: today on the island, laid out as 岛仔's daily pages: the header with the todos done ("1/3"), the item
-// on now or next as a card (big time, a chip with how soon, the title on up to two lines, time and place, 加入 for a
-// meeting with a link), then the rest of the day as rows with a fixed time column, the title, the repeat as a chip
-// and a tick or 加入; ended rows fold behind "已结束 N". Under them two tiles: the focus run (ring and countdown,
-// start / end) and water (cups of the goal, a bar, when it rings next, +1 and undo). Last the field to add a todo in
-// words ("15:00 写周报"). Everything comes from card.detail (agenda_cards.cpp).
+// AgendaPage: 岛仔's 日程 page 1:1 (daozai src/calendar_ui.rs page_calendar). Left column: the selected day
+// (星期一 above, 11月2日 big), the month with ‹ › and a 7-column grid with today in a blue disc and dots under the
+// days that have items. A thin divider. Right column: "今天 · 11月2日" heading, "+ 已结束 N", the featured item
+// (time at 23, a chip with how soon, the title at 14 with its source glyph, "15:15 结束"), a separator, then up to
+// DAY_ROWS rows (time column, glyph, title, a tick / 加入). Coordinates are 岛仔's card units scaled to our width.
 //   AgendaPage { card: activity; hub: Hub }
 import QtQuick
-import QtQuick.Layouts
 import HxUi
 
 import "island.js" as Island
 import "agenda.js" as Agenda
 
-ColumnLayout {
+Item {
     id: root
     objectName: "agendaPage"
     property var card
     property QtObject hub
     property bool showPast: false
-    readonly property var detail: card.detail || ({})
-    readonly property var all: (detail.items || []).filter(r => r.kind !== "focus") // the focus tile shows the run
+
+    // daozai constants
+    readonly property int dAY_ROWS: 4                          // daozai src/calendar_ui.rs:12 DAY_ROWS
+    readonly property real rOW_H: 18.8                         // daozai src/calendar_ui.rs:13 ROW_H
+    readonly property color accent: Qt.rgb(82/255, 162/255, 1) // daozai src/calendar_ui.rs:395
+    readonly property color muted: Qt.rgb(142/255, 142/255, 150/255) // daozai src/calendar_ui.rs:396
+    readonly property color gray: Qt.rgba(1, 1, 1, 0.62)       // theme::GRAY
+    readonly property color chipBg: Qt.rgb(28/255, 48/255, 68/255) // daozai src/calendar_ui.rs:550
+    readonly property color btnBg: Qt.rgb(30/255, 30/255, 33/255)  // daozai src/calendar_ui.rs:400
+    // 岛仔 lays the page out on a card from x≈28 to x≈384 and y≈36 to y≈206
+    readonly property real ox: 28
+    readonly property real oy: 34
+    readonly property real u: width / 356
+    function X(v) { return (v - ox) * u }
+    function Y(v) { return (v - oy) * u }
+    function S(v) { return v * u * 1.3 } // 岛仔 font pt -> px (egui points at 1.3 of its card unit)
+
+    readonly property var detail: (card && card.detail) || ({})
+    readonly property var all: (detail.items || []).filter(r => r.kind !== "focus")
     readonly property int heroIndex: {
         const now = all.findIndex(r => r.state === "now")
         return now >= 0 ? now : all.findIndex(r => r.state === "next")
@@ -28,448 +43,218 @@ ColumnLayout {
     readonly property var past: all.filter(r => r.state === "past")
     readonly property var open: all.filter((r, i) => i !== heroIndex && r.state !== "past")
     readonly property var listed: showPast ? past.concat(open) : open
-    readonly property int maxRows: 4
-    readonly property var rows: listed.slice(0, maxRows)
-    readonly property var run: detail.focus || ({})
-    readonly property bool focusing: run.phase === "work" || run.phase === "break"
-    readonly property var water: detail.water || ({})
-    readonly property color tileColor: Qt.rgba(1, 1, 1, 0.06)
-    readonly property color muted: Qt.rgba(1, 1, 1, 0.5)
-    // the countdown and the chip read this; it moves only while the page is on screen
+    readonly property var rows: listed.slice(0, dAY_ROWS)
     property real clock: Date.now()
-    spacing: Theme.space3
+    readonly property date today: new Date(clock)
+    property int monthShift: 0
+    readonly property date month: new Date(today.getFullYear(), today.getMonth() + monthShift, 1)
+
+    implicitWidth: 356
+    implicitHeight: Y(208)
 
     function act(id) { if (root.hub && id) root.hub.activate(root.card.id, id) }
 
-    Timer {
-        interval: root.focusing ? 1000 : 30000
-        repeat: true
-        running: root.visible && (root.focusing || root.hero !== null)
-        onTriggered: root.clock = Date.now()
-    }
-    TextMetrics { id: clockWidth; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; text: "00:00" }
+    Timer { interval: 30000; repeat: true; running: root.visible; onTriggered: root.clock = Date.now() }
 
-    PageHeader {
-        Layout.fillWidth: true
-        icon: Island.glyph(root.card)
-        title: root.card.title || "今天"
-        subtitle: root.card.subtitle || ""
-        ColumnLayout { // todos done today, as 岛仔's "1/3 已完成"
-            visible: (root.detail.todosTotal || 0) > 0
-            spacing: 0
+    // ---- left column: the day and the month -------------------------------------------------------------
+    Text { // weekday, accent, 8pt (calendar_ui.rs:442)
+        x: root.X(34); y: root.Y(46)
+        text: ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][root.today.getDay()]
+        color: root.accent
+        font.pixelSize: root.S(8)
+    }
+    Text { // 11月2日, 13pt semibold (calendar_ui.rs:441)
+        x: root.X(34); y: root.Y(56)
+        text: (root.today.getMonth() + 1) + "月" + root.today.getDate() + "日"
+        color: "#ffffff"
+        font.pixelSize: root.S(13)
+        font.weight: Font.DemiBold
+    }
+    Repeater { // ‹ 2026年11月 › (calendar_ui.rs:451-453)
+        model: [{ x: 45, t: "‹", s: 14, c: "m" }, { x: 87, t: "", s: 9.5, c: "g" }, { x: 129, t: "›", s: 14, c: "m" }]
+        Text {
+            required property var modelData
+            required property int index
+            x: root.X(modelData.x) - width / 2; y: root.Y(84) - height / 2
+            text: modelData.t !== "" ? modelData.t : root.month.getFullYear() + "年" + (root.month.getMonth() + 1) + "月"
+            color: modelData.c === "m" ? root.muted : root.gray
+            font.pixelSize: root.S(modelData.s)
+            TapHandler { enabled: index !== 1; onTapped: root.monthShift += index === 0 ? -1 : 1 }
+        }
+    }
+    Repeater { // 一 二 … 日, 9pt muted (calendar_ui.rs:463)
+        model: ["一","二","三","四","五","六","日"]
+        Text {
+            required property var modelData
+            required property int index
+            x: root.X(43 + index * 14.6) - width / 2; y: root.Y(100) - height / 2
+            text: modelData; color: root.muted; font.pixelSize: root.S(9)
+        }
+    }
+    Repeater { // the 6 x 7 grid, 10.2pt (calendar_ui.rs:475-482)
+        model: 42
+        Item {
+            required property int index
+            readonly property int lead: (new Date(root.month.getFullYear(), root.month.getMonth(), 1).getDay() + 6) % 7
+            readonly property date d: new Date(root.month.getFullYear(), root.month.getMonth(), 1 + index - lead)
+            readonly property bool inMonth: d.getMonth() === root.month.getMonth()
+            readonly property bool isToday: d.toDateString() === root.today.toDateString()
+            readonly property bool hasItems: isToday && root.all.length > 0
+            x: root.X(43 + (index % 7) * 14.6); y: root.Y(116 + Math.floor(index / 7) * 16.6)
+            Rectangle {
+                visible: parent.isToday
+                width: root.u * 12.4; height: width; radius: width / 2
+                x: -width / 2; y: -height / 2
+                color: root.accent
+            }
             Text {
-                Layout.alignment: Qt.AlignRight
-                textFormat: Text.StyledText
-                text: (root.detail.todosDone || 0) + "<font color='#80ffffff'>/" + (root.detail.todosTotal || 0) + "</font>"
-                color: root.detail.todosDone > 0 && root.detail.todosDone === root.detail.todosTotal ? Theme.success : "#ffffff"
-                font.pixelSize: Theme.fontStat
-                font.weight: Font.DemiBold
+                anchors.centerIn: parent
+                text: parent.d.getDate()
+                color: parent.isToday ? "#ffffff" : parent.inMonth ? "#ffffff" : Qt.rgba(1, 1, 1, 0.32)
+                font.pixelSize: root.S(10.2)
                 font.features: { "tnum": 1 }
             }
-            Text {
-                Layout.alignment: Qt.AlignRight
-                text: "待办完成"
-                color: root.muted
-                font.pixelSize: Theme.fontCaption
+            Rectangle {
+                visible: parent.hasItems
+                width: root.u * 1.8; height: width; radius: width / 2
+                x: -width / 2; y: root.u * 8.6 - height / 2
+                color: root.accent
             }
         }
     }
-
-    Text { // nothing today
-        Layout.fillWidth: true
-        visible: root.all.length === 0
-        text: "今天还没有安排"
-        color: Qt.rgba(1, 1, 1, 0.45)
-        font.pixelSize: Theme.fontBody
-        elide: Text.ElideRight
+    Rectangle { // divider between the columns
+        x: root.X(155); y: root.Y(40); width: 1; height: root.Y(206) - root.Y(40)
+        color: Qt.rgba(1, 1, 1, 0.12)
     }
 
-    Rectangle { // what is on now, or next
-        id: heroCard
+    // ---- right column: the day's items --------------------------------------------------------------------
+    Text { // 今天 · 11月2日, 8.8pt semibold accent (calendar_ui.rs:488)
+        x: root.X(167); y: root.Y(44) - height / 2
+        text: "今天 · " + (root.today.getMonth() + 1) + "月" + root.today.getDate() + "日"
+        color: root.accent; font.pixelSize: root.S(8.8); font.weight: Font.DemiBold
+    }
+    Text { // + 已结束 N (calendar_ui.rs:530)
+        visible: root.past.length > 0
+        x: root.X(248); y: root.Y(44) - height / 2
+        text: (root.showPast ? "- 已结束 " : "+ 已结束 ") + root.past.length
+        color: root.muted; font.pixelSize: root.S(8)
+        TapHandler { onTapped: root.showPast = !root.showPast }
+    }
+    Text { // empty state (calendar_ui.rs:515)
+        visible: root.all.length === 0
+        x: root.X(271) - width / 2; y: root.Y(76) - height / 2
+        text: "今天没有日程"; color: root.gray; font.pixelSize: root.S(11)
+    }
+    Rectangle { // ＋ 添加日程 (calendar_ui.rs:518)
+        visible: root.all.length === 0
+        x: root.X(222); y: root.Y(94); width: root.u * 54; height: root.u * 18; radius: root.u * 8
+        color: root.btnBg
+        Text { anchors.centerIn: parent; text: "＋ 添加日程"; color: "#ffffff"; font.pixelSize: root.S(9) }
+    }
+
+    Item { // featured: y 52..120 (calendar_ui.rs:539)
+        id: heroItem
         objectName: "agendaHero"
         visible: root.hero !== null
-        Layout.fillWidth: true
-        implicitHeight: heroCol.implicitHeight + 2 * Theme.space3
-        radius: Theme.radiusLg
-        color: root.tileColor
         readonly property var row: root.hero || ({})
-        readonly property bool meeting: row.kind === "event"
-        ColumnLayout {
-            id: heroCol
-            x: Theme.space3; y: Theme.space3
-            width: parent.width - 2 * Theme.space3
-            spacing: 2
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.space2
-                Text {
-                    text: heroCard.row.time || ""
-                    color: "#ffffff"
-                    font.pixelSize: Theme.fontStat
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                }
-                Item { Layout.fillWidth: true }
-                Rectangle { // how soon: 进行中 · 到 15:00 / 12 分钟后
-                    readonly property string label: Agenda.chip(heroCard.row, root.clock)
-                    visible: label !== ""
-                    Layout.maximumWidth: heroCol.width * 0.6
-                    implicitWidth: chipText.implicitWidth + 16
-                    implicitHeight: 20
-                    radius: 10
-                    color: heroCard.row.state === "now" ? Theme.brandSoft : Qt.rgba(1, 1, 1, 0.08)
-                    Text {
-                        id: chipText
-                        anchors.centerIn: parent
-                        width: Math.min(implicitWidth, parent.width - 16)
-                        text: parent.label
-                        color: heroCard.row.state === "now" ? Theme.brand : Qt.rgba(1, 1, 1, 0.75)
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
-                        elide: Text.ElideRight
-                    }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: 2
-                spacing: 6
-                Icon {
-                    Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: 2
-                    name: Agenda.rowGlyph(heroCard.row)
-                    size: 15
-                    color: heroCard.row.state === "now" ? Theme.brand : "#ffffff"
-                }
-                Text {
-                    objectName: "agendaHeroTitle"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 60
-                    text: heroCard.row.title || ""
-                    color: "#ffffff"
-                    font.pixelSize: Theme.fontLarge
-                    font.weight: Font.DemiBold
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    lineHeight: 1.1
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.space2
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 40
-                    text: [heroCard.row.end ? heroCard.row.time + " – " + heroCard.row.end : "", heroCard.row.sub || ""]
-                          .filter(s => s !== "").join(" · ")
-                    color: root.muted
-                    font.pixelSize: Theme.fontSmall
-                    font.features: { "tnum": 1 }
-                    elide: Text.ElideRight
-                }
-                GlyphButton {
-                    visible: heroCard.meeting && !!heroCard.row.action
-                    text: "加入"
-                    size: Theme.fontSmall
-                    filled: Agenda.joinSoon(heroCard.row, root.clock)
-                    onClicked: root.act(heroCard.row.action)
-                }
-                GlyphButton {
-                    visible: heroCard.row.kind === "todo"
-                    iconName: heroCard.row.done ? "circle-check" : "check"
-                    size: 16
-                    color: heroCard.row.done ? Theme.brand : Qt.rgba(1, 1, 1, 0.75)
-                    tip: heroCard.row.done ? "标为未完成" : "完成"
-                    onClicked: root.act(heroCard.row.action)
-                }
-            }
+        anchors.fill: parent
+        Text { // 14:30, 23pt semibold
+            x: root.X(167); y: root.Y(68) - height / 2
+            text: heroItem.row.time || ""
+            color: "#ffffff"; font.pixelSize: root.S(23); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+        }
+        Rectangle { // 15 分钟后 chip, 14 high radius 7, right at 366
+            readonly property string label: Agenda.chip(heroItem.row, root.clock)
+            visible: label !== ""
+            width: Math.max(root.u * 46, chip.implicitWidth + root.u * 14); height: root.u * 14; radius: height / 2
+            x: root.X(366) - width; y: root.Y(60)
+            color: root.chipBg
+            Text { id: chip; anchors.centerIn: parent; text: parent.label; color: root.accent
+                font.pixelSize: root.S(7.5); font.weight: Font.DemiBold }
+        }
+        Rectangle { // source glyph, 16
+            x: root.X(168); y: root.Y(93) - height / 2
+            width: root.u * 16; height: width; radius: root.u * 4; color: "#ffffff"
+            Icon { anchors.centerIn: parent; name: Agenda.rowGlyph(heroItem.row); size: root.u * 11; color: root.accent }
+        }
+        Text { // 产品方案评审, 14pt semibold
+            objectName: "agendaHeroTitle"
+            x: root.X(189); y: root.Y(93) - height / 2
+            width: root.X(376) - x
+            text: heroItem.row.title || ""
+            color: "#ffffff"; font.pixelSize: root.S(14); font.weight: Font.DemiBold; elide: Text.ElideRight
+        }
+        Text { // 15:15 结束, 8.4pt muted
+            x: root.X(168); y: root.Y(110) - height / 2
+            width: root.X(330) - x
+            text: heroItem.row.state === "now" ? (heroItem.row.end ? heroItem.row.end + " 结束" : "进行中")
+                                               : (heroItem.row.end ? heroItem.row.end + " 结束" : (heroItem.row.sub || ""))
+            color: root.muted; font.pixelSize: root.S(8.4); elide: Text.ElideRight
+        }
+        Rectangle { // 加入 (JOIN_BLUE)
+            visible: heroItem.row.kind === "event" && !!heroItem.row.action
+            x: root.X(376) - width; y: root.Y(110) - height / 2
+            width: joinT.implicitWidth + root.u * 16; height: root.u * 16; radius: root.u * 8
+            color: Qt.rgb(10/255, 96/255, 214/255) // daozai src/calendar_ui.rs:20 JOIN_BLUE
+            Text { id: joinT; anchors.centerIn: parent; text: "加入"; color: "#ffffff"; font.pixelSize: root.S(8.4); font.weight: Font.DemiBold }
+            TapHandler { onTapped: root.act(heroItem.row.action) }
+        }
+        Rectangle { // separator under the featured item
+            x: root.X(167); y: root.Y(122); width: root.X(376) - x; height: 1
+            color: Qt.rgba(1, 1, 1, 0.12)
         }
     }
 
-    ColumnLayout { // the rest of the day
-        Layout.fillWidth: true
-        visible: root.rows.length > 0
-        spacing: 0
+    Repeater { // rows at 130 + i * ROW_H (calendar_ui.rs:539)
+        model: root.rows
+        Item {
+            id: row
+            objectName: "agendaRow"
+            required property var modelData
+            required property int index
+            readonly property real cy: root.Y((root.hero ? 130 : 56) + index * root.rOW_H + 8)
+            readonly property bool past: modelData.state === "past"
+            Text { // 15:30, 8.7pt muted
+                x: root.X(169); y: row.cy - height / 2
+                text: row.modelData.time || ""
+                color: root.muted; font.pixelSize: root.S(8.7); font.features: { "tnum": 1 }
+            }
+            Rectangle { // source glyph, 13
+                x: root.X(204); y: row.cy - height / 2
+                width: root.u * 13; height: width; radius: root.u * 3
+                color: row.modelData.kind === "todo" ? Qt.rgb(124/255, 92/255, 230/255) : "#ffffff"
+                Icon { anchors.centerIn: parent; name: Agenda.rowGlyph(row.modelData); size: root.u * 9
+                    color: row.modelData.kind === "todo" ? "#ffffff" : root.accent }
+            }
+            Text { // title, 10.2pt semibold
+                x: root.X(221); y: row.cy - height / 2
+                width: root.X(352) - x
+                text: row.modelData.title || ""
+                color: row.past || row.modelData.done ? root.muted : "#ffffff"
+                font.pixelSize: root.S(10.2); font.weight: Font.DemiBold; elide: Text.ElideRight
+            }
+            Text { // × / ✓ at 366
+                visible: !!row.modelData.action
+                x: root.X(366) - width / 2; y: row.cy - height / 2
+                text: row.modelData.kind === "todo" ? (row.modelData.done ? "✓" : "○") : "×"
+                color: row.modelData.done ? root.accent : root.muted
+                font.pixelSize: root.S(10)
+                TapHandler { onTapped: root.act(row.modelData.action) }
+            }
+        }
+    }
+    Row { // page dots under the list (ref/calendar.png)
+        visible: root.listed.length > root.rows.length
+        anchors.horizontalCenter: undefined
+        x: root.X(271) - width / 2; y: root.Y(202)
+        spacing: root.u * 3
         Repeater {
-            model: root.rows
-            Item {
-                id: row
-                objectName: "agendaRow"
-                required property var modelData
-                readonly property bool past: modelData.state === "past"
-                readonly property bool done: !!modelData.done
-                Layout.fillWidth: true
-                implicitHeight: 30
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.leftMargin: -6; anchors.rightMargin: -6
-                    radius: Theme.radiusSm
-                    color: rowHover.hovered ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
-                }
-                HoverHandler { id: rowHover }
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: Theme.space2
-                    Text { // the time column: as wide as "00:00", 全天 fits
-                        Layout.preferredWidth: Math.ceil(clockWidth.advanceWidth) + 2
-                        text: row.modelData.time || ""
-                        color: Qt.rgba(1, 1, 1, row.past ? 0.3 : 0.55)
-                        font.pixelSize: Theme.fontSmall
-                        font.features: { "tnum": 1 }
-                        elide: Text.ElideRight
-                    }
-                    Item { // a todo's tick (tap to tick it off or back on), a meeting's calendar
-                        implicitWidth: 18; implicitHeight: 18
-                        Icon {
-                            visible: row.modelData.kind !== "todo"
-                            anchors.centerIn: parent
-                            name: Agenda.rowGlyph(row.modelData)
-                            size: 13
-                            color: Qt.rgba(1, 1, 1, row.past ? 0.3 : 0.6)
-                        }
-                        GlyphButton {
-                            visible: row.modelData.kind === "todo"
-                            anchors.centerIn: parent
-                            iconName: row.done ? "circle-check" : "square"
-                            size: 14
-                            color: row.done ? Theme.brand : Qt.rgba(1, 1, 1, row.past ? 0.35 : 0.7)
-                            tip: row.done ? "标为未完成" : "完成"
-                            onClicked: root.act(row.modelData.action)
-                        }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 48
-                        text: row.modelData.title || ""
-                        color: Qt.rgba(1, 1, 1, row.past || row.done ? 0.4 : 0.92)
-                        font.pixelSize: Theme.fontBody
-                        font.strikeout: row.done
-                        elide: Text.ElideRight
-                    }
-                    Rectangle { // 每周一三五 / 每天 / a meeting's place
-                        visible: (row.modelData.sub || "") !== ""
-                        Layout.maximumWidth: Math.max(48, row.width * 0.34)
-                        implicitWidth: subText.implicitWidth + 12
-                        implicitHeight: 18
-                        radius: 9
-                        color: Qt.rgba(1, 1, 1, row.past ? 0.04 : 0.08)
-                        Text {
-                            id: subText
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: 6
-                            width: parent.width - 12
-                            text: row.modelData.sub || ""
-                            color: Qt.rgba(1, 1, 1, row.past ? 0.35 : 0.62)
-                            font.pixelSize: Theme.fontCaption
-                            elide: Text.ElideRight
-                        }
-                    }
-                    GlyphButton {
-                        visible: row.modelData.kind === "event" && !!row.modelData.action && !row.past
-                        text: "加入"
-                        size: Theme.fontCaption
-                        filled: Agenda.joinSoon(row.modelData, root.clock)
-                        onClicked: root.act(row.modelData.action)
-                    }
-                }
+            model: Math.min(8, Math.ceil(root.listed.length / root.dAY_ROWS))
+            Rectangle {
+                required property int index
+                width: index === 0 ? root.u * 14 : root.u * 3; height: root.u * 3; radius: height / 2
+                color: index === 0 ? "#ffffff" : Qt.rgba(1, 1, 1, 0.3)
             }
         }
-    }
-
-    RowLayout { // +已结束 N on the left, which part of the list is shown on the right
-        Layout.fillWidth: true
-        Layout.topMargin: -Theme.space2
-        visible: root.past.length > 0 || root.listed.length > root.rows.length
-        spacing: Theme.space2
-        Text {
-            visible: root.past.length > 0
-            text: (root.showPast ? "− 收起已结束 " : "+ 已结束 ") + root.past.length
-            color: pastHover.hovered ? "#ffffff" : Qt.rgba(1, 1, 1, 0.45)
-            font.pixelSize: Theme.fontCaption
-            HoverHandler { id: pastHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.showPast = !root.showPast }
-        }
-        Item { Layout.fillWidth: true }
-        Text {
-            visible: root.listed.length > root.rows.length
-            text: "列表 1–" + root.rows.length + " / " + root.listed.length
-            color: Qt.rgba(1, 1, 1, 0.4)
-            font.pixelSize: Theme.fontCaption
-            font.features: { "tnum": 1 }
-            elide: Text.ElideRight
-            Layout.maximumWidth: root.width * 0.7
-        }
-    }
-
-    RowLayout { // the focus run and water, side by side
-        Layout.fillWidth: true
-        spacing: Theme.space2
-        Rectangle {
-            id: focusTile
-            objectName: "agendaFocusTile"
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            implicitHeight: 58
-            radius: Theme.radiusLg
-            color: root.tileColor
-            readonly property color ink: root.run.phase === "break" ? Theme.success : Theme.brand
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.space3; anchors.rightMargin: Theme.space1
-                spacing: Theme.space2
-                Item {
-                    implicitWidth: 32; implicitHeight: 32
-                    ProgressRing {
-                        objectName: "agendaFocusRing"
-                        anchors.fill: parent
-                        size: 32
-                        thickness: 3
-                        value: root.focusing ? root.run.progress : 0
-                        color: focusTile.ink
-                        trackColor: Qt.rgba(1, 1, 1, 0.14)
-                    }
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "timer"
-                        size: 14
-                        color: root.focusing ? focusTile.ink : Qt.rgba(1, 1, 1, 0.7)
-                    }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 40
-                    spacing: 0
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.focusing ? Agenda.mmss(Agenda.leftMs(root.run, root.clock))
-                                            : Agenda.mmss((root.run.workMin || 25) * 60000)
-                        color: root.focusing ? "#ffffff" : Qt.rgba(1, 1, 1, 0.8)
-                        font.pixelSize: Theme.fontLarge
-                        font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.focusing ? (root.run.phase === "work" ? "专注中" : "休息中") + " · 到 " + root.run.until
-                                            : root.run.rounds > 0 ? "今天专注 " + root.run.rounds + " 轮" : "番茄专注"
-                        color: root.muted
-                        font.pixelSize: Theme.fontCaption
-                        elide: Text.ElideRight
-                    }
-                }
-                GlyphButton {
-                    glyph: root.focusing ? "stop-fill" : "play-fill"
-                    size: 15
-                    tip: root.focusing ? "结束专注" : "开始专注"
-                    onClicked: root.act(root.focusing ? "focus-stop" : "focus-start")
-                }
-            }
-        }
-        Rectangle {
-            id: waterTile
-            objectName: "agendaWaterTile"
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            implicitHeight: 58
-            radius: Theme.radiusLg
-            color: root.tileColor
-            readonly property bool on: !!root.water.enabled
-            readonly property real fill: root.water.goal > 0 ? Math.min(1, root.water.count / root.water.goal) : 0
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.space3; anchors.rightMargin: Theme.space1
-                spacing: Theme.space1
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 40
-                    spacing: 3
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Icon { name: "droplets"; size: 13; color: waterTile.on ? Theme.info : Qt.rgba(1, 1, 1, 0.45) }
-                        Text {
-                            Layout.fillWidth: true
-                            textFormat: Text.StyledText
-                            text: waterTile.on
-                                  ? (root.water.count || 0) + "<font color='#80ffffff'> / " + (root.water.goal || 0) + " 杯</font>"
-                                  : "<font color='#80ffffff'>饮水提醒 关</font>"
-                            color: "#ffffff"
-                            font.pixelSize: Theme.fontLarge
-                            font.weight: Font.DemiBold
-                            font.features: { "tnum": 1 }
-                            elide: Text.ElideRight
-                        }
-                    }
-                    Rectangle { // the day's cups against the goal
-                        Layout.fillWidth: true
-                        visible: waterTile.on
-                        implicitHeight: 3
-                        radius: 1.5
-                        color: Qt.rgba(1, 1, 1, 0.12)
-                        Rectangle {
-                            width: parent.width * waterTile.fill
-                            height: parent.height; radius: parent.radius
-                            color: Theme.info
-                            Behavior on width { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durFast } }
-                        }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: !waterTile.on ? "点一下打开"
-                              : root.water.count >= root.water.goal ? "今天已达标"
-                              : root.water.next ? "下次 " + root.water.next : "每 " + (root.water.intervalMin || 40) + " 分钟"
-                        color: root.muted
-                        font.pixelSize: Theme.fontCaption
-                        font.features: { "tnum": 1 }
-                        elide: Text.ElideRight
-                    }
-                    TapHandler { enabled: !waterTile.on; onTapped: root.act("water-toggle") }
-                }
-                GlyphButton {
-                    visible: waterTile.on && root.water.count > 0
-                    iconName: "rotate-ccw"; size: 13
-                    color: Qt.rgba(1, 1, 1, 0.55)
-                    tip: "撤销上一杯"
-                    onClicked: root.act("water-undo")
-                }
-                GlyphButton {
-                    visible: waterTile.on
-                    iconName: "plus"; size: 15
-                    tip: "喝了一杯"
-                    onClicked: root.act("water-drink")
-                }
-            }
-        }
-    }
-
-    TextField {
-        id: field
-        objectName: "agendaField"
-        Layout.fillWidth: true
-        size: "sm"
-        iconName: "plus"
-        placeholderText: root.detail.placeholder || "15:00 写周报"
-        error: (root.detail.error || "") !== ""
-        Accessible.name: "加待办"
-        onAccepted: {
-            if (text.trim() === "" || !root.hub)
-                return
-            root.hub.answer(root.card.id, text)
-            Qt.callLater(() => { if (!root.detail.error) field.text = "" }) // a mistake stays to be fixed
-        }
-    }
-    Text {
-        Layout.fillWidth: true
-        Layout.topMargin: -Theme.space2
-        visible: text !== ""
-        text: root.detail.error || root.detail.calendarError || ""
-        color: root.detail.error ? "#ff8a8a" : Qt.rgba(1, 1, 1, 0.45)
-        font.pixelSize: Theme.fontCaption
-        wrapMode: Text.Wrap
-        maximumLineCount: 2
-        elide: Text.ElideRight
     }
 }
