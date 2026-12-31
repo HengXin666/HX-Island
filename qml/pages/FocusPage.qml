@@ -41,9 +41,9 @@ Item {
     readonly property bool resting: run.phase === "break"
     readonly property color inkTop: resting ? sOFT_GREEN : rED_TOP
     readonly property color inkBottom: resting ? Qt.darker(sOFT_GREEN, 1.25) : rED
-    readonly property real leftMs: Agenda.leftMs(run, clock)
+    readonly property real leftMs: Agenda.leftMs(run, clock) || 0
     readonly property real total: (run.totalMin || 0) * 60000
-    readonly property real progress: total > 0 ? 1 - leftMs / total : (card ? card.progress : 0)
+    readonly property real progress: total > 0 ? 1 - leftMs / total : ((card && card.progress >= 0) ? card.progress : 0)
     property real clock: Date.now()
 
     implicitWidth: 419

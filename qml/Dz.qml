@@ -20,7 +20,7 @@ QtObject {
     readonly property int kLYRIC_BAR_W: 300 // daozai src/app.rs:60
     readonly property int kNAV_ARROW_X: 21  // daozai src/app.rs:31
     readonly property int kNAV_ARROW_HIT_RADIUS: 13 // daozai src/app.rs:32
-    readonly property int kSTATUS_BODY_MARGIN: NAV_ARROW_X + NAV_ARROW_HIT_RADIUS + 4 // daozai src/app.rs:33
+    readonly property int kSTATUS_BODY_MARGIN: kNAV_ARROW_X + kNAV_ARROW_HIT_RADIUS + 4 // daozai src/app.rs:33
     readonly property int kPAGE_SHORTCUT_ROW_H: 24 // daozai src/app.rs:34
     readonly property int kPAGE_SLIDE: 32   // daozai src/app.rs:124
     readonly property int kPAGE_TURN_MS: 340 // daozai src/app.rs:125 PAGE_TURN_DURATION
