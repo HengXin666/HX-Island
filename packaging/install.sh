@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build with the system Qt (+ LayerShellQt), install into ~/.local and enable the systemd user unit
 # Usage: packaging/install.sh [build-dir]   (extra cmake args via CMAKE_ARGS="...")
+# hx-upgrade: allow local-build-in-install 安全红线 5 例外
 set -euo pipefail
 src="$(cd "$(dirname "$0")/.." && pwd)"
 build="${1:-$src/build}"
