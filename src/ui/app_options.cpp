@@ -21,13 +21,22 @@ AppOptions parseOptions(const QStringList &args) {
                                     QStringLiteral("print VmRSS after SEC seconds idle and quit"), QStringLiteral("sec"),
                                     QStringLiteral("3"));
     const QCommandLineOption plainOpt(QStringLiteral("no-layer-shell"), QStringLiteral("plain windows"));
-    cli.addOptions({fixturesOpt, sceneOpt, dirOpt, allOpt, themeOpt, memOpt, plainOpt});
+    const QCommandLineOption settingsOpt(QStringLiteral("settings"),
+                                         QStringLiteral("open the settings window (general, pages, weather, aiquota, providers, about)"),
+                                         QStringLiteral("section"), QStringLiteral("general"));
+    const QCommandLineOption settingsShotsOpt(QStringLiteral("settings-shots"),
+                                              QStringLiteral("render every settings section to DIR and quit"), QStringLiteral("dir"));
+    cli.addOptions({fixturesOpt, sceneOpt, dirOpt, allOpt, themeOpt, memOpt, plainOpt, settingsOpt, settingsShotsOpt});
 
     // --report-memory takes an optional value: a bare flag means 3 s
     QStringList argv = args;
     const qsizetype at = argv.indexOf(QStringLiteral("--report-memory"));
     if (at >= 0 && (at + 1 >= argv.size() || argv.at(at + 1).startsWith(QLatin1Char('-'))))
         argv.insert(at + 1, QStringLiteral("3"));
+    // so does --settings: a bare flag opens 通用
+    const qsizetype st = argv.indexOf(QStringLiteral("--settings"));
+    if (st >= 0 && (st + 1 >= argv.size() || argv.at(st + 1).startsWith(QLatin1Char('-'))))
+        argv.insert(st + 1, QStringLiteral("general"));
     cli.process(argv);
 
     AppOptions o;
@@ -39,6 +48,9 @@ AppOptions parseOptions(const QStringList &args) {
     if (cli.isSet(memOpt))
         o.reportMemorySec = qMax(0, cli.value(memOpt).toInt());
     o.noLayerShell = cli.isSet(plainOpt);
+    o.settings = cli.isSet(settingsOpt);
+    o.settingsSection = cli.value(settingsOpt);
+    o.settingsShots = cli.value(settingsShotsOpt);
     return o;
 }
 

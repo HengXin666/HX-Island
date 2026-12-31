@@ -1,0 +1,243 @@
+// The settings window's model: config.json read and written key by key (settings_controller.h)
+#include "ui/settings_controller.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QUrl>
+
+#include "core/config.h"
+#include "providers/weather_parse.h"
+
+namespace island {
+
+namespace {
+
+QVariantMap entry(const char *id, const char *title, const char *icon) {
+    return {{QStringLiteral("id"), QString::fromLatin1(id)},
+            {QStringLiteral("title"), QString::fromUtf8(title)},
+            {QStringLiteral("icon"), QString::fromLatin1(icon)}};
+}
+
+QVariantMap provider(const char *id, const char *title, const char *text) {
+    return {{QStringLiteral("id"), QString::fromLatin1(id)},
+            {QStringLiteral("title"), QString::fromUtf8(title)},
+            {QStringLiteral("text"), QString::fromUtf8(text)}};
+}
+
+QJsonObject effectiveOf(const Config &c) {
+    return {{QStringLiteral("order"), QJsonArray::fromStringList(c.order)},
+            {QStringLiteral("compact"), QJsonArray::fromStringList(c.compact)},
+            {QStringLiteral("providers"), c.providers},
+            {QStringLiteral("pages"), c.pages},
+            {QStringLiteral("general"), c.general}};
+}
+
+QString home(const QString &path) {
+    const QString h = QDir::homePath();
+    return path == h || path.startsWith(h + QLatin1Char('/')) ? QLatin1Char('~') + path.mid(h.size()) : path;
+}
+
+} // namespace
+
+QVariantList pageCatalog() {
+    return {entry("media", "音乐", "music"),        entry("agenda", "日程", "calendar"),
+            entry("notify", "通知", "bell"),        entry("weather", "天气", "cloud-sun"),
+            entry("quota", "AI 额度", "gauge"),     entry("shelf", "置物架", "folder"),
+            entry("clip", "剪贴板", "clipboard"),   entry("proxy", "代理", "globe"),
+            entry("stat", "状态", "activity"),      entry("tray", "托盘", "layout-grid")};
+}
+
+QVariantList providerCatalog() {
+    return {provider("mpris", "媒体播放", "MPRIS 播放器: 歌曲, 视频, 歌词开关"),
+            provider("pxy", "代理", "HX-Pxy 的节点, 系统代理与 TUN 开关"),
+            provider("voice", "语音输入", "wxv-ime 按住说话时的音量"),
+            provider("webx", "HX-webx", "服务状态与提醒"),
+            provider("hako", "备份", "HX-Hako 的上次备份"),
+            provider("top", "系统负载", "展开时读一次 CPU, 内存与 hx-top 的问题数"),
+            provider("dbus", "D-Bus 卡片", "其他 APP 推到岛上的卡片"),
+            provider("net", "网速", "展开时每秒读一次物理网卡的速率"),
+            provider("agenda", "日程待办", "待办, 日历, 番茄专注与饮水"),
+            provider("weather", "天气", "Open-Meteo 的当前天气与七日预报"),
+            provider("notify", "通知", "按应用的未读通知与验证码"),
+            provider("shelf", "置物架", "拖到岛上的文件"),
+            provider("clip", "剪贴板", "Klipper 的历史与固定"),
+            provider("aiquota", "AI 额度", "Claude Code, Codex 与 DeepSeek 的额度"),
+            provider("osd", "系统提示", "音量, 亮度, 大小写, 输入法, 电源与蓝牙")};
+}
+
+SettingsController::SettingsController(const QString &configPath, QObject *parent)
+    : QObject(parent), m_path(configPath) {
+    refresh();
+}
+
+void SettingsController::setSection(const QString &s) {
+    if (s.isEmpty() || s == m_section)
+        return;
+    m_section = s;
+    emit sectionChanged();
+}
+
+QString SettingsController::version() const {
+#ifdef HX_ISLAND_VERSION
+    return QStringLiteral(HX_ISLAND_VERSION);
+#else
+    return QString();
+#endif
+}
+
+void SettingsController::refresh() {
+    m_raw = Config::readRaw(m_path);
+    m_effective = effectiveOf(Config::fromJson(QJsonDocument(m_raw).toJson()));
+    ++m_revision;
+    emit changed();
+}
+
+QVariant SettingsController::value(const QString &path) const {
+    return Config::valueAt(m_effective, path).toVariant();
+}
+
+bool SettingsController::write(const std::function<void(QJsonObject &)> &edit) {
+    // re-read first: a hand edit made while the window was open is kept
+    QJsonObject root = Config::readRaw(m_path);
+    edit(root);
+    const bool ok = Config::writeRaw(root, m_path);
+    m_saveError = ok ? QString() : QStringLiteral("写不进 %1").arg(home(m_path));
+    refresh();
+    return ok;
+}
+
+bool SettingsController::setValue(const QString &path, const QVariant &value) {
+    const QJsonValue v = value.isValid() && !value.isNull() ? QJsonValue::fromVariant(value) : QJsonValue(QJsonValue::Undefined);
+    return write([&](QJsonObject &root) { Config::setValueAt(root, path, v); });
+}
+
+bool SettingsController::setPages(const QStringList &order, const QVariantMap &enabled) {
+    QJsonObject on;
+    for (auto it = enabled.begin(); it != enabled.end(); ++it)
+        on.insert(it.key(), it.value().toBool());
+    return write([&](QJsonObject &root) {
+        Config::setValueAt(root, QStringLiteral("pages.order"), QJsonArray::fromStringList(order));
+        Config::setValueAt(root, QStringLiteral("pages.enabled"), on);
+    });
+}
+
+QVariantList SettingsController::pages() const {
+    const Config c = Config::fromJson(QJsonDocument(m_raw).toJson());
+    const QVariantList all = pageCatalog();
+    QVariantList out;
+    QStringList seen;
+    auto add = [&](const QVariant &v) {
+        QVariantMap m = v.toMap();
+        const QString id = m.value(QStringLiteral("id")).toString();
+        if (seen.contains(id))
+            return;
+        seen << id;
+        m.insert(QStringLiteral("enabled"), c.pageEnabled(id));
+        out << m;
+    };
+    for (const QString &id : c.pageOrder())
+        for (const QVariant &v : all)
+            if (v.toMap().value(QStringLiteral("id")).toString() == id)
+                add(v);
+    for (const QVariant &v : all)
+        add(v);
+    return out;
+}
+
+QVariantList SettingsController::providers() const {
+    const Config c = Config::fromJson(QJsonDocument(m_raw).toJson());
+    QVariantList out;
+    for (const QVariant &v : providerCatalog()) {
+        QVariantMap m = v.toMap();
+        m.insert(QStringLiteral("enabled"), c.enabled(m.value(QStringLiteral("id")).toString()));
+        out << m;
+    }
+    return out;
+}
+
+void SettingsController::searchCity(const QString &name) {
+    const QString q = name.trimmed();
+    if (m_searchReply)
+        m_searchReply->abort();
+    m_results.clear();
+    m_searchError.clear();
+    if (q.isEmpty()) {
+        emit searchChanged();
+        return;
+    }
+    if (!m_nam)
+        m_nam = new QNetworkAccessManager(this);
+    const QString base = value(QStringLiteral("providers.weather.geocode_url")).toString();
+    QNetworkRequest req(geocodeUrl(base.isEmpty() ? QStringLiteral("https://geocoding-api.open-meteo.com/v1/search") : base, q, 8));
+    req.setTransferTimeout(10000);
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("hx-island"));
+    QNetworkReply *reply = m_nam->get(req);
+    m_searchReply = reply;
+    emit searchChanged();
+    connect(reply, &QNetworkReply::finished, this, [this, reply, q] {
+        reply->deleteLater();
+        if (m_searchReply != reply)
+            return; // a newer search replaced it
+        m_searchReply = nullptr;
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError || status != 200) {
+            m_searchError = reply->error() == QNetworkReply::OperationCanceledError ? QString()
+                                                                                     : QStringLiteral("搜索失败, 检查网络后再试");
+        } else {
+            for (const GeoMatch &m : parseGeocodeMatches(reply->readAll())) {
+                QStringList where;
+                if (!m.admin1.isEmpty() && m.admin1 != m.name)
+                    where << m.admin1;
+                if (!m.country.isEmpty())
+                    where << m.country;
+                m_results << QVariantMap{{QStringLiteral("name"), m.name},
+                                         {QStringLiteral("admin1"), m.admin1},
+                                         {QStringLiteral("country"), m.country},
+                                         {QStringLiteral("lat"), m.lat},
+                                         {QStringLiteral("lon"), m.lon},
+                                         {QStringLiteral("label"), where.join(QStringLiteral(" · "))}};
+            }
+            if (m_results.isEmpty())
+                m_searchError = QStringLiteral("没有找到「%1」").arg(q);
+        }
+        emit searchChanged();
+    });
+}
+
+bool SettingsController::pickCity(int index) {
+    if (index < 0 || index >= m_results.size())
+        return false;
+    const QVariantMap m = m_results.at(index).toMap();
+    // 4 decimals (about 10 m) is all a forecast needs
+    const double lat = qRound(m.value(QStringLiteral("lat")).toDouble() * 10000) / 10000.0;
+    const double lon = qRound(m.value(QStringLiteral("lon")).toDouble() * 10000) / 10000.0;
+    return write([&](QJsonObject &root) {
+        Config::setValueAt(root, QStringLiteral("providers.weather.city"), m.value(QStringLiteral("name")).toString());
+        Config::setValueAt(root, QStringLiteral("providers.weather.lat"), lat);
+        Config::setValueAt(root, QStringLiteral("providers.weather.lon"), lon);
+    });
+}
+
+bool SettingsController::clearCity() {
+    return write([](QJsonObject &root) {
+        Config::setValueAt(root, QStringLiteral("providers.weather.city"), QString());
+        Config::setValueAt(root, QStringLiteral("providers.weather.lat"), QJsonValue(QJsonValue::Undefined));
+        Config::setValueAt(root, QStringLiteral("providers.weather.lon"), QJsonValue(QJsonValue::Undefined));
+    });
+}
+
+QString SettingsController::pathFromUrl(const QUrl &url) const {
+    return home(url.isLocalFile() ? url.toLocalFile() : url.toString());
+}
+
+QUrl SettingsController::folderOf(const QString &path) const {
+    const QString p = expandPath(path);
+    return QUrl::fromLocalFile(p.isEmpty() ? QDir::homePath() : QFileInfo(p).absolutePath());
+}
+
+} // namespace island

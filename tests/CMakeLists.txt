@@ -11,6 +11,11 @@ function(island_test name)
 endfunction()
 
 island_test(tst_hub fake_provider.h)
+# config.json round trip (settings window writes), pages keys, the live watcher and applyConfig
+island_test(tst_config)
+# the settings window's controller: key writes, the city search against a loopback geocoder, the page list
+island_test(tst_settings ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/settings_controller.cpp)
+target_include_directories(tst_settings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 island_test(tst_reminders)
 island_test(tst_webx)
 island_test(tst_pxy)

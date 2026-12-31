@@ -99,7 +99,7 @@
 ## weather
 
 - 地点, 按顺序: `lat` / `lon` 写了就直接用 (设置窗口搜城市选中后写 `city` 显示名 + `lat` / `lon`, 不再地理编码); 只写了 `city` 就用 Open-Meteo 地理编码 (`language=zh`, 中文城市名可以) 取第一条; 都没写时只有 `ip_locate: true` 才按 IP 定位 (先 `ipwho.is` 再 `free.freeipapi.com`, IP 地点 6 h 内不再查). IP 定位默认关 (#69): 走普通的 Qt 网络 (系统代理 / TUN 照常生效), 开着代理时得到的是出口所在地, 而且每次都向第三方发一个定位请求
-- 没设地点 (没有 `lat` / `lon`, `city` 空, `ip_locate` 关): 不发任何请求 (地理编码, 定位, 预报都不发), 也不显示旧的 IP 缓存; 卡片 `weather/now` 的 `detail` 只有 `unset: true`, subtitle「未设置城市」, 动作 `settings:weather`「去设置」. 天气页显示「未设置城市」和「去设置」; 这个动作不进 provider, hub 发 `settingsRequested("weather")`, 岛打开设置 (在设置窗口落地前打开 config.json)
+- 没设地点 (没有 `lat` / `lon`, `city` 空, `ip_locate` 关): 不发任何请求 (地理编码, 定位, 预报都不发), 也不显示旧的 IP 缓存; 卡片 `weather/now` 的 `detail` 只有 `unset: true`, subtitle「未设置城市」, 动作 `settings:weather`「去设置」. 天气页显示「未设置城市」和「去设置」; 这个动作不进 provider, hub 发 `settingsRequested("weather")`, 岛打开设置窗口的「天气」
 - 单位 `units`: `celsius` (默认) 或 `fahrenheit` (预报请求加 `temperature_unit=fahrenheit`); 缓存记着单位, 换了单位等同换了地点
 - 预报: 一次 `GET /v1/forecast` (`timeformat=unixtime`, `timezone=auto`): current 温度, 体感, 湿度, 风速风向, WMO 天气码, 是否白天; daily 七天的最高最低, 天气码, 最大降水概率, 日出日落; hourly 未来 24 h 的降水概率, 降水量, 天气码
 - 只在展开时读 (与 top 一样, 启动时不读); 两次至少隔 `min_gap_ms` (15 min); 失败 (断网, 超时 10 s, Open-Meteo 的 `{"error": true}` 如每日限额) 后间隔按 15, 30, 60 min 翻倍, 最多 2 h; 成功清零
@@ -162,12 +162,16 @@
 
 ## 配置 `~/.config/hx-island/config.json`
 
-文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
+文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. 岛监视这个文件 (`ConfigWatcher`: 文件和它的目录, 最后一次变化后 200 ms, 内容真的变了且能解析才算): 开关变了的 provider 停掉或启动, 节里有键变了的 provider 用新配置重建, 其他的照常跑, `order` / `compact` / `general` 就地更新.
+
+设置窗口 (`src/ui/settings_controller.cpp`, `qml/settings/`) 每改一个控件就写一次: 重新读文件, 只改那个键, 整个文件用 QSaveFile 原子替换 (0600), 它不认识的键和手写的键都保留. 它写的键: `general.hover_switch` (展开后在页面图标上停约 200 ms 切页, 默认关), `pages.order` (页 id 的数组, 没列的排在后面) / `pages.enabled` (`{页 id: bool}`, 没写 = 开; 岛侧应用见 t1), `providers.<id>.enabled`, `providers.weather.city` + `lat` + `lon` (城市搜索选中的), `ip_locate`, `units`, `pill`, `providers.aiquota.deepseek_key_file` / `deepseek_url` / `alert_pct` / `soon_min` / `codex_dir` / `claude_dir`. 打开它: 托盘页的「设置…」, 卡片动作 `settings:<分区>`, `hx-island --settings [分区]`; 岛在运行时第二个进程调会话总线上岛自己的 `org.hx.Island1` `/org/hx/Island1/Settings` `org.hx.Island1.Settings.Open(s 分区)` 后退出 (调用失败也不起第二个岛), 窗口只有一个, 关掉就销毁. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
 
 `compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛不显示 (窗口侧 `[island] alwaysShowPill=true` 留一颗小黑丸). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
 
 ```json
 {
+  "general": {"hover_switch": false},
+  "pages": {"order": [], "enabled": {}},
   "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify", "shelf", "clip", "aiquota", "osd"],
   "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"],
   "providers": {
