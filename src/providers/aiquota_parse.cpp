@@ -62,6 +62,7 @@ QVariantMap QuotaSource::toVariantMap() const {
             {QStringLiteral("name"), name},
             {QStringLiteral("windows"), ws},
             {QStringLiteral("plan"), plan},
+            {QStringLiteral("model"), model},
             {QStringLiteral("balance"), balance},
             {QStringLiteral("note"), note},
             {QStringLiteral("updatedAt"), updatedAt},

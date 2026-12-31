@@ -102,6 +102,7 @@ QuotaSource AiQuotaProvider::readClaude() {
         return {};
     if (best) {
         s.windows = best->windows;
+        s.model = best->model;
         s.updatedAt = bestAt;
         if (s.windows.isEmpty())
             s.note = best->model.isEmpty() ? QStringLiteral("状态栏里没有额度: 不是官方订阅登录, 或经中转")
@@ -293,8 +294,11 @@ QList<Card> AiQuotaProvider::cards() const {
     QString who;
     const double used = maxUsed(list, &who);
     c.progress = used;
-    if (used >= 0)
-        c.value = QStringLiteral("%1 %2%").arg(who).arg(qRound(used * 100));
+    // what is left, as the page and 岛仔 say it: "Codex 5 小时剩 14%", "Codex 5 小时已用尽"
+    if (used >= 1)
+        c.value = QStringLiteral("%1已用尽").arg(who);
+    else if (used >= 0)
+        c.value = QStringLiteral("%1剩 %2%").arg(who).arg(100 - qRound(used * 100));
     else if (!m_deepseek.balance.isEmpty())
         c.value = QStringLiteral("DeepSeek %1").arg(m_deepseek.balance);
     c.urgency = quotaAlert(list, nowMs(), m_alertPct, m_soonMin) ? 1 : 0;

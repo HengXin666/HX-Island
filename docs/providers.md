@@ -143,7 +143,7 @@
 - Codex: `codex_dir/sessions/YYYY/MM/DD/rollout-*.jsonl`, 最新的 8 个文件各读尾部 256 KB, 取最后一个 `event_msg` / `token_count` 里 `rate_limits.primary` / `secondary` 非空的 (`used_percent`, `window_minutes`, `resets_at`); 只认还没过重置时刻的记录; 最新会话走第三方 `model_provider` (如 magpie) 时注明没有官方额度. 文件按 size + mtime 缓存, 没变不重读
 - 监视: statusline 文件和它的目录 (常被改名替换), `sessions/`, 最新 rollout 文件和它的日 / 月 / 年目录 (新的一天出新目录); 不监视 `~/.codex` 根 (history.jsonl 一直在写)
 - 窗口过了 `resets_at` 就当 0% (已重置), 直到工具再报; 单次定时器挂在最近的重置时刻 (或进入「快重置」的时刻), 不轮询
-- 收起的岛 (urgency 1): 某个窗口用到 `alert_pct` (默认 80) % 以上, 或用过一半且 `soon_min` (默认 30) 分钟内重置, 或 DeepSeek 余额不可用; 黑丸写「Codex 5 小时 86%」
+- 收起的岛 (urgency 1): 某个窗口用到 `alert_pct` (默认 80) % 以上, 或用过一半且 `soon_min` (默认 30) 分钟内重置, 或 DeepSeek 余额不可用; 黑丸写剩下多少「Codex 5 小时剩 14%」(用完写「已用尽」), 环也是剩余, 快用完时为警告色
 - DeepSeek / OpenAI 兼容余额: 只有配置了 `deepseek_key_file` (文件第一行是 key) 才查, 展开时 `GET deepseek_url` (默认 `https://api.deepseek.com/user/balance`), key 只放在请求头里, 失败只记 HTTP 状态码
 
 ## osd

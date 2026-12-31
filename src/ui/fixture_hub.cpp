@@ -119,6 +119,20 @@ bool FixtureHub::load(const QString &dir) {
         }
         if (c.contains(QStringLiteral("positionMs")))
             c.insert(QStringLiteral("positionAt"), double(now));
+        // weather hours give "inSec" from the start of the hour under way
+        QJsonObject detail = c.value(QStringLiteral("detail")).toObject();
+        if (detail.value(QStringLiteral("hours")).isArray()) {
+            const qint64 hourStart = now - now % (3600 * 1000);
+            QJsonArray hours;
+            for (const QJsonValue &hv : detail.value(QStringLiteral("hours")).toArray()) {
+                QJsonObject h = hv.toObject();
+                if (h.contains(QStringLiteral("inSec")))
+                    h.insert(QStringLiteral("at"), double(hourStart + h.value(QStringLiteral("inSec")).toInt() * 1000LL));
+                hours.append(h);
+            }
+            detail.insert(QStringLiteral("hours"), hours);
+            c.insert(QStringLiteral("detail"), detail);
+        }
         all_.append(c);
     }
     if (root.value(QStringLiteral("compact")).isArray()) {

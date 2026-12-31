@@ -113,7 +113,13 @@ Item {
     }
     Component {
         id: ring
-        ProgressRing { value: root.card.progress; size: 18; color: root.accent }
+        // quota: what is left (as its page), in the warning colour once it is nearly used up
+        ProgressRing {
+            readonly property bool quota: root.kind === "quota"
+            value: quota ? Math.max(0, 1 - root.card.progress) : root.card.progress
+            size: 18
+            color: quota && root.card.urgency >= 1 ? Theme.warning : root.accent
+        }
     }
     Component {
         id: value
