@@ -261,11 +261,11 @@ Item {
     onShownChanged: if (shown !== "expanded" && menu.opened) menu.close()
 
     // as wide as what it says, 120..340: the label takes what the face and the live part leave, and elides
-    readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(Dz.BAR_W, Math.min(Dz.LYRIC_BAR_W, 7 + lead.implicitWidth + 8 + label.naturalWidth
+    readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(Dz.kBAR_W, Math.min(Dz.kLYRIC_BAR_W, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
     readonly property int hintW: hintRow.implicitWidth + 26
-    readonly property int idleW: pinned.length ? Math.max(Dz.BAR_MIN_W, 40 + pinned.length * 26) : Math.max(Dz.BAR_MIN_W, idleWeather.implicitWidth + 2 * Dz.RESIDENT_GAP) // resident content width, min 96 (daozai src/app.rs:3150, bar_layout.rs:168,190)
-    readonly property int idleH: Dz.BAR_H // daozai src/app.rs:58
+    readonly property int idleW: pinned.length ? Math.max(Dz.kBAR_MIN_W, 40 + pinned.length * 26) : Math.max(Dz.kBAR_MIN_W, idleWeather.implicitWidth + 2 * Dz.kRESIDENT_GAP) // resident content width, min 96 (daozai src/app.rs:3150, bar_layout.rs:168,190)
+    readonly property int idleH: Dz.kBAR_H // daozai src/app.rs:58
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
@@ -304,9 +304,9 @@ Item {
 
     // 刘海 shoulders: the notch's top corners flare outward (concave), FLARE × FLARE_H, lerped collapsed 5 × 8 →
     // expanded 17.6 × 16 by the open progress (daozai src/app.rs:68-69, 4056-4066, src/shape.rs:63-94)
-    readonly property real flareP: Math.max(0, Math.min(1, (shell.height - Dz.BAR_H) / Math.max(1, Dz.PH - Dz.BAR_H)))
-    readonly property real flareW: 5 + (Dz.FLARE - 5) * flareP
-    readonly property real flareH: 8 + (Dz.FLARE_H - 8) * flareP
+    readonly property real flareP: Math.max(0, Math.min(1, (shell.height - Dz.kBAR_H) / Math.max(1, Dz.kPH - Dz.kBAR_H)))
+    readonly property real flareW: 5 + (Dz.kFLARE - 5) * flareP
+    readonly property real flareH: 8 + (Dz.kFLARE_H - 8) * flareP
     Repeater {
         model: root.pad === 0 ? [-1, 1] : []
         Canvas {
@@ -344,10 +344,10 @@ Item {
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
-        targetWidth: root.bigShape ? Dz.PW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        targetWidth: root.bigShape ? Dz.kPW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: root.bigShape ? Dz.RAD : root.pad === 0 && (root.shown === "idle" || root.shown === "compact") ? Dz.RAD_COLLAPSED : root.shown === "drop" ? 26 : targetHeight / 2
+        radius: root.bigShape ? Dz.kRAD : root.pad === 0 && (root.shown === "idle" || root.shown === "compact") ? Dz.kRAD_COLLAPSED : root.shown === "drop" ? 26 : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 
@@ -367,7 +367,7 @@ Item {
         Rectangle { // 刘海: the notch hangs from the screen edge, so its top corners are square (daozai src/app.rs:68 FLARE)
             visible: root.pad === 0
             anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: Math.min(parent.height / 2, Dz.RAD)
+            height: Math.min(parent.height / 2, Dz.kRAD)
             color: shell.fill
             z: -1
         }
@@ -375,7 +375,7 @@ Item {
             id: idleWeather
             visible: root.shown === "idle" && root.pinned.length === 0
             anchors.centerIn: parent
-            spacing: Dz.RESIDENT_GAP
+            spacing: Dz.kRESIDENT_GAP
             ProgressRing { visible: !!root.batteryCard; value: root.batteryCard ? root.batteryCard.progress : 0; size: 18; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter } // battery 20 (bar_layout.rs:20)
             Text { text: root.clockNow; color: "#ffffff"; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter } // PILL_CLOCK 15.5 (daozai src/theme.rs:65)
             Row {

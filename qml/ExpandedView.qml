@@ -85,14 +85,14 @@ Item {
     signal answer(var card, string text)
     signal menuRequested(string key, real sceneX, real sceneY)
 
-    implicitWidth: Dz.PW // daozai src/app.rs:29
+    implicitWidth: Dz.kPW // daozai src/app.rs:29
     // the frame (docs: HX-Home docs/island-design-vs-daozai.md): 420 wide, as tall as the page, between minH and
     // maxH; a taller page scrolls inside the body, which clips, so nothing a page draws ever leaves the island
     readonly property int padX: 0 // pages are 419 wide and lay out in 岛仔 panel coordinates
     readonly property int padTop: 0
     readonly property int padBottom: multi ? 14 : 8 // dots at panel_h - 7.2 (daozai src/app.rs:6243)
     readonly property int headerH: 36 // pages draw nothing above y 36 (ROUTE.md)
-    readonly property int minH: Dz.PH // daozai src/app.rs:30
+    readonly property int minH: Dz.kPH // daozai src/app.rs:30
     readonly property int maxH: 378 // daozai src/app.rs:73 WIN_H canvas (360 perf page + shadow)
     readonly property real bodyH: content.item ? Math.ceil(content.item.implicitHeight) : 0
     readonly property real bodyMax: maxH - padTop - (drawsUnderHeader ? 0 : headerH) - padBottom
@@ -154,7 +154,7 @@ Item {
     readonly property var pageItem: content.item
     readonly property string pageTitle: pageItem && pageItem.pageTitle !== undefined ? pageItem.pageTitle : ""
     readonly property string pageTitleAccent: pageItem && pageItem.pageTitleAccent !== undefined ? pageItem.pageTitleAccent : ""
-    readonly property color pageTitleAccentColor: pageItem && pageItem.pageTitleAccentColor !== undefined ? pageItem.pageTitleAccentColor : Dz.CYAN
+    readonly property color pageTitleAccentColor: pageItem && pageItem.pageTitleAccentColor !== undefined ? pageItem.pageTitleAccentColor : Dz.kCYAN
     // a page that draws in the top band where 岛仔 does (music cover at y 13) sets drawsUnderHeader: it then starts at y 0
     readonly property bool drawsUnderHeader: !!(pageItem && pageItem.drawsUnderHeader)
     readonly property var headerActions: pageItem && pageItem.headerActions !== undefined ? pageItem.headerActions : null
@@ -202,7 +202,7 @@ Item {
         visible: !root.focusCard
         x: 394 - 13; y: 18 - 13; width: 26; height: 26; radius: 13
         color: gearHover.hovered ? Qt.rgba(1, 1, 1, 24 / 255) : "transparent"
-        Icon { anchors.centerIn: parent; name: "settings"; size: 16; color: gearHover.hovered ? "#ffffff" : Dz.GRAY }
+        Icon { anchors.centerIn: parent; name: "settings"; size: 16; color: gearHover.hovered ? "#ffffff" : Dz.kGRAY }
         HoverHandler { id: gearHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { margin: 1; onTapped: root.settingsRequested(root.shownSlot < 98 ? Island.daozaiPages[root.shownSlot].key : "") }
     }
@@ -222,7 +222,7 @@ Item {
         spacing: 1.5
         Repeater {
             model: [0.55, 1, 0.7, 0.85]
-            Rectangle { required property real modelData; width: 2; radius: 1; height: 12 * modelData; anchors.bottom: parent.bottom; color: Dz.GREEN }
+            Rectangle { required property real modelData; width: 2; radius: 1; height: 12 * modelData; anchors.bottom: parent.bottom; color: Dz.kGREEN }
         }
         TapHandler { onTapped: root.pageRequested(root.playingId) }
     }
@@ -234,7 +234,7 @@ Item {
             width: 18; height: 18; radius: 9
             x: (modelData < 0 ? 21 : root.width - 21) - 9 + (arrowHover.hovered ? modelData * 0.8 : 0)
             y: 68 - 9
-            color: arrowHover.hovered ? Qt.rgba(78/255, 78/255, 82/255, 1) : Dz.ARROW_BG
+            color: arrowHover.hovered ? Qt.rgba(78/255, 78/255, 82/255, 1) : Dz.kARROW_BG
             scale: arrowTap.pressed ? 0.92 : 1
             Canvas { // chevron: stroke 1.6, size 2.7
                 anchors.fill: parent
@@ -526,7 +526,7 @@ Item {
             implicitHeight: item ? item.implicitHeight : 0
             property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
             property string pageTitleAccent: item && item.pageTitleAccent !== undefined ? item.pageTitleAccent : ""
-            property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.CYAN
+            property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.kCYAN
             property bool drawsUnderHeader: !!(item && item.drawsUnderHeader)
             property var headerActions: item && item.headerActions !== undefined ? item.headerActions : null
             property var headerTitle: item && item.headerTitle !== undefined ? item.headerTitle : null
