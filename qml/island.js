@@ -232,3 +232,31 @@ function action(c, part) {
             return list[i]
     return null
 }
+
+// 岛仔 page registry (daozai src/app.rs:102) in its default order (daozai src/model.rs:575 page_order
+// [12,0,1,2,3,4,5,6,7,8,11,9,10], visible_pages: 系统性能/工作台 off). Each entry: the QML page file a lane owns
+// (loaded by name, guarded) and the card templates / providers that feed it.
+const daozaiPages = [
+    { key: "music",       name: "音乐",     file: "MediaPage.qml",      kinds: ["media"] },
+    { key: "focus",       name: "专注",     file: "FocusPage.qml",      kinds: ["progress", "focus"] },
+    { key: "health",      name: "健康",     file: "HealthPage.qml",     kinds: ["reminder", "health"] },
+    { key: "shelf",       name: "置物架",   file: "ShelfPage.qml",      kinds: ["shelf", "clip"] },
+    { key: "tasks",       name: "待办",     file: "TodoPage.qml",       kinds: ["todo"] },
+    { key: "mail",        name: "邮箱",     file: "MailPage.qml",       kinds: ["notify", "otp", "mail"] },
+    { key: "quota",       name: "AI 额度",  file: "QuotaPage.qml",      kinds: ["quota"] },
+    { key: "calendar",    name: "日程",     file: "AgendaPage.qml",     kinds: ["agenda"] },
+    { key: "weather",     name: "天气",     file: "WeatherPage.qml",    kinds: ["weather"] },
+    { key: "time-island", name: "时光岛",   file: "TimeIslandPage.qml", kinds: ["timeisland"] },
+    { key: "performance", name: "系统性能", file: "StatPage.qml",       kinds: ["stat"], off: true },
+    { key: "wireless",    name: "无线设备", file: "WirelessPage.qml",   kinds: ["wireless", "bluetooth"] },
+]
+// the 岛仔 page a card belongs to (its index in daozaiPages), 99 for pages 岛仔 has none for (tray, banners)
+function daozaiIndex(c) {
+    if (!c)
+        return 99
+    const t = template(c)
+    for (let i = 0; i < daozaiPages.length; ++i)
+        if (daozaiPages[i].kinds.indexOf(t) >= 0 || daozaiPages[i].kinds.indexOf(c.provider) >= 0)
+            return i
+    return 99
+}

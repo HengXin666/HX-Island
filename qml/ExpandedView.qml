@@ -29,8 +29,11 @@ Item {
     // the pointer leaves (IslandSurface.held). Reset each time the island opens
     property bool keepOpen: false
     property bool dragging: false
-    readonly property int index: Math.max(0, pageIds.indexOf(pageId))
-    readonly property string shownId: focusCard ? "focus" : index < pageIds.length ? pageIds[index] : ""
+    // the page ring in 岛仔's default order (island.js daozaiPages), stable for pages of the same slot
+    readonly property var ring: pageIds.map((id, i) => ({ id: id, i: i, r: id === "tray" ? 98 : Island.daozaiIndex(cardById[id] || null) }))
+                                       .sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.id)
+    readonly property int index: Math.max(0, ring.indexOf(pageId))
+    readonly property string shownId: focusCard ? "focus" : index < ring.length ? ring[index] : ""
     // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
     // drop to null and back between the card leaving and PageFocus moving to another page
     readonly property var liveCard: cardById[shownId] || null
@@ -48,19 +51,19 @@ Item {
     signal answer(var card, string text)
     signal menuRequested(string key, real sceneX, real sceneY)
 
-    implicitWidth: 420
+    implicitWidth: Dz.PW // daozai src/app.rs:29
     // the frame (docs: HX-Home docs/island-design-vs-daozai.md): 420 wide, as tall as the page, between minH and
     // maxH; a taller page scrolls inside the body, which clips, so nothing a page draws ever leaves the island
-    readonly property int padX: Theme.space5
-    readonly property int padTop: multi ? 10 : 18
-    readonly property int padBottom: 16
-    readonly property int headerH: multi ? 26 + 10 : 0
-    readonly property int minH: 120
-    readonly property int maxH: 380
+    readonly property int padX: 0 // pages are 419 wide and lay out in 岛仔 panel coordinates
+    readonly property int padTop: 0
+    readonly property int padBottom: multi ? 14 : 8 // dots at panel_h - 7.2 (daozai src/app.rs:6243)
+    readonly property int headerH: 36 // pages draw nothing above y 36 (ROUTE.md)
+    readonly property int minH: Dz.PH // daozai src/app.rs:30
+    readonly property int maxH: 378 // daozai src/app.rs:73 WIN_H canvas (360 perf page + shadow)
     readonly property real bodyH: content.item ? Math.ceil(content.item.implicitHeight) : 0
-    readonly property real bodyMax: maxH - padTop - headerH - padBottom
+    readonly property real bodyMax: maxH - padTop - (drawsUnderHeader ? 0 : headerH) - padBottom
     readonly property bool overflowing: bodyH > bodyMax + 0.5
-    implicitHeight: Math.max(minH, padTop + headerH + Math.min(bodyH, bodyMax) + padBottom)
+    implicitHeight: Math.max(minH, padTop + (drawsUnderHeader ? 0 : headerH) + Math.min(bodyH, bodyMax) + padBottom)
 
     // lay out the page now: layouts compute their implicit size at the next polish, so without this the island's
     // shape first grows towards a stale height and re-targets a frame later. Widths go top-down and heights come
@@ -84,7 +87,7 @@ Item {
     }
     function step(d) {
         if (multi)
-            pageRequested(pageIds[(index + d + pageIds.length) % pageIds.length])
+            pageRequested(ring[(index + d + ring.length) % ring.length]) // wraps (daozai src/app.rs:2808)
     }
     property int lastIndex: index
     onShownIdChanged: {
@@ -104,7 +107,7 @@ Item {
     property date now: new Date()
     readonly property var weekdays: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
     Timer {
-        running: root.multi
+        running: !root.focusCard
         repeat: true
         interval: 60000 - Date.now() % 60000 + 50
         onTriggered: {
@@ -113,9 +116,107 @@ Item {
         }
     }
 
-    Item { // the header: the page glyphs (the tabs and the page indicator), the tray label, the clock, the pin
-        id: header
+    // ---- 岛仔 frame: top bar, ‹ › arrows, dots, wheel (BASELINE §1.4/1.5; daozai src/app.rs:5708-6330) ----
+    readonly property var pageItem: content.item
+    readonly property string pageTitle: pageItem && pageItem.pageTitle !== undefined ? pageItem.pageTitle : ""
+    readonly property string pageTitleAccent: pageItem && pageItem.pageTitleAccent !== undefined ? pageItem.pageTitleAccent : ""
+    readonly property color pageTitleAccentColor: pageItem && pageItem.pageTitleAccentColor !== undefined ? pageItem.pageTitleAccentColor : Dz.CYAN
+    // a page that draws in the top band where 岛仔 does (music cover at y 13) sets drawsUnderHeader: it then starts at y 0
+    readonly property bool drawsUnderHeader: !!(pageItem && pageItem.drawsUnderHeader)
+    readonly property var headerActions: pageItem && pageItem.headerActions !== undefined ? pageItem.headerActions : null
+    Row { // title: x 15, baseline 25, 14.5 Bold, two colours, gap 1.5 (daozai src/app.rs:6151,6180)
+        z: 3
+        visible: !root.focusCard && root.pageTitle !== ""
+        x: 15; y: 25 - titleA.ascent
+        spacing: 1.5
+        Text { id: titleA; readonly property real ascent: fm.ascent; text: root.pageTitle; color: "#ffffff"; font.pixelSize: 14.5; font.weight: Font.Bold
+               FontMetrics { id: fm; font: titleA.font } }
+        Text { text: root.pageTitleAccent; color: root.pageTitleAccentColor; font: titleA.font }
+    }
+    Row { // centre: date (11, #D2D2D6) + clock (12.5 Bold), baseline 22.5, clamped to x 155..300 (daozai src/app.rs:5708-5750)
+        id: dateClock
+        z: 3
+        visible: !root.focusCard
+        x: Math.max(155, Math.min(300 - width, (root.width - width) / 2))
+        y: 22.5 - dateFm.ascent
+        spacing: 8
+        FontMetrics { id: dateFm; font.pixelSize: 11 }
+        Text { text: (root.now.getMonth() + 1) + "月" + root.now.getDate() + "日 " + root.weekdays[root.now.getDay()]
+               color: "#d2d2d6"; font.pixelSize: 11; anchors.baseline: clockText.baseline }
+        Text { id: clockText; text: Qt.formatTime(root.now, "hh:mm"); color: "#ffffff"; font.pixelSize: 12.5; font.weight: Font.Bold; font.features: { "tnum": 1 }
+               topPadding: dateFm.ascent - 12.5 * 0.93 }
+    }
+    Loader { // page header actions (the 300–380 band), when the page gives them as a Component
+        z: 3
+        visible: !root.focusCard
+        active: root.headerActions !== null && typeof root.headerActions === "object"
+        sourceComponent: active && root.headerActions.createObject !== undefined ? root.headerActions : null
+        anchors.right: parent.right; anchors.rightMargin: 39
+        y: 18 - (item ? item.height / 2 : 0)
+    }
+    Repeater { // ‹ › at (21, 68) / (PW-21, 68), r 9, ARROW_BG → hover rgb(78,78,82) (daozai src/paint.rs:579, app.rs:6187)
+        model: root.multi ? [-1, 1] : []
+        Rectangle {
+            required property int modelData
+            z: 3
+            width: 18; height: 18; radius: 9
+            x: (modelData < 0 ? 21 : root.width - 21) - 9 + (arrowHover.hovered ? modelData * 0.8 : 0)
+            y: 68 - 9
+            color: arrowHover.hovered ? Qt.rgba(78/255, 78/255, 82/255, 1) : Dz.ARROW_BG
+            scale: arrowTap.pressed ? 0.92 : 1
+            Canvas { // chevron: stroke 1.6, size 2.7
+                anchors.fill: parent
+                onPaint: {
+                    const g = getContext("2d"); g.reset()
+                    g.strokeStyle = "#ffffff"; g.lineWidth = 1.6; g.lineCap = "round"; g.lineJoin = "round"
+                    const k = parent.modelData, s = 2.7, cx = 9 + k * 0.6
+                    g.beginPath(); g.moveTo(cx - k * s / 2, 9 - s); g.lineTo(cx + k * s / 2, 9); g.lineTo(cx - k * s / 2, 9 + s); g.stroke()
+                }
+            }
+            HoverHandler { id: arrowHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { id: arrowTap; onTapped: root.step(parent.modelData) }
+        }
+    }
+    Row { // dots: y = panel_h - 7.2, 4×4 rgb(92,92,96), active 16×4 white, r 2, gap 4 (daozai src/app.rs:6243-6330)
+        z: 3
         visible: root.multi
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - 7.2 - 2
+        spacing: 4
+        Repeater {
+            model: root.multi ? root.ring : []
+            Rectangle {
+                required property string modelData
+                required property int index
+                readonly property bool current: index === root.index
+                width: current ? 16 : 4; height: 4; radius: 2
+                Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+                color: current ? "#ffffff" : dotHover.hovered ? Qt.rgba(1, 1, 1, 28/255 + 0.36) : Qt.rgba(92/255, 92/255, 96/255, 1)
+                HoverHandler { id: dotHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { margin: 4; onTapped: root.pageRequested(parent.modelData) }
+            }
+        }
+    }
+    WheelHandler { // accumulate ≥ 8 within 0.18 s → turn, ≥ 0.08 s apart (daozai src/app.rs:3816-3870)
+        enabled: root.multi
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        property real acc: 0
+        property real last: 0
+        property real lastTurn: 0
+        onWheel: event => {
+            const now = Date.now(), d = (event.angleDelta.y || event.angleDelta.x) / 8
+            if (now - last > 180) acc = 0
+            last = now; acc += d
+            if (Math.abs(acc) >= 8 && now - lastTurn >= 80) { root.step(acc < 0 ? 1 : -1); acc = 0; lastTurn = now }
+            event.accepted = !root.overflowing
+        }
+    }
+    Keys.onLeftPressed: root.step(-1)
+    Keys.onRightPressed: root.step(1)
+
+    Item { // the old glyph-tab header: replaced by 岛仔's arrows + dots above, kept hidden for the pin/tray hooks
+        id: header
+        visible: false
         x: root.padX
         y: root.padTop
         width: root.width - 2 * root.padX
@@ -237,7 +338,7 @@ Item {
         id: body
         objectName: "pageBody"
         x: root.padX
-        y: root.padTop + root.headerH
+        y: root.padTop + (root.drawsUnderHeader ? 0 : root.headerH)
         width: root.width - 2 * root.padX
         height: Math.min(root.bodyH, root.bodyMax)
         contentWidth: width
@@ -251,7 +352,11 @@ Item {
             objectName: "pageContent"
             width: body.width
             transform: Translate { id: shift }
-            sourceComponent: root.kind === "tray" ? trayPage : root.kind === "media" ? media
+            // 岛仔 pages owned by other lanes that may not exist yet in this tree: loaded by file name, guarded
+            readonly property string named: Island.daozaiIndex(root.card) < 99 && ["TodoPage.qml", "HealthPage.qml", "WirelessPage.qml", "TimeIslandPage.qml", "MailPage.qml"]
+                                            .indexOf(Island.daozaiPages[Island.daozaiIndex(root.card)].file) >= 0 && !root.focusCard
+                                            ? Island.daozaiPages[Island.daozaiIndex(root.card)].file : ""
+            sourceComponent: named !== "" ? namedPage : root.kind === "tray" ? trayPage : root.kind === "media" ? media
                            : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
                            : root.kind === "agenda" ? agenda
@@ -333,5 +438,20 @@ Item {
     Component {
         id: trayPage
         TrayPage { tray: root.tray; onMenuRequested: (key, x, y) => root.menuRequested(key, x, y) }
+    }
+    Component {
+        id: namedPage
+        Loader { // a missing file only logs a warning; the frame stays up
+            property var card: root.card
+            source: Qt.resolvedUrl(content.named)
+            onLoaded: if (item && item.card !== undefined) item.card = Qt.binding(() => root.card)
+            onStatusChanged: if (status === Loader.Error) console.warn("[page] missing", content.named)
+            implicitHeight: item ? item.implicitHeight : 0
+            property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
+            property string pageTitleAccent: item && item.pageTitleAccent !== undefined ? item.pageTitleAccent : ""
+            property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.CYAN
+            property bool drawsUnderHeader: !!(item && item.drawsUnderHeader)
+            property var headerActions: item && item.headerActions !== undefined ? item.headerActions : null
+        }
     }
 }

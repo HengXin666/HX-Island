@@ -40,7 +40,7 @@ Item {
     property string forcedPage: ""  // shots: card id or "tray"
     signal pointerEntered()
     // px above the pill inside the surface: (panel - pillH) / 2 centres it in the panel strip (settings.pillTop)
-    property int pad: settings.pillTop !== undefined ? settings.pillTop : 7
+    property int pad: settings.pillTop !== undefined ? settings.pillTop : 0 // 岛仔 default island_shape Notch: flush with the top edge (daozai src/model.rs:575)
     property string mode: "rest"    // rest | expanded (what the pointer asked for)
     property int rev: 0
     property bool holdOpen: false   // collapsing: the shape keeps its open size while the content fades out
@@ -52,7 +52,9 @@ Item {
     readonly property bool dropping: dropZone.over // files are being dragged over the island
 
     readonly property int pillH: 36 // = ScreenManager::kPillHeight
-    readonly property bool alwaysShowPill: !!settings.alwaysShowPill
+    readonly property bool alwaysShowPill: settings.alwaysShowPill !== undefined ? !!settings.alwaysShowPill : true // 岛仔 always shows its resident bar
+    property string clockNow: Qt.formatTime(new Date(), "hh:mm")
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.clockNow = Qt.formatTime(new Date(), "hh:mm") }
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
 
     // the hub's rows as live model objects (a level change updates only what reads it)
@@ -255,11 +257,11 @@ Item {
     onShownChanged: if (shown !== "expanded" && menu.opened) menu.close()
 
     // as wide as what it says, 120..340: the label takes what the face and the live part leave, and elides
-    readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(120, Math.min(340, 7 + lead.implicitWidth + 8 + label.naturalWidth
+    readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(Dz.BAR_W, Math.min(Dz.LYRIC_BAR_W, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
     readonly property int hintW: hintRow.implicitWidth + 26
-    readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : weatherPill ? Math.max(104, idleWeather.implicitWidth + 28) : 104
-    readonly property int idleH: pinned.length ? pillH : 26
+    readonly property int idleW: pinned.length ? Math.max(Dz.BAR_W, 40 + pinned.length * 26) : Math.max(Dz.BAR_W, idleWeather.implicitWidth + 28) // daozai src/app.rs:57
+    readonly property int idleH: Dz.BAR_H // daozai src/app.rs:58
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
@@ -306,10 +308,10 @@ Item {
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
-        targetWidth: root.bigShape ? 420 : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        targetWidth: root.bigShape ? Dz.PW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: root.bigShape ? 32 : root.shown === "drop" ? 26 : targetHeight / 2
+        radius: root.bigShape ? Dz.RAD : root.shown === "drop" ? 26 : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 
@@ -326,13 +328,21 @@ Item {
                 PinnedTrayIcon { required property var modelData; item: modelData; onActivated: key => root.tray.activate(key, 0, 0) }
             }
         }
-        Row { // idle (alwaysShowPill): the weather, when weather.pill is set
+        Rectangle { // 刘海: the notch hangs from the screen edge, so its top corners are square (daozai src/app.rs:68 FLARE)
+            visible: root.pad === 0
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: Math.min(parent.height / 2, Dz.RAD)
+            color: shell.fill
+            z: -1
+        }
+        Row { // idle (resident bar): clock, then the weather — daozai src/bar_layout.rs:22 DEFAULT_ORDER
             id: idleWeather
-            visible: root.shown === "idle" && root.pinned.length === 0 && !!root.weatherPill
+            visible: root.shown === "idle" && root.pinned.length === 0
             anchors.centerIn: parent
             spacing: 5
-            CardIcon { icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: root.clockNow; color: "#ffffff"; font.pixelSize: 15; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6 }
+            CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
         }
         Row { // hint: what this is, when nothing is live
             id: hintRow

@@ -1,0 +1,53 @@
+pragma Singleton
+import QtQuick
+
+// 岛仔 (Renly1994/xiaotang-daozai, MIT) classic-dark (经典黑) frame tokens, copied literally.
+QtObject {
+    // geometry — daozai src/app.rs:28-74
+    readonly property int PW: 419          // daozai src/app.rs:29 展开面板宽
+    readonly property int PH: 140          // daozai src/app.rs:30 展开面板高 (min)
+    readonly property int BAR_W: 163       // daozai src/app.rs:57 收起药丸宽
+    readonly property int BAR_H: 30        // daozai src/app.rs:58 收起药丸高
+    readonly property int BAR_W_MIN: 44    // daozai src/app.rs:65 极简小条
+    readonly property real BAR_H_MIN: 4.5  // daozai src/app.rs:66
+    readonly property real FLARE: 17.6     // daozai src/app.rs:68 顶部外翻肩宽
+    readonly property int FLARE_H: 16      // daozai src/app.rs:69
+    readonly property int RAD: 33          // daozai src/app.rs:70 底部圆角
+    readonly property int PILL_GAP: 6      // daozai src/app.rs:75
+    readonly property int LYRIC_BAR_W: 300 // daozai src/app.rs:60
+    readonly property int NAV_ARROW_X: 21  // daozai src/app.rs:31
+    readonly property int NAV_ARROW_HIT_RADIUS: 13 // daozai src/app.rs:32
+    readonly property int STATUS_BODY_MARGIN: NAV_ARROW_X + NAV_ARROW_HIT_RADIUS + 4 // daozai src/app.rs:33
+    readonly property int PAGE_SHORTCUT_ROW_H: 24 // daozai src/app.rs:34
+    readonly property int PAGE_SLIDE: 32   // daozai src/app.rs:124
+    readonly property int PAGE_TURN_MS: 340 // daozai src/app.rs:125 PAGE_TURN_DURATION
+    readonly property int WEATHER_H: 232   // daozai src/app.rs:55
+    readonly property int CALENDAR_H: 216  // daozai src/app.rs:56
+    readonly property int PERF_PAGE_H: 360 // daozai src/performance_ui.rs:39
+    // resident (常驻) slot widths — daozai src/bar_layout.rs:20 WIDTHS
+    readonly property var RESIDENT_WIDTHS: ({ clock: 44, battery: 20, quota: 27, weather: 38, music: 14, bell: 20, pet: 32 })
+    // resident default order — daozai src/bar_layout.rs:22 DEFAULT_ORDER
+    readonly property var RESIDENT_ORDER: ["battery", "pet", "clock", "weather", "quota", "music", "focus", "performance", "bluetooth"]
+    // pages — daozai src/app.rs:102, model.rs:575 (page_order / visible_pages defaults)
+    readonly property var PAGE_NAMES: ["音乐", "专注", "健康", "置物架", "待办", "邮箱", "AI 额度", "日程", "天气", "系统性能", "无线设备", "时光岛", "工作台"]
+    readonly property var PAGE_KEYS: ["music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather", "performance", "wireless", "time-island", "workbench"]
+    readonly property var PAGE_ORDER: [12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 9, 10]
+    readonly property var PAGE_VISIBLE: [true, true, true, true, true, true, true, true, true, false, true, true, false]
+    // colors — daozai src/theme.rs:13-37
+    readonly property color BG: "#000000"
+    readonly property color RED: Qt.rgba(242/255, 48/255, 70/255, 1)
+    readonly property color BLUE: Qt.rgba(62/255, 172/255, 248/255, 1)
+    readonly property color LINK: Qt.rgba(10/255, 132/255, 255/255, 1)
+    readonly property color CYAN: Qt.rgba(102/255, 219/255, 255/255, 1)
+    readonly property color GREEN: Qt.rgba(48/255, 209/255, 88/255, 1)
+    readonly property color CHARGE: Qt.rgba(33/255, 235/255, 84/255, 1)
+    readonly property color GRAY: Qt.rgba(178/255, 178/255, 186/255, 1)
+    readonly property color DIM: Qt.rgba(142/255, 142/255, 153/255, 1)
+    readonly property color BTN: Qt.rgba(40/255, 40/255, 43/255, 1)
+    readonly property color BTN_HOVER: Qt.rgba(56/255, 56/255, 60/255, 1)
+    readonly property color CARD: Qt.rgba(22/255, 22/255, 24/255, 1)
+    readonly property color TRACK: Qt.rgba(36/255, 36/255, 39/255, 1)
+    readonly property color ARROW_BG: Qt.rgba(48/255, 48/255, 51/255, 1)
+    readonly property color YELLOW: Qt.rgba(255/255, 196/255, 61/255, 1)
+    readonly property color ORANGE: Qt.rgba(255/255, 138/255, 61/255, 1)
+}

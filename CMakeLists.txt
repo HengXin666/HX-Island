@@ -91,6 +91,7 @@ foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/qml/Dz.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 # the island's own mark (the blog mascot): face.png in the pill / tray toggle, hx-island.png the window icon
 set_source_files_properties(assets/face-128.png PROPERTIES QT_RESOURCE_ALIAS face.png)
 qt_add_qml_module(hx-island
