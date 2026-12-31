@@ -523,7 +523,6 @@ Item {
                 if (item.hub !== undefined) item.hub = root.hub
             }
             onStatusChanged: if (status === Loader.Error) console.warn("[page] missing", content.named)
-            implicitHeight: item ? item.implicitHeight : 0
             property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
             property string pageTitleAccent: item && item.pageTitleAccent !== undefined ? item.pageTitleAccent : ""
             property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.kCYAN
