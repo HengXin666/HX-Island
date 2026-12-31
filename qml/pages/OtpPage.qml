@@ -33,14 +33,14 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             text: (root.card.title ? root.card.title + " · " : "") + "验证码"
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Qt.rgba(1, 1, 1, 0.6)
             font.pixelSize: Theme.fontSmall
             elide: Text.ElideRight
         }
         Text {
             visible: root.left > 0
             text: root.left + " 秒后隐藏"
-            color: Qt.rgba(1, 1, 1, 0.42)
+            color: Qt.rgba(1, 1, 1, 0.55)
             font.pixelSize: Theme.fontCaption
             font.features: { "tnum": 1 }
         }
@@ -48,11 +48,11 @@ ColumnLayout {
     Text {
         objectName: "otpCode"
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.fontDisplay + 14
+        Layout.preferredHeight: Theme.fontDisplay + 12
         text: root.card.value || ""
         color: root.card.active ? Qt.rgba(1, 1, 1, 0.9) : Theme.success
         font.family: Theme.fontMono
-        font.pixelSize: Theme.fontDisplay + 6
+        font.pixelSize: Theme.fontDisplay
         font.weight: Font.DemiBold
         font.letterSpacing: 3
         font.features: { "tnum": 1 }
@@ -69,7 +69,7 @@ ColumnLayout {
         text: root.card.subtitle || ""
         color: Qt.rgba(1, 1, 1, 0.6)
         font.pixelSize: Theme.fontSmall
-        wrapMode: Text.Wrap
+        wrapMode: Text.WrapAnywhere
         maximumLineCount: 2
         elide: Text.ElideRight
     }

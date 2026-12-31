@@ -1,9 +1,10 @@
-// NotifyPage: unread notifications grouped per app (QQ, 微信, Telegram, Thunderbird ...), as 岛仔's inbox. One rounded
-// card per app: its icon with a red unread badge, its name, then its newest rows, each the sender or chat (elided)
-// with its own time and, when providers.notify.show_body is on, two lines of the body (a verification code is
-// already masked), then 还有 N 条. The first apps get a card (3, or 2 while bodies show); the rest are a strip of
-// icons with their badges. The header says 正文已隐藏 when bodies are off. A tap on an app opens it on the chat its
-// newest notification is about and marks it read; 全部已读 clears everything. Every text is width-bound and elided.
+// NotifyPage: unread notifications grouped per app (QQ, 微信, Telegram, Thunderbird ...), as 岛仔's inbox. One tile
+// per app for the two newest apps: its icon with a red unread badge, its name, then its newest rows, each the sender
+// or chat (elided) with its own time and, when providers.notify.show_body is on, two lines of the body (a
+// verification code is already masked; one row per app then, so the page stays under 300 px). The other apps are a
+// strip of icons with their badges. The header says 正文已隐藏 when bodies are off. A tap on an app opens it on the
+// chat its newest notification is about and marks it read; 全部已读 clears everything. Every text is width-bound and
+// elided (frame spec #54 section 3).
 //   NotifyPage { card: activity; hub: Hub }
 import QtQuick
 import QtQuick.Layouts
@@ -15,8 +16,8 @@ ColumnLayout {
     property QtObject hub
     readonly property var groups: card.items || []
     readonly property bool bodyHidden: !!(card.detail && card.detail.bodyHidden)
-    readonly property int shownApps: bodyHidden ? 3 : 2
-    readonly property int shownRows: 2
+    readonly property int shownApps: 2
+    readonly property int shownRows: bodyHidden ? 2 : 1
     readonly property var rest: groups.slice(shownApps)
     spacing: Theme.space2
 
@@ -56,20 +57,17 @@ ColumnLayout {
             id: group
             required property var modelData
             readonly property var rows: (modelData.rows || []).slice(0, root.shownRows)
-            readonly property int more: Math.max(0, (modelData.unread || 0) - rows.length)
             Layout.fillWidth: true
-            implicitHeight: body.implicitHeight + 2 * Theme.space2 + 2
-            radius: Theme.radiusLg
-            color: Qt.rgba(1, 1, 1, hover.hovered ? 0.1 : 0.06)
+            implicitHeight: body.implicitHeight + 2 * Theme.space3
+            radius: Theme.radiusMd
+            color: hover.hovered ? "#1f1f22" : "#161618"
             opacity: tap.pressed ? 0.7 : 1
             Behavior on color { enabled: !Theme.reducedMotion; ColorAnimation { duration: Theme.durFast } }
 
             RowLayout {
                 id: body
                 anchors.fill: parent
-                anchors.margins: Theme.space2 + 1
-                anchors.leftMargin: Theme.space3
-                anchors.rightMargin: Theme.space3
+                anchors.margins: Theme.space3
                 spacing: Theme.space3
                 Item { // the icon, its badge on the top right corner
                     Layout.alignment: Qt.AlignTop
@@ -97,7 +95,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: group.modelData.name || group.modelData.app || ""
                         color: "#ffffff"
-                        font.pixelSize: Theme.fontBody
+                        font.pixelSize: Theme.fontSmall
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                         maximumLineCount: 1
@@ -116,14 +114,16 @@ ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     text: line.modelData.summary || ""
-                                    color: Qt.rgba(1, 1, 1, 0.82)
+                                    color: Qt.rgba(1, 1, 1, 0.85)
                                     font.pixelSize: Theme.fontSmall
                                     elide: Text.ElideRight
                                     maximumLineCount: 1
                                 }
                                 Text {
+                                    Layout.maximumWidth: line.width * 0.4
                                     text: root.ago(line.modelData.at)
-                                    color: Qt.rgba(1, 1, 1, 0.42)
+                                    elide: Text.ElideRight
+                                    color: Qt.rgba(1, 1, 1, 0.55)
                                     font.pixelSize: Theme.fontCaption
                                     font.features: { "tnum": 1 }
                                 }
@@ -132,22 +132,13 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 visible: text !== ""
                                 text: line.modelData.body || ""
-                                color: Qt.rgba(1, 1, 1, 0.5)
+                                color: Qt.rgba(1, 1, 1, 0.6)
                                 font.pixelSize: Theme.fontSmall
-                                wrapMode: Text.Wrap
+                                wrapMode: Text.WrapAnywhere
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
-                                lineHeight: 1.1
                             }
                         }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: group.more > 0
-                        text: "还有 " + group.more + " 条"
-                        color: Qt.rgba(1, 1, 1, 0.42)
-                        font.pixelSize: Theme.fontCaption
-                        elide: Text.ElideRight
                     }
                 }
             }
@@ -190,8 +181,8 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             text: "还有 " + root.rest.length + " 个应用"
-            color: Qt.rgba(1, 1, 1, 0.45)
-            font.pixelSize: Theme.fontSmall
+            color: Qt.rgba(1, 1, 1, 0.55)
+            font.pixelSize: Theme.fontCaption
             elide: Text.ElideRight
         }
     }
