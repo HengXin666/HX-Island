@@ -144,7 +144,7 @@ Rectangle {
         { scene: "frame-long-media", state: "compact", h: 130, name: "frame-pill-long-media" },
         { scene: "frame-long-job", state: "compact", h: 130, name: "frame-pill-long-job" },
         { scene: "frame-many", state: "expanded", page: "notify/inbox", h: 420, name: "frame-many-tall" },
-        { scene: "frame-many", state: "expanded", page: "frame/stat-long", h: 420, name: "frame-many-long" },
+        { scene: "frame-many", state: "expanded", page: "webx/frame-stat-long", h: 420, name: "frame-many-long" },
         { scene: "frame-long-media", state: "expanded", page: "mpris/frame_long", h: 420, name: "frame-media-long" }
     ]
 

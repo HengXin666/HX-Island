@@ -1342,8 +1342,8 @@
       ]
     },
     {
-      "id": "frame/job-long",
-      "provider": "frame",
+      "id": "hako/frame-job-long",
+      "provider": "hako",
       "kind": "progress",
       "title": "正在把 ~/Loli/code/HXLoLis/apps/HX-Island/build/shots 打包上传到 hxoa-assets 图床仓库",
       "subtitle": "第 3 步, 共 5 步",
@@ -1355,8 +1355,8 @@
       "ageSec": 1
     },
     {
-      "id": "frame/stat-long",
-      "provider": "frame",
+      "id": "webx/frame-stat-long",
+      "provider": "webx",
       "kind": "stat",
       "title": "一个标题特别特别长的统计卡片, 用来检查页头在 420 宽的岛里会不会被挤出去",
       "subtitle": "副标题同样很长: 这里写着来源应用的完整名字, 更新时间, 还有一大串说明文字, 不应该换行也不应该出框",
@@ -1624,7 +1624,7 @@
     {
       "name": "frame-long-job",
       "cards": [
-        "frame/job-long",
+        "hako/frame-job-long",
         "webx/services"
       ]
     },
@@ -1643,7 +1643,7 @@
         "shelf/files",
         "clip/history",
         "aiquota/all",
-        "frame/stat-long"
+        "webx/frame-stat-long"
       ]
     }
   ]
