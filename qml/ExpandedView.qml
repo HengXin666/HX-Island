@@ -143,8 +143,7 @@ Item {
         FontMetrics { id: dateFm; font.pixelSize: 11 }
         Text { text: (root.now.getMonth() + 1) + "月" + root.now.getDate() + "日 " + root.weekdays[root.now.getDay()]
                color: "#d2d2d6"; font.pixelSize: 11; anchors.baseline: clockText.baseline }
-        Text { id: clockText; text: Qt.formatTime(root.now, "hh:mm"); color: "#ffffff"; font.pixelSize: 12.5; font.weight: Font.Bold; font.features: { "tnum": 1 }
-               topPadding: dateFm.ascent - 12.5 * 0.93 }
+        Text { id: clockText; text: Qt.formatTime(root.now, "hh:mm"); color: "#ffffff"; font.pixelSize: 12.5; font.weight: Font.Bold; font.features: { "tnum": 1 } }
     }
     Loader { // page header actions (the 300–380 band), when the page gives them as a Component
         z: 3

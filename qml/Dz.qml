@@ -13,6 +13,9 @@ QtObject {
     readonly property real FLARE: 17.6     // daozai src/app.rs:68 顶部外翻肩宽
     readonly property int FLARE_H: 16      // daozai src/app.rs:69
     readonly property int RAD: 33          // daozai src/app.rs:70 底部圆角
+    readonly property real RAD_COLLAPSED: 12.5 // daozai src/app.rs:4065 collapsed notch bottom radius
+    readonly property int BAR_MIN_W: 96    // daozai src/bar_layout.rs:168 resident row min width
+    readonly property int RESIDENT_GAP: 12 // daozai src/bar_layout.rs:190
     readonly property int PILL_GAP: 6      // daozai src/app.rs:75
     readonly property int LYRIC_BAR_W: 300 // daozai src/app.rs:60
     readonly property int NAV_ARROW_X: 21  // daozai src/app.rs:31

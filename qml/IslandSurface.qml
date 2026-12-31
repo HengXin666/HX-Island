@@ -260,7 +260,7 @@ Item {
     readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(Dz.BAR_W, Math.min(Dz.LYRIC_BAR_W, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
     readonly property int hintW: hintRow.implicitWidth + 26
-    readonly property int idleW: pinned.length ? Math.max(Dz.BAR_W, 40 + pinned.length * 26) : Math.max(Dz.BAR_W, idleWeather.implicitWidth + 28) // daozai src/app.rs:57
+    readonly property int idleW: pinned.length ? Math.max(Dz.BAR_MIN_W, 40 + pinned.length * 26) : Math.max(Dz.BAR_MIN_W, idleWeather.implicitWidth + 2 * Dz.RESIDENT_GAP) // resident content width, min 96 (daozai src/app.rs:3150, bar_layout.rs:168,190)
     readonly property int idleH: Dz.BAR_H // daozai src/app.rs:58
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
@@ -311,7 +311,7 @@ Item {
         targetWidth: root.bigShape ? Dz.PW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: root.bigShape ? Dz.RAD : root.shown === "drop" ? 26 : targetHeight / 2
+        radius: root.bigShape ? Dz.RAD : root.pad === 0 && (root.shown === "idle" || root.shown === "compact") ? Dz.RAD_COLLAPSED : root.shown === "drop" ? 26 : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 
@@ -340,7 +340,7 @@ Item {
             visible: root.shown === "idle" && root.pinned.length === 0
             anchors.centerIn: parent
             spacing: 5
-            Text { text: root.clockNow; color: "#ffffff"; font.pixelSize: 15; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6 }
+            Text { text: root.clockNow; color: "#ffffff"; font.pixelSize: 15.5; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; rightPadding: Dz.RESIDENT_GAP - 5 } // PILL_CLOCK 15.5 (daozai src/theme.rs:65)
             CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
         }
