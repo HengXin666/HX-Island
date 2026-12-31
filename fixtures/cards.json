@@ -915,6 +915,110 @@
           "note": "最近的会话走 magpie, 没有官方额度"
         }
       ]
+    },
+    {
+      "id": "osd/volume",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "音量",
+      "subtitle": "扬声器 · Built-in Audio",
+      "icon": "volume-1",
+      "value": "45%",
+      "progress": 0.45,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0
+    },
+    {
+      "id": "osd/mute",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "已静音",
+      "subtitle": "扬声器 · Built-in Audio",
+      "icon": "volume-x",
+      "value": "",
+      "progress": 0.0,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0
+    },
+    {
+      "id": "osd/brightness",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "亮度",
+      "subtitle": "Xiaomi Corporation Mi Monitor",
+      "icon": "sun",
+      "value": "80%",
+      "progress": 0.8,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0
+    },
+    {
+      "id": "osd/caps",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "大写锁定已开",
+      "subtitle": "",
+      "icon": "arrow-big-up-dash",
+      "value": "",
+      "progress": -1,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 0
+    },
+    {
+      "id": "osd/im",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "微信拼音",
+      "subtitle": "输入法",
+      "icon": "languages",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 1,
+      "ageSec": 0
+    },
+    {
+      "id": "osd/power",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "已接通电源",
+      "subtitle": "",
+      "icon": "plug-zap",
+      "value": "76%",
+      "progress": 0.76,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 0
+    },
+    {
+      "id": "osd/battery",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "电量低",
+      "subtitle": "",
+      "icon": "battery-low",
+      "value": "9%",
+      "progress": 0.09,
+      "active": false,
+      "urgency": 2,
+      "ageSec": 0
+    },
+    {
+      "id": "osd/bt",
+      "provider": "osd",
+      "kind": "osd",
+      "title": "WH-1000XM4 已连接",
+      "subtitle": "蓝牙",
+      "icon": "headphones",
+      "value": "80%",
+      "progress": 0.8,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 0
     }
   ],
   "scenes": [
@@ -1078,6 +1182,59 @@
     },
     {"name": "quota", "cards": ["aiquota/all", "mpris/hxloli_studio", "pxy/proxy"]},
     {"name": "quota-alone", "cards": ["aiquota/all", "pxy/proxy", "webx/services"]},
-    {"name": "quota-none", "cards": ["aiquota/none", "pxy/proxy"]}
+    {"name": "quota-none", "cards": ["aiquota/none", "pxy/proxy"]},
+    {
+      "name": "osd-volume",
+      "cards": [
+        "osd/volume",
+        "mpris/hxloli_studio",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "osd-mute",
+      "cards": [
+        "osd/mute"
+      ]
+    },
+    {
+      "name": "osd-brightness",
+      "cards": [
+        "osd/brightness",
+        "webx/services"
+      ]
+    },
+    {
+      "name": "osd-caps",
+      "cards": [
+        "osd/caps",
+        "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "osd-im",
+      "cards": [
+        "osd/im"
+      ]
+    },
+    {
+      "name": "osd-power",
+      "cards": [
+        "osd/power"
+      ]
+    },
+    {
+      "name": "osd-battery",
+      "cards": [
+        "osd/battery",
+        "mpris/hxloli_studio"
+      ]
+    },
+    {
+      "name": "osd-bt",
+      "cards": [
+        "osd/bt"
+      ]
+    }
   ]
 }

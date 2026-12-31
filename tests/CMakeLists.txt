@@ -128,3 +128,5 @@ target_compile_definitions(tst_front_apps PRIVATE ISLAND_QML_IMPORT="${CMAKE_CUR
 # AI quota: Claude Code statusline / Codex rollout fixtures parsed, the card and pill rule, file changes wake it
 island_test(tst_aiquota)
 target_compile_definitions(tst_aiquota PRIVATE AIQUOTA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/aiquota")
+# system notices: event -> card, the sources' change detection, the card leaving by itself
+island_test(tst_osd)

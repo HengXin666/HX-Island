@@ -121,7 +121,17 @@ Rectangle {
         { scene: "idle", state: "drop", h: 150, name: "drop-shelf" },
         { scene: "quota-alone", state: "compact", h: 130, name: "compact-quota" },
         { scene: "quota", state: "expanded", page: "aiquota/all", h: 420, name: "expanded-quota" },
-        { scene: "quota-none", state: "expanded", page: "aiquota/none", h: 300, name: "expanded-quota-local" }
+        { scene: "quota-none", state: "expanded", page: "aiquota/none", h: 300, name: "expanded-quota-local" },
+        // system notices over the pill (osd provider): each a moment, then the pill is back to what it showed
+        { scene: "osd-volume", state: "compact", h: 130, name: "osd-volume" },
+        { scene: "osd-mute", state: "compact", h: 130, name: "osd-mute" },
+        { scene: "osd-brightness", state: "compact", h: 130, name: "osd-brightness" },
+        { scene: "osd-caps", state: "compact", h: 130, name: "osd-caps" },
+        { scene: "osd-im", state: "compact", h: 130, name: "osd-im" },
+        { scene: "osd-power", state: "compact", h: 130, name: "osd-power" },
+        { scene: "osd-battery", state: "compact", h: 130, name: "osd-battery" },
+        { scene: "osd-bt", state: "compact", h: 130, name: "osd-bt" },
+        { scene: "osd-volume", state: "compact", h: 130, name: "light-osd-volume", light: true }
     ]
 
     function shotList() {

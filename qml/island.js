@@ -1,12 +1,14 @@
 // island.js: how a card maps onto the island (which page and compact elements it uses), shared by the views.
 .pragma library
 
-// media | voice | proxy | approval | reminder | progress | agenda | weather | notify | otp | shelf | clip | quota | stat
+// media | voice | proxy | approval | reminder | progress | agenda | weather | notify | otp | shelf | clip | quota | osd | stat
 function template(c) {
     if (!c)
         return ""
     if (c.kind === "quota")
         return "quota" // AI usage windows (aiquota provider): QuotaPage, on the pill only while urgency >= 1
+    if (c.kind === "osd")
+        return "osd" // a system notice (volume, a lock key, power): shown over the pill for a moment, never a page
     if (c.provider === "voice" || c.kind === "voice")
         return "voice"
     if (c.kind === "toggle")
@@ -61,7 +63,8 @@ const providerGlyph = {
     "voice": "hx:mic",
     "weather": "cloud",
     "shelf": "package",
-    "clip": "clipboard"
+    "clip": "clipboard",
+    "osd": "sliders-horizontal"
 }
 
 function fallback(c) {
@@ -126,6 +129,7 @@ function liveLabel(c) {
     case "otp": return "验证码 " + maskOtp(c.value)
     case "notify": return c.title || "通知" // the count is the trailing part
     case "shelf": return c.title || "置物架"
+    case "osd": return c.title || ""
     default: return c.value || c.title || ""
     }
 }
@@ -134,6 +138,14 @@ function liveLabel(c) {
 function maskOtp(code) {
     const s = String(code || "")
     return s.length <= 2 ? "•".repeat(s.length) : s[0] + "•".repeat(s.length - 2) + s[s.length - 1]
+}
+
+// the system notice to show in the pill right now (the osd provider keeps one card, gone after a moment), or null
+function notice(cards) {
+    for (let i = 0; i < cards.length; ++i)
+        if (template(cards[i]) === "osd")
+            return cards[i]
+    return null
 }
 
 // the pill's default priority (= islandcore Config::defaultCompact(), config.json "compact")
@@ -177,6 +189,8 @@ function liveRank(c, kinds, front) {
     if (!c || inFront(c, front))
         return -1
     const t = template(c)
+    if (t === "osd")
+        return -1 // IslandSurface lays it over the pill (notice()); it never takes the pill or a page from the user
     const i = (kinds && kinds.length !== undefined ? kinds : compactDefault).indexOf(t)
     if (i < 0)
         return -1
