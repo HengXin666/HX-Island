@@ -1019,6 +1019,28 @@
       "active": true,
       "urgency": 1,
       "ageSec": 0
+    },
+    {
+      "id": "mpris/hxloli_studio.long",
+      "provider": "mpris",
+      "kind": "media",
+      "title": "君の知らない物語 (TV Size) 〜化物語 ED テーマ〜 特别加长版本歌名用来测试截断一二三四五六七八九十",
+      "subtitle": "supercell, やなぎなぎ, ryo 与一位名字非常非常长的客座歌手和他的乐队 · HXLoLi Studio",
+      "icon": "music",
+      "progress": 0.07,
+      "positionMs": 21000,
+      "durationMs": 5999000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 40,
+      "actions": [
+        {"id": "prev", "label": "上一首", "icon": "skip-back", "style": "plain"},
+        {"id": "play-pause", "label": "暂停", "icon": "pause", "style": "primary"},
+        {"id": "next", "label": "下一首", "icon": "skip-forward", "style": "plain"},
+        {"id": "lyrics-on", "label": "桌面歌词", "icon": "captions", "style": "plain"}
+      ],
+      "openApp": "~/Apps/HXLoLi_Studio.AppImage"
     }
   ],
   "scenes": [
@@ -1235,6 +1257,7 @@
       "cards": [
         "osd/bt"
       ]
-    }
+    },
+    {"name": "media-long", "cards": ["mpris/hxloli_studio.long"]}
   ]
 }
