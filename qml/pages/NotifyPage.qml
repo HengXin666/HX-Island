@@ -10,7 +10,7 @@ import QtQuick
 import QtQuick.Layouts
 import HxUi
 
-ColumnLayout {
+RowLayout {
     id: root
     property var card
     property QtObject hub
@@ -19,7 +19,20 @@ ColumnLayout {
     readonly property int shownApps: 2
     readonly property int shownRows: bodyHidden ? 2 : 1
     readonly property var rest: groups.slice(shownApps)
-    spacing: Theme.space2
+    readonly property real unreadW: 40.0    // daozai src/app.rs:239 UNREAD_W
+    readonly property real unreadGap: 8.0   // daozai src/app.rs:240 UNREAD_GAP
+    readonly property real unreadSlot: 36.0 // daozai src/app.rs:241 UNREAD_SLOT
+    // one entry per account, numbered when one app has several (daozai src/app.rs unread_tag)
+    readonly property var accounts: {
+        const out = []
+        for (const g of groups) {
+            const n = Math.max(1, Math.min(g.accounts ? g.accounts.length : 1, 9))
+            for (let k = 0; k < n; ++k)
+                out.push({ g: g, tag: n > 1 ? String(k + 1) : "" })
+        }
+        return out
+    }
+    spacing: unreadGap
 
     // "刚刚", "12 分钟前", "09:41" today, "昨天", "1月4日"
     function ago(at) {
@@ -44,6 +57,10 @@ ColumnLayout {
     }
     function open(g) { root.hub.activate(root.card.id, "open:" + g.app) }
 
+  ColumnLayout {
+    Layout.fillWidth: true
+    Layout.alignment: Qt.AlignTop
+    spacing: Theme.space2
     PageHeader {
         Layout.fillWidth: true
         icon: "inbox"
@@ -191,5 +208,50 @@ ColumnLayout {
         Layout.fillWidth: true
         actions: root.card.actions || []
         onTriggered: id => root.hub.activate(root.card.id, id)
+    }
+  }
+
+    Rectangle { // 展开：贴在面板外侧、顶端对齐的竖向胶囊；一个是圆，两个是短胶囊，三个及以上与面板等高
+        id: capsule
+        objectName: "unreadCapsule"
+        visible: root.accounts.length > 0
+        Layout.alignment: Qt.AlignTop
+        Layout.preferredWidth: root.unreadW
+        Layout.preferredHeight: root.accounts.length >= 3 ? Math.max(root.height, 4 + root.unreadSlot * 3)
+                                                         : 4 + root.unreadSlot * root.accounts.length
+        radius: root.unreadW / 2
+        color: "#000000"
+        clip: true
+        Flickable {
+            anchors.fill: parent
+            anchors.topMargin: 2
+            anchors.bottomMargin: 2
+            contentHeight: root.unreadSlot * root.accounts.length
+            interactive: contentHeight > height
+            Column {
+                Repeater {
+                    model: root.accounts
+                    Item {
+                        required property var modelData
+                        width: root.unreadW
+                        height: root.unreadSlot
+                        CardIcon {
+                            anchors.centerIn: parent
+                            icon: root.appIcon(modelData.g, "bell")
+                            size: 20
+                            radius: 5
+                        }
+                        UnreadBadge { // dot at (x+10, cy-9), account chip at (x+10, cy+8.5)
+                            x: parent.width / 2 + 10 - dotR
+                            y: parent.height / 2 - 9 - dotR
+                            count: 1
+                            tag: modelData.tag
+                        }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: root.open(modelData.g) }
+                    }
+                }
+            }
+        }
     }
 }
