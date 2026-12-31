@@ -27,6 +27,7 @@
 #include "core/bootstrap.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
+#include "ui/swap_check.h"
 #include "ui/todo_cli.h"
 #include "ui/tray_cli.h"
 #include "ui/tray_icon_provider.h"
@@ -189,6 +190,11 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/IslandUi/assets/hx-island.png")));
     QGuiApplication::setQuitOnLastWindowClosed(false);
     const AppOptions opt = parseOptions(app.arguments());
+#ifdef ISLAND_REAL_HUB
+    if (opt.fixtures.isEmpty() && !opt.shooting())
+        if (const auto rc = guardSwapStartup())
+            return *rc;
+#endif
     if (opt.noLayerShell)
         disableLayerShell();
 
@@ -224,6 +230,10 @@ int main(int argc, char *argv[]) {
     props.insert(QStringLiteral("controller"), QVariant::fromValue<QObject *>(&reminder));
     ScreenManager screens(&engine, props, &reminder, cfg);
     screens.start();
+#ifdef ISLAND_REAL_HUB
+    if (opt.fixtures.isEmpty())
+        QTimer::singleShot(0, &app, confirmSwapOnBus);
+#endif
     if (fixtures && !opt.fixtures.isEmpty() && opt.reportMemorySec < 0) {
         fixtures->setLiveLevel(true);
         QTimer::singleShot(1500, fixtures, &FixtureHub::fireInterrupt); // the scene's urgency-3 card, if any

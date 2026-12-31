@@ -3,12 +3,11 @@
 #include <QDBusConnection>
 #include <QDesktopServices>
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QMimeDatabase>
-#include <QSaveFile>
 
 #include "../core/icons.h"
+#include "../core/state_json.h"
 
 #include <algorithm>
 
@@ -60,24 +59,12 @@ ShelfProvider::ShelfProvider(const Config &cfg, QObject *parent)
 ShelfProvider::ShelfProvider(QString file, QObject *parent) : Provider(parent), m_file(std::move(file)) { load(); }
 
 void ShelfProvider::load() {
-    QFile f(m_file);
-    if (f.open(QIODevice::ReadOnly))
-        m_items = parseShelf(f.readAll());
+    m_items = parseShelf(readState(m_file, kShelfVersion, kShelfKeys, "shelf").data);
     m_updatedAt = m_items.isEmpty() ? 0 : m_items.first().addedAt;
     restat();
 }
 
-void ShelfProvider::save() const {
-    QDir().mkpath(QFileInfo(m_file).absolutePath());
-    QSaveFile f(m_file);
-    if (!f.open(QIODevice::WriteOnly)) {
-        qWarning("[shelf] cannot write %s", qPrintable(m_file));
-        return;
-    }
-    f.write(serializeShelf(m_items));
-    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    f.commit();
-}
+void ShelfProvider::save() const { writeState(m_file, kShelfVersion, kShelfKeys, serializeShelf(m_items), "shelf"); }
 
 bool ShelfProvider::restat() {
     QHash<QString, bool> next;

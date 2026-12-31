@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds dist/HX-Island-<version>-<arch>.AppImage and dist/SHA256SUMS: hx-island (Release, real hub) linked against
+# Builds dist/HX-Island-<version>-<arch>.AppImage, dist/hx-appimage-install.sh (HX-UI-Qt's) and dist/SHA256SUMS:
+# hx-island (Release, real hub) linked against
 # LayerShellQt 6.6 built from source for the bundled Qt (>= 6.10) (packaging/build-layershellqt.sh), Qt deployed by linuxdeploy +
 # linuxdeploy-plugin-qt (Quick, QuickControls2 Basic, DBus, Network, wayland/xcb/offscreen platforms), the wayland
 # shell integrations (xdg-shell and LayerShellQt's layer-shell) copied by hand, packed by appimagetool. The song bars
@@ -187,12 +188,13 @@ main() {
     DESTDIR="${APPDIR}" cmake --install "${BUILD_DIR}/qt"
 
     log "linuxdeploy (Qt plugins, QML from qml/ and HX-UI-Qt)"
-    local platforms="" hxui_qml
+    local platforms="" hxui_src hxui_qml
     # Qt 6.10 merged wayland-egl and wayland-generic into libqwayland.so
     for p in libqwayland.so libqwayland-egl.so libqwayland-generic.so libqxcb.so libqoffscreen.so; do
         [[ -f "${plugdir}/platforms/${p}" ]] && platforms="${platforms:+${platforms};}${p}"
     done
-    hxui_qml="${FETCHCONTENT_SOURCE_DIR_HXUIQT:-${BUILD_DIR}/qt/_deps/hxuiqt-src}/src/qml"
+    hxui_src="${FETCHCONTENT_SOURCE_DIR_HXUIQT:-${BUILD_DIR}/qt/_deps/hxuiqt-src}"
+    hxui_qml="${hxui_src}/src/qml"
     (
         cd "${BUILD_DIR}"
         export APPIMAGE_EXTRACT_AND_RUN=1 # CI runners have no FUSE
@@ -226,7 +228,9 @@ main() {
     log "appimagetool -> ${OUTPUT_NAME}"
     APPIMAGE_EXTRACT_AND_RUN=1 ARCH="${ARCH}" "${ait}" --no-appstream "${APPDIR}" "${BUILD_DIR}/${OUTPUT_NAME}"
     mv -f "${BUILD_DIR}/${OUTPUT_NAME}" "${DIST_DIR}/${OUTPUT_NAME}"
-    (cd "${DIST_DIR}" && sha256sum "${OUTPUT_NAME}" > SHA256SUMS)
+    # the release ships HX-UI-Qt's install script next to the AppImage; packaging/install-appimage.sh runs it
+    install -m 0755 "${hxui_src}/packaging/hx-appimage-install.sh" "${DIST_DIR}/hx-appimage-install.sh"
+    (cd "${DIST_DIR}" && sha256sum "${OUTPUT_NAME}" hx-appimage-install.sh > SHA256SUMS)
     log "done: ${DIST_DIR}/${OUTPUT_NAME}"
     cat "${DIST_DIR}/SHA256SUMS"
 }

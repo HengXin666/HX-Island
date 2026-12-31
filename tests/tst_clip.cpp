@@ -1,5 +1,6 @@
 // clip: Klipper's history as the page lists it, pins kept by the island, password copies never listed
 #include <QDBusMessage>
+#include <QJsonDocument>
 #include <QMimeData>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -80,8 +81,8 @@ private slots:
     void pinsRoundTrip() {
         const QStringList pins{"多行\n文本", "b"};
         QCOMPARE(parsePins(serializePins(pins)), pins);
-        QCOMPARE(parsePins(R"({"pins":["a","a"," ",3]})"), QStringList({"a"}));
-        QVERIFY(parsePins("[").isEmpty());
+        QCOMPARE(parsePins(QJsonDocument::fromJson(R"({"pins":["a","a"," ",3]})").object()), QStringList({"a"}));
+        QVERIFY(parsePins({}).isEmpty());
     }
 
     void copyAsksKlipper() {

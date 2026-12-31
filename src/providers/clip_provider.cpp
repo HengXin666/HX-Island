@@ -4,13 +4,10 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusServiceWatcher>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
 #include <QGuiApplication>
-#include <QSaveFile>
 
 #include "../core/icons.h"
+#include "../core/state_json.h"
 
 namespace island {
 
@@ -30,9 +27,7 @@ ClipProvider::ClipProvider(const Config &cfg, QObject *parent)
 
 ClipProvider::ClipProvider(QString pinsFile, int limit, QDBusConnection bus, QObject *parent)
     : Provider(parent), m_pinsFile(std::move(pinsFile)), m_limit(limit), m_bus(std::move(bus)) {
-    QFile f(m_pinsFile);
-    if (f.open(QIODevice::ReadOnly))
-        m_pins = parsePins(f.readAll());
+    m_pins = parsePins(readState(m_pinsFile, kPinsVersion, kPinsKeys, "clip").data);
     if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
         // a second guard next to Klipper's own: a copy the island sees marked secret never lists
         QClipboard *cb = app->clipboard();
@@ -120,15 +115,7 @@ void ClipProvider::markSecret(const QString &text) {
 }
 
 void ClipProvider::savePins() const {
-    QDir().mkpath(QFileInfo(m_pinsFile).absolutePath());
-    QSaveFile f(m_pinsFile);
-    if (!f.open(QIODevice::WriteOnly)) {
-        qWarning("[clip] cannot write %s", qPrintable(m_pinsFile));
-        return;
-    }
-    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner); // pinned texts can be private
-    f.write(serializePins(m_pins));
-    f.commit();
+    writeState(m_pinsFile, kPinsVersion, kPinsKeys, serializePins(m_pins), "clip");
 }
 
 QString ClipProvider::textOf(const QString &key) const {
