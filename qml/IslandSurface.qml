@@ -298,6 +298,38 @@ Item {
         TapHandler { onTapped: root.expandTo(root.second ? root.second.id : "") }
     }
 
+    // 刘海 shoulders: the notch's top corners flare outward (concave), FLARE × FLARE_H, lerped collapsed 5 × 8 →
+    // expanded 17.6 × 16 by the open progress (daozai src/app.rs:68-69, 4056-4066, src/shape.rs:63-94)
+    readonly property real flareP: Math.max(0, Math.min(1, (shell.height - Dz.BAR_H) / Math.max(1, Dz.PH - Dz.BAR_H)))
+    readonly property real flareW: 5 + (Dz.FLARE - 5) * flareP
+    readonly property real flareH: 8 + (Dz.FLARE_H - 8) * flareP
+    Repeater {
+        model: root.pad === 0 ? [-1, 1] : []
+        Canvas {
+            required property int modelData
+            z: shell.z
+            visible: shell.visible
+            opacity: shell.opacity
+            width: Math.ceil(root.flareW) + 1; height: Math.ceil(root.flareH)
+            x: modelData < 0 ? shell.x - root.flareW : shell.x + shell.width - 1
+            y: shell.y
+            readonly property real fw: root.flareW
+            readonly property real fh: root.flareH
+            onFwChanged: requestPaint()
+            onFhChanged: requestPaint()
+            onPaint: {
+                const g = getContext("2d"); g.reset()
+                g.fillStyle = String(shell.fill)
+                g.beginPath()
+                if (modelData < 0) { // outer top point (0,0) → panel wall (fw, fh)
+                    g.moveTo(0, 0); g.lineTo(fw + 1, 0); g.lineTo(fw + 1, fh); g.lineTo(fw, fh); g.quadraticCurveTo(fw, 0, 0, 0)
+                } else {
+                    g.moveTo(fw + 1, 0); g.lineTo(0, 0); g.lineTo(0, fh); g.lineTo(1, fh); g.quadraticCurveTo(1, 0, fw + 1, 0)
+                }
+                g.closePath(); g.fill()
+            }
+        }
+    }
     IslandShape {
         id: shell
         objectName: "islandShell" // HX_ISLAND_FRAMELOG reads its size per frame (surface_window.cpp)
