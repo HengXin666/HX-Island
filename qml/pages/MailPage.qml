@@ -61,7 +61,7 @@ Item {
         x: 42; y: 60 - 13
         spacing: 4
         Text { text: "还没有邮箱"; color: "#ffffff"; font.pixelSize: 13; font.bold: true }
-        Text { text: "收到的邮件和验证码会出现在这里"; color: root.cGray; font.pixelSize: 10.5 }
+        Text { text: "收到的邮件和验证码会出现在这里"; color: root.cGray; font.pointSize: 10.5 * 0.75 }
     }
 
     // ── code card (36,36,140,86) r11 ───────────────────────────────────────────
@@ -71,11 +71,11 @@ Item {
         visible: !root.reading && (root.otpCard || root.groups.length > 0)
         x: 36; y: 36; width: 140; height: 86; radius: 11
         color: root.cCard
-        Text { x: 10; y: 51 - 36 - 10; text: "验证码"; color: root.cGray; font.pixelSize: 10.5 }
+        Text { x: 10; y: 51 - 36 - 10; text: "验证码"; color: root.cGray; font.pointSize: 10.5 * 0.75 }
         Text {
             x: 70; width: 60; y: 51 - 36 - 10; horizontalAlignment: Text.AlignRight
             text: root.otpCard ? (root.otpCard.title || "") : ""; elide: Text.ElideRight
-            color: root.cGray; font.pixelSize: 10.5
+            color: root.cGray; font.pointSize: 10.5 * 0.75
         }
         Text {
             objectName: "otpCode"
@@ -88,18 +88,18 @@ Item {
         Text {
             x: 10; width: 120; y: 91 - 36 - 10
             text: root.otpCard ? (root.otpCard.subtitle || "") : "暂无验证码"; elide: Text.ElideRight
-            color: Qt.rgba(190 / 255, 190 / 255, 190 / 255, 1); font.pixelSize: 10.5
+            color: Qt.rgba(190 / 255, 190 / 255, 190 / 255, 1); font.pointSize: 10.5 * 0.75
         }
         Text {
             x: 10; y: 108 - 36 - 10
             text: root.copied ? "已复制" : root.codeHidden ? "已隐藏 · 点击查看"
                   : root.secondsLeft > 0 ? "点击复制 · " + root.secondsLeft + "s" : "点击复制"
-            color: root.cGray; font.pixelSize: 10.5; font.features: { "tnum": 1 }
+            color: root.cGray; font.pointSize: 10.5 * 0.75; font.features: { "tnum": 1 }
         }
         Text {
             x: 70; width: 60; y: 108 - 36 - 10; horizontalAlignment: Text.AlignRight
             text: root.otpCard ? root.hm(root.otpCard.updatedAt) : ""
-            color: root.cGray; font.pixelSize: 10.5
+            color: root.cGray; font.pointSize: 10.5 * 0.75
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler {
@@ -144,7 +144,7 @@ Item {
                     }
                     Text {
                         x: parent.width - implicitWidth; y: 3
-                        text: root.hm(modelData.at); color: root.cGray; font.pixelSize: 9.5
+                        text: root.hm(modelData.at); color: root.cGray; font.pointSize: 9.5 * 0.75
                     }
                     Text {
                         x: 12; width: parent.width - 12; y: 13
@@ -188,20 +188,20 @@ Item {
             Text {
                 id: bodyText; width: parent.width
                 text: root.reading ? (root.reading.body || "正文已隐藏") : ""
-                color: Qt.rgba(1, 1, 1, 0.85); font.pixelSize: 11.5; wrapMode: Text.Wrap; lineHeight: 1.4
+                color: Qt.rgba(1, 1, 1, 0.85); font.pointSize: 11.5 * 0.75; wrapMode: Text.Wrap; lineHeight: 1.4
             }
         }
         Rectangle { x: 14; y: parent.height - 30; width: parent.width - 28; height: 1; color: Qt.rgba(1, 1, 1, 0.08) }
         Text {
             x: 14; y: parent.height - 24
             text: root.codeHidden ? "验证码已隐藏（不代表失效）" : "验证码已显示"
-            color: root.cGray; font.pixelSize: 10.5
+            color: root.cGray; font.pointSize: 10.5 * 0.75
         }
         Text {
             visible: root.secondsLeft > 0 || root.codeHidden
             x: parent.width - 14 - implicitWidth; y: parent.height - 24
             text: root.codeHidden ? "查看 " + root.hideSec + " 秒" : root.secondsLeft + " 秒后隐藏"
-            color: root.cBlue; font.pixelSize: 10.5
+            color: root.cBlue; font.pointSize: 10.5 * 0.75
             TapHandler { onTapped: { root.revealed = true } }
         }
     }
