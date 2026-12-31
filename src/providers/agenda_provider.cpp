@@ -7,7 +7,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
 #include <QProcess>
 #include <QSaveFile>
 
@@ -24,6 +23,9 @@ const QString kTodo = QStringLiteral("todo:");
 const QString kEvent = QStringLiteral("event:");
 const QString kFocus = QStringLiteral("focus:");
 const QString kWater = QStringLiteral("water");
+// agenda.json: the focus session and the day's water, {"version": kStateVersion, ...}
+constexpr int kStateVersion = 1;
+const QStringList kStateKeys{QStringLiteral("focus"), QStringLiteral("water"), QStringLiteral("waterRangAt")};
 
 QByteArray readAll(const QString &path) {
     QFile f(path);
@@ -158,7 +160,7 @@ void AgendaProvider::readCalendars() {
 }
 
 void AgendaProvider::readState() {
-    const QJsonObject o = QJsonDocument::fromJson(readAll(m_stateFile)).object();
+    const QJsonObject o = island::readState(m_stateFile, kStateVersion, kStateKeys, "agenda").data;
     m_focus = Focus::fromJson(o.value(QLatin1String("focus")).toObject(), m_focus.workMin, m_focus.breakMin);
     m_water.readState(o.value(QLatin1String("water")).toObject());
     m_waterRangAt = o.value(QLatin1String("waterRangAt")).toInteger(-1);
@@ -168,7 +170,7 @@ void AgendaProvider::writeState() const {
     const QJsonObject o{{QStringLiteral("focus"), m_focus.toJson()},
                         {QStringLiteral("water"), m_water.stateJson()},
                         {QStringLiteral("waterRangAt"), m_waterRangAt}};
-    writeAll(m_stateFile, QJsonDocument(o).toJson());
+    island::writeState(m_stateFile, kStateVersion, kStateKeys, o, "agenda");
 }
 
 // the todos' folder (QSaveFile replaces the file, which drops a file watch) and every calendar file and folder
