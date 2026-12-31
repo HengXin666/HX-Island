@@ -132,8 +132,8 @@ Rectangle {
         { scene: "osd-battery", state: "compact", h: 130, name: "osd-battery" },
         { scene: "osd-bt", state: "compact", h: 130, name: "osd-bt" },
         { scene: "osd-volume", state: "compact", h: 130, name: "light-osd-volume", light: true },
-        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover", hover: "t17" },
-        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover-initial", hover: "t16" }
+        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover", hover: "t16" },
+        { scene: "media", state: "expanded", page: "tray", h: 420, name: "tray-hover-initial", hover: "t15" }
     ]
 
     function shotList() {
