@@ -97,6 +97,7 @@ QList<Card> NetProvider::cards() const {
     c.subtitle = m_names.join(QStringLiteral(" · "));
     c.icon = icon::net;
     c.value = QStringLiteral("↑%1  ↓%2").arg(formatRate(m_up), formatRate(m_down));
+    c.detail = {{QStringLiteral("up"), formatRate(m_up)}, {QStringLiteral("down"), formatRate(m_down)}};
     c.updatedAt = m_updatedAt;
     return {c};
 }

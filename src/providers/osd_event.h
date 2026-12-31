@@ -31,6 +31,8 @@ QString osdSetting(OsdKind kind);
 // how long the card stays: base for the quick ones (volume, brightness, locks, input method), twice that for power
 // and Bluetooth, which carry a name and a level to read
 int osdLingerMs(OsdKind kind, int baseMs);
+// the letter box an input method shows in the notice: 中 / EN / あ / 한, else the first letters of its name
+QString imBadge(const QString &uniqueName, const QString &name);
 Card osdCard(const OsdEvent &e, qint64 now);
 
 // pactl subscribe prints one line per event: "Event 'change' on sink #56", "Event 'change' on server #-1"

@@ -152,7 +152,26 @@ Rectangle {
         { scene: "frame-long-job", state: "compact", h: 130, name: "frame-pill-long-job" },
         { scene: "frame-many", state: "expanded", page: "notify/inbox", h: 420, name: "frame-many-tall" },
         { scene: "frame-many", state: "expanded", page: "webx/frame-stat-long", h: 420, name: "frame-many-long" },
-        { scene: "frame-long-media", state: "expanded", page: "mpris/frame_long", h: 420, name: "frame-media-long" }
+        { scene: "frame-long-media", state: "expanded", page: "mpris/frame_long", h: 420, name: "frame-media-long" },
+        // system notices and status pages under long names and edge values (restyle lane r-osd)
+        { scene: "osd-im-long", state: "compact", h: 130, name: "osd-im-long" },
+        { scene: "osd-im-en", state: "compact", h: 130, name: "osd-im-en" },
+        { scene: "osd-bt-long", state: "compact", h: 130, name: "osd-bt-long" },
+        { scene: "osd-bt-off", state: "compact", h: 130, name: "osd-bt-off" },
+        { scene: "osd-bt-low", state: "compact", h: 130, name: "osd-bt-low" },
+        { scene: "osd-volume-max", state: "compact", h: 130, name: "osd-volume-max" },
+        { scene: "osd-brightness-zero", state: "compact", h: 130, name: "osd-brightness-zero" },
+        { scene: "osd-power-full", state: "compact", h: 130, name: "osd-power-full" },
+        { scene: "osd-battery-zero", state: "compact", h: 130, name: "osd-battery-zero" },
+        { scene: "osd-num-off", state: "compact", h: 130, name: "osd-num-off" },
+        { scene: "tabs", state: "expanded", page: "top/top", h: 300, name: "tabs-top" },
+        { scene: "perf-full", state: "expanded", page: "top/full", h: 330, name: "expanded-perf-full" },
+        { scene: "perf-full", state: "expanded", page: "net/busy", h: 300, name: "expanded-net-busy" },
+        { scene: "perf-full", state: "expanded", page: "pxy/proxy-long", h: 330, name: "expanded-proxy-long" },
+        { scene: "backup-long", state: "compact", h: 130, name: "compact-backup-long" },
+        { scene: "backup-long", state: "expanded", page: "hako/capture-long", h: 300, name: "expanded-backup-long" },
+        { scene: "approval-long", state: "focus", h: 520, name: "approval-long" },
+        { scene: "voice-long", state: "expanded", h: 360, name: "expanded-voice-long" }
     ]
 
     function shotList() {

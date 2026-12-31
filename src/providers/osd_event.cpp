@@ -6,6 +6,8 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 
+using namespace Qt::StringLiterals;
+
 namespace island {
 
 namespace {
@@ -70,6 +72,29 @@ QString bluezGlyph(const QString &icon, bool connected) {
     return QStringLiteral("bluetooth-connected");
 }
 
+QString imBadge(const QString &uniqueName, const QString &name) {
+    // fcitx5 unique names: "keyboard-us", "keyboard-de-neo", "pinyin", "rime", "mozc", "hangul", ...
+    if (uniqueName.startsWith(QLatin1String("keyboard-"))) {
+        const QString layout = uniqueName.mid(9).section(QLatin1Char('-'), 0, 0);
+        return layout == QLatin1String("us") || layout == QLatin1String("gb") ? QStringLiteral("EN")
+                                                                              : layout.left(2).toUpper();
+    }
+    static const QStringList japanese = {u"mozc"_s, u"anthy"_s, u"skk"_s, u"kkc"_s};
+    static const QStringList korean = {u"hangul"_s};
+    if (japanese.contains(uniqueName))
+        return QStringLiteral("あ");
+    if (korean.contains(uniqueName))
+        return QStringLiteral("한");
+    for (const QChar ch : name)
+        if (ch.script() == QChar::Script_Han)
+            return QStringLiteral("中");
+    static const QStringList chinese = {u"pinyin"_s, u"shuangpin"_s, u"rime"_s, u"wbx"_s, u"zhuyin"_s, u"chewing"_s};
+    if (chinese.contains(uniqueName))
+        return QStringLiteral("中");
+    const QString letters = (name.isEmpty() ? uniqueName : name).left(2);
+    return letters.isEmpty() ? QStringLiteral("Aa") : letters;
+}
+
 Card osdCard(const OsdEvent &e, qint64 now) {
     Card c;
     c.id = QString::fromLatin1(kOsdCardId);
@@ -84,27 +109,32 @@ Card osdCard(const OsdEvent &e, qint64 now) {
         c.icon = volumeGlyph(e.percent, e.on);
         c.value = e.on ? QString() : pct(e.percent);
         c.progress = e.on ? 0.0 : fraction(e.percent);
+        c.detail = {{u"osd"_s, e.on ? u"mute"_s : u"volume"_s}};
         break;
     case OsdKind::Brightness:
         c.title = QStringLiteral("亮度");
         c.icon = e.percent >= 0 && e.percent < 50 ? QStringLiteral("sun-dim") : QStringLiteral("sun");
         c.value = pct(e.percent);
         c.progress = fraction(e.percent);
+        c.detail = {{u"osd"_s, u"brightness"_s}};
         break;
     case OsdKind::CapsLock:
         c.title = e.on ? QStringLiteral("大写锁定已开") : QStringLiteral("大写锁定已关");
         c.icon = e.on ? QStringLiteral("arrow-big-up-dash") : QStringLiteral("arrow-big-up");
         c.active = e.on;
+        c.detail = {{u"osd"_s, u"lock"_s}, {u"name"_s, u"大写锁定"_s}};
         break;
     case OsdKind::NumLock:
         c.title = e.on ? QStringLiteral("数字锁定已开") : QStringLiteral("数字锁定已关");
         c.icon = QStringLiteral("hash");
         c.active = e.on;
+        c.detail = {{u"osd"_s, u"lock"_s}, {u"name"_s, u"数字锁定"_s}};
         break;
     case OsdKind::InputMethod:
         c.title = e.name;
         c.subtitle = QStringLiteral("输入法");
         c.icon = e.icon.startsWith(QLatin1String("keyboard-")) ? QStringLiteral("keyboard") : QStringLiteral("languages");
+        c.detail = {{u"osd"_s, u"im"_s}, {u"badge"_s, imBadge(e.icon, e.name)}};
         break;
     case OsdKind::Power:
         c.title = e.on ? QStringLiteral("已接通电源") : QStringLiteral("正在使用电池");
@@ -112,6 +142,7 @@ Card osdCard(const OsdEvent &e, qint64 now) {
         c.value = pct(e.percent);
         c.progress = fraction(e.percent);
         c.active = e.on;
+        c.detail = {{u"osd"_s, u"power"_s}};
         break;
     case OsdKind::LowBattery:
         c.title = e.percent >= 0 && e.percent <= 5 ? QStringLiteral("电量严重不足") : QStringLiteral("电量低");
@@ -119,6 +150,7 @@ Card osdCard(const OsdEvent &e, qint64 now) {
         c.value = pct(e.percent);
         c.progress = fraction(e.percent);
         c.urgency = 2;
+        c.detail = {{u"osd"_s, u"battery"_s}};
         break;
     case OsdKind::Bluetooth:
         c.title = e.name + (e.on ? QStringLiteral(" 已连接") : QStringLiteral(" 已断开"));
@@ -127,6 +159,7 @@ Card osdCard(const OsdEvent &e, qint64 now) {
         c.value = e.on ? pct(e.percent) : QString();
         c.progress = e.on ? fraction(e.percent) : -1.0;
         c.active = e.on;
+        c.detail = {{u"osd"_s, u"bt"_s}, {u"name"_s, e.name}, {u"state"_s, e.on ? u"已连接"_s : u"已断开"_s}};
         break;
     case OsdKind::BluetoothLow:
         c.title = e.name + QStringLiteral(" 电量低");
@@ -135,8 +168,10 @@ Card osdCard(const OsdEvent &e, qint64 now) {
         c.value = pct(e.percent);
         c.progress = fraction(e.percent);
         c.urgency = 2;
+        c.detail = {{u"osd"_s, u"bt"_s}, {u"name"_s, e.name}, {u"state"_s, u"电量低"_s}};
         break;
     }
+    c.detail.insert(u"level"_s, e.percent);
     return c;
 }
 
