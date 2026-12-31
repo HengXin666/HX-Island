@@ -20,9 +20,6 @@ Item {
     readonly property color dzWhite: "#ffffff"            // daozai src/theme.rs:26 WHITE
     readonly property color dzGray: Qt.rgba(178/255, 178/255, 186/255, 1) // daozai src/theme.rs:27 GRAY
     readonly property real dzBody: 11.5                   // daozai src/theme.rs:67 size::BODY
-    readonly property real dzOriginX: 44                  // daozai src/pages.rs:133 cover x
-    readonly property real dzOriginY: 13                  // daozai src/pages.rs:129 art_y (lyrics off)
-    readonly property real dzWidth: 335                   // daozai src/pages.rs:360 lyrics column right edge 379 - 44
     readonly property real dzControlsY: 118               // daozai src/pages.rs:216 transport row centre
 
     readonly property var prev: Island.action(card, "prev")
@@ -41,13 +38,19 @@ Item {
                                        : Math.max(0, card.progress || 0)
 
     // 岛仔 card coordinates -> page coordinates
-    readonly property real ox: Math.max(0, (width - dzWidth) / 2) - dzOriginX
-    readonly property real oy: -dzOriginY
+    readonly property real ox: 0 // page = 岛仔 card, 419 wide (lead's page contract)
+    readonly property real oy: 0
     function px(x) { return ox + x }
     function py(y) { return oy + y }
 
-    implicitWidth: dzWidth
-    implicitHeight: py(dzControlsY) + 13
+    implicitWidth: 419  // daozai bar_layout: expanded card width
+    implicitHeight: 140 // BASELINE §2.1: music page is the 419×140 card
+
+    // top bar contract: 岛仔's music page has no title and no header text buttons (BASELINE §2.1)
+    readonly property string pageTitle: ""
+    readonly property string pageTitleAccent: ""
+    readonly property color pageTitleAccentColor: "transparent"
+    readonly property var headerActions: []
 
     Timer {
         interval: 1000
