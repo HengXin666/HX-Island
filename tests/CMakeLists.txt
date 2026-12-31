@@ -124,3 +124,7 @@ target_link_libraries(tst_front_apps PRIVATE Qt6::Quick)
 hxui_link(tst_front_apps)
 target_compile_definitions(tst_front_apps PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml"
     ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js")
+
+# AI quota: Claude Code statusline / Codex rollout fixtures parsed, the card and pill rule, file changes wake it
+island_test(tst_aiquota)
+target_compile_definitions(tst_aiquota PRIVATE AIQUOTA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/aiquota")

@@ -27,6 +27,8 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/ics_parse.h ${ISLAND_PROVIDERS_DIR}/ics_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/clip_parse.h ${ISLAND_PROVIDERS_DIR}/clip_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/clip_provider.h ${ISLAND_PROVIDERS_DIR}/clip_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/aiquota_parse.h ${ISLAND_PROVIDERS_DIR}/aiquota_parse.cpp
+    ${ISLAND_PROVIDERS_DIR}/aiquota_provider.h ${ISLAND_PROVIDERS_DIR}/aiquota_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp

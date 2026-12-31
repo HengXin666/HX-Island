@@ -54,7 +54,8 @@ struct Card {
     // today and the days ahead; contract.md), display only; empty = none
     QVariantMap detail;
     // a list page's rows, each a map the provider documents (docs/providers.md): notify per app {app, name, icon,
-    // unread, rows}; shelf files; clip texts. Display only; empty = none
+    // unread, rows}; shelf files; clip texts; quota one per AI service (aiquota_parse.h QuotaSource::toVariantMap:
+    // name, windows, plan, balance, note, alert). Display only; empty = none
     QVariantList items;
 
     bool operator==(const Card &) const = default;

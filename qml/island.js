@@ -1,10 +1,12 @@
 // island.js: how a card maps onto the island (which page and compact elements it uses), shared by the views.
 .pragma library
 
-// media | voice | proxy | approval | reminder | progress | agenda | weather | notify | otp | shelf | clip | stat
+// media | voice | proxy | approval | reminder | progress | agenda | weather | notify | otp | shelf | clip | quota | stat
 function template(c) {
     if (!c)
         return ""
+    if (c.kind === "quota")
+        return "quota" // AI usage windows (aiquota provider): QuotaPage, on the pill only while urgency >= 1
     if (c.provider === "voice" || c.kind === "voice")
         return "voice"
     if (c.kind === "toggle")
@@ -43,6 +45,7 @@ function picture(icon) {
 // a name outside HX-UI-Qt's bundled Lucide set). tests/tst_icons.cpp checks every entry is drawable
 const providerGlyph = {
     "agenda": "calendar",
+    "aiquota": "gauge",
     "hako": "hard-drive",
     "mpris": "music",
     "net": "arrow-up-down",
@@ -134,7 +137,7 @@ function maskOtp(code) {
 }
 
 // the pill's default priority (= islandcore Config::defaultCompact(), config.json "compact")
-const compactDefault = ["approval", "otp", "voice", "reminder", "media", "progress", "notify"]
+const compactDefault = ["approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"]
 
 // Where a card ranks in the collapsed pill: its index in `kinds` while it is a live, time-sensitive activity, else -1.
 // approval waiting (urgency >= 2), recording, reminder firing, song playing, job running. Kinds a user adds to

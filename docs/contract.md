@@ -5,7 +5,7 @@
 |---|---|---|
 | id | QString | 全局唯一, `<provider>/<本地 id>` |
 | provider | QString | 适配器 id: mpris, pxy, voice, webx, hako, top, dbus:<name> |
-| kind | QString | 模板: media (音乐), video (视频: 同 media 的页面与收起样式, 胶片图标, 没有氛围光与歌词), toggle, approval, progress, reminder, stat, voice, notify (按应用的未读通知), otp (验证码复制卡), shelf (置物架), clip (剪贴板) |
+| kind | QString | 模板: media (音乐), video (视频: 同 media 的页面与收起样式, 胶片图标, 没有氛围光与歌词), toggle, approval, progress, reminder, stat, voice, notify (按应用的未读通知), otp (验证码复制卡), shelf (置物架), clip (剪贴板), quota (AI 额度) |
 | title / subtitle | QString | 主标题, 副标题 |
 | icon | QString | HX-UI-Qt Icon 名或图片地址 (专辑封面: MPRIS 给的 file:// 或 http(s)://), `app:<主题图标>`, `brand:<HxBrands 标记>`; 可用竖线分隔列后备 |
 | value | QString | 主数值 (如 "↑1.2 MB/s"), 可空 |
@@ -25,7 +25,8 @@
 | items | list<map> | 只在列表页 (shelf, clip): 页面列出的行, 每行的键见 `providers.md` 对应一节; 动作 id 写成 `动词:参数` |
 | requester | map | 只在 approval: 谁在要权限 (HX-ArchGuard 的发起者): `name`, `icon` (file: 图片), `kind` (app / terminal / agent / unit / ssh), `process`, `pid`, `id` (desktop / 包 / 单元 id), `unverified` + `trustNote` (名字可被伪造), `chain` (一行「终端 Konsole › zsh › mkdir」), `nodes` (每节 `label`, `pid`, `cmd`, `cwd`); 只用于显示, provider 已清洗; 空 = 没给, 卡片照旧只看 subtitle |
 | detail | map | 某个 provider 自己那一页的数据, 只用于显示; agenda: `day`, `items` (今天的时间线), `water`, `focus` (见 docs/providers.md); weather: `place`, `failed` (上次读失败; 读取时刻是卡片的 updatedAt), `pill`, `now` {`temp`, `feels`, `humidity`, `wind` (km/h), `windDir` (度), `code` (WMO), `icon`, `text`}, `sunrise` / `sunset` (ms), `days` [{`date` (ms), `max`, `min`, `code`, `icon`, `text`, `rain` (降水概率 %)}]; 空 = 没有 |
-| items | list | 列表页的行, 只用于显示: notify 是每个应用 `{app, name, icon, unread, rows: [{id, summary, body, at}]}`; 空 = 没有 |
+| items | list | 列表页的行, 只用于显示: notify 是每个应用 `{app, name, icon, unread, rows: [{id, summary, body, at}]}`; shelf, clip 见 docs/providers.md; quota 见下一行; 空 = 没有 |
+| items (quota) | list | quota 的 items: 每个 AI 服务一项 (`name`, `plan`, `balance`, `note`, `updatedAt`, `alert`, `alertPct`, `windows`: 每个窗口 `label`, `minutes`, `used` 0..1 或 -1, `resetsAt` epoch ms, `reset`); 空 = 没有 |
 
 media 卡片不逐帧更新位置: 界面自己算 `positionMs + (now - positionAt) * rate`, 只在播放状态, 曲目或 Seeked 变化时收到新行
 
