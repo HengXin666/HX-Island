@@ -171,6 +171,7 @@ Item {
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
                            : root.kind === "agenda" ? agenda
                            : root.kind === "weather" ? weather
+                           : root.kind === "notify" ? notify : root.kind === "otp" ? otp
                            : root.kind !== "" ? stat : null
         }
     }
@@ -199,6 +200,8 @@ Item {
     Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }
     Component { id: agenda; AgendaPage { card: root.card || ({}); hub: root.hub } }
     Component { id: weather; WeatherPage { card: root.card || ({}) } }
+    Component { id: notify; NotifyPage { card: root.card || ({}); hub: root.hub } }
+    Component { id: otp; OtpPage { card: root.card || ({}); hub: root.hub } }
     Component {
         id: approval
         ApprovalPage {

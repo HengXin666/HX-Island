@@ -1,0 +1,231 @@
+// NotifyMonitor: private libdbus connection, BecomeMonitor, and decoding of the few messages it asks for
+#include "notify_monitor.h"
+
+#include <dbus/dbus.h>
+
+namespace island {
+
+namespace {
+
+constexpr const char *kIface = "org.freedesktop.Notifications";
+
+QString str(DBusMessageIter *it) {
+    const char *s = nullptr;
+    dbus_message_iter_get_basic(it, &s);
+    return QString::fromUtf8(s ? s : "");
+}
+
+quint32 u32(DBusMessageIter *it) {
+    dbus_uint32_t v = 0;
+    dbus_message_iter_get_basic(it, &v);
+    return v;
+}
+
+// a hint's value when it is a plain one; image-data and other containers give an invalid QVariant
+QVariant basic(DBusMessageIter *it) {
+    switch (dbus_message_iter_get_arg_type(it)) {
+    case DBUS_TYPE_STRING:
+    case DBUS_TYPE_OBJECT_PATH:
+        return str(it);
+    case DBUS_TYPE_BOOLEAN: {
+        dbus_bool_t b = false;
+        dbus_message_iter_get_basic(it, &b);
+        return bool(b);
+    }
+    case DBUS_TYPE_BYTE: {
+        unsigned char v = 0;
+        dbus_message_iter_get_basic(it, &v);
+        return int(v);
+    }
+    case DBUS_TYPE_INT32: {
+        dbus_int32_t v = 0;
+        dbus_message_iter_get_basic(it, &v);
+        return qlonglong(v);
+    }
+    case DBUS_TYPE_UINT32:
+        return qlonglong(u32(it));
+    case DBUS_TYPE_INT64: {
+        dbus_int64_t v = 0;
+        dbus_message_iter_get_basic(it, &v);
+        return qlonglong(v);
+    }
+    case DBUS_TYPE_UINT64: {
+        dbus_uint64_t v = 0;
+        dbus_message_iter_get_basic(it, &v);
+        return qlonglong(v);
+    }
+    default:
+        return {};
+    }
+}
+
+// Notify(susssasa{sv}i)
+bool decodeNotify(DBusMessage *msg, NotifyCall &call) {
+    if (qstrcmp(dbus_message_get_signature(msg), "susssasa{sv}i") != 0)
+        return false;
+    DBusMessageIter it;
+    dbus_message_iter_init(msg, &it);
+    call.appName = str(&it);
+    dbus_message_iter_next(&it);
+    call.replacesId = u32(&it);
+    dbus_message_iter_next(&it);
+    call.appIcon = str(&it);
+    dbus_message_iter_next(&it);
+    call.summary = str(&it);
+    dbus_message_iter_next(&it);
+    call.body = str(&it);
+    dbus_message_iter_next(&it);
+    DBusMessageIter arr;
+    dbus_message_iter_recurse(&it, &arr);
+    while (dbus_message_iter_get_arg_type(&arr) == DBUS_TYPE_STRING) {
+        call.actions.append(str(&arr));
+        dbus_message_iter_next(&arr);
+    }
+    dbus_message_iter_next(&it);
+    DBusMessageIter dict;
+    dbus_message_iter_recurse(&it, &dict);
+    while (dbus_message_iter_get_arg_type(&dict) == DBUS_TYPE_DICT_ENTRY) {
+        DBusMessageIter entry, value;
+        dbus_message_iter_recurse(&dict, &entry);
+        const QString key = str(&entry);
+        dbus_message_iter_next(&entry);
+        dbus_message_iter_recurse(&entry, &value);
+        const QVariant v = basic(&value);
+        if (v.isValid())
+            call.hints.insert(key, v);
+        dbus_message_iter_next(&dict);
+    }
+    call.sender = QString::fromUtf8(dbus_message_get_sender(msg) ? dbus_message_get_sender(msg) : "");
+    call.serial = dbus_message_get_serial(msg);
+    return true;
+}
+
+} // namespace
+
+NotifyMonitor::NotifyMonitor(const QByteArray &address, const QString &server, QObject *parent)
+    : QObject(parent), m_server(server) {
+    DBusError err;
+    dbus_error_init(&err);
+    DBusConnection *conn = address.isEmpty() ? nullptr : dbus_connection_open_private(address.constData(), &err);
+    if (conn && !dbus_bus_register(conn, &err)) {
+        dbus_connection_close(conn);
+        dbus_connection_unref(conn);
+        conn = nullptr;
+    }
+    if (!conn) {
+        m_error = address.isEmpty() ? QStringLiteral("no session bus") : QString::fromUtf8(err.message);
+        dbus_error_free(&err);
+        return;
+    }
+    dbus_connection_set_exit_on_disconnect(conn, false);
+
+    QList<QByteArray> rules{QByteArrayLiteral("type='method_call',interface='org.freedesktop.Notifications',member='Notify'")};
+    if (!server.isEmpty()) {
+        const QByteArray s = server.toUtf8();
+        rules << "type='method_return',sender='" + s + "'"
+              << "type='signal',sender='" + s + "',interface='org.freedesktop.Notifications',member='NotificationClosed'"
+              << "type='signal',sender='" + s + "',interface='org.freedesktop.Notifications',member='ActionInvoked'";
+    }
+    DBusMessage *call = dbus_message_new_method_call("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                                     "org.freedesktop.DBus.Monitoring", "BecomeMonitor");
+    DBusMessageIter it, arr;
+    dbus_message_iter_init_append(call, &it);
+    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "s", &arr);
+    for (const QByteArray &r : std::as_const(rules)) {
+        const char *p = r.constData();
+        dbus_message_iter_append_basic(&arr, DBUS_TYPE_STRING, &p);
+    }
+    dbus_message_iter_close_container(&it, &arr);
+    const dbus_uint32_t flags = 0;
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &flags);
+    DBusMessage *reply = dbus_connection_send_with_reply_and_block(conn, call, 2000, &err);
+    dbus_message_unref(call);
+    if (!reply) {
+        m_error = QString::fromUtf8(err.message);
+        dbus_error_free(&err);
+        dbus_connection_close(conn);
+        dbus_connection_unref(conn);
+        return;
+    }
+    dbus_message_unref(reply);
+    int fd = -1;
+    if (!dbus_connection_get_unix_fd(conn, &fd) || fd < 0) {
+        m_error = QStringLiteral("no fd for the monitor connection");
+        dbus_connection_close(conn);
+        dbus_connection_unref(conn);
+        return;
+    }
+    m_conn = conn;
+    m_notifier = new QSocketNotifier(fd, QSocketNotifier::Read, this);
+    connect(m_notifier, &QSocketNotifier::activated, this, &NotifyMonitor::onReadable);
+    onReadable(); // what arrived together with the BecomeMonitor reply
+}
+
+NotifyMonitor::~NotifyMonitor() { close(); }
+
+void NotifyMonitor::close() {
+    if (!m_conn)
+        return;
+    delete m_notifier;
+    m_notifier = nullptr;
+    dbus_connection_close(m_conn);
+    dbus_connection_unref(m_conn);
+    m_conn = nullptr;
+}
+
+void NotifyMonitor::onReadable() {
+    if (!m_conn)
+        return;
+    // reads what the socket has without blocking; popping (not dispatching) never makes libdbus answer anything
+    dbus_connection_read_write(m_conn, 0);
+    while (DBusMessage *msg = dbus_connection_pop_message(m_conn)) {
+        handle(msg);
+        dbus_message_unref(msg);
+        if (!m_conn)
+            return;
+    }
+    if (!dbus_connection_get_is_connected(m_conn)) {
+        close();
+        emit lost();
+    }
+}
+
+void NotifyMonitor::handle(DBusMessage *msg) {
+    switch (dbus_message_get_type(msg)) {
+    case DBUS_MESSAGE_TYPE_METHOD_CALL: {
+        NotifyCall call;
+        if (dbus_message_is_method_call(msg, kIface, "Notify") && decodeNotify(msg, call))
+            emit notifyCalled(call);
+        return;
+    }
+    case DBUS_MESSAGE_TYPE_METHOD_RETURN: {
+        if (qstrcmp(dbus_message_get_signature(msg), "u") != 0 || !dbus_message_get_destination(msg))
+            return;
+        DBusMessageIter it;
+        dbus_message_iter_init(msg, &it);
+        emit notifyReplied(QString::fromUtf8(dbus_message_get_destination(msg)), dbus_message_get_reply_serial(msg), u32(&it));
+        return;
+    }
+    case DBUS_MESSAGE_TYPE_SIGNAL: {
+        DBusMessageIter it;
+        if (dbus_message_is_signal(msg, kIface, "NotificationClosed") &&
+            qstrcmp(dbus_message_get_signature(msg), "uu") == 0) {
+            dbus_message_iter_init(msg, &it);
+            const quint32 id = u32(&it);
+            dbus_message_iter_next(&it);
+            emit closed(id, u32(&it));
+        } else if (dbus_message_is_signal(msg, kIface, "ActionInvoked") &&
+                   qstrcmp(dbus_message_get_signature(msg), "us") == 0) {
+            dbus_message_iter_init(msg, &it);
+            const quint32 id = u32(&it);
+            dbus_message_iter_next(&it);
+            emit invoked(id, str(&it));
+        }
+        return;
+    }
+    default:
+        return;
+    }
+}
+
+} // namespace island

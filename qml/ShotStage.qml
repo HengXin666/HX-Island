@@ -110,7 +110,11 @@ Rectangle {
         { scene: "rain", state: "compact", h: 130, name: "compact-rain" },
         { scene: "rain", state: "expanded", page: "weather/rain", h: 330, name: "expanded-rain" },
         { scene: "weather", state: "hint", h: 130, name: "hint-weather" },
-        { scene: "weather", state: "expanded", page: "weather/now", h: 360, name: "light-expanded-weather", light: true }
+        { scene: "weather", state: "expanded", page: "weather/now", h: 360, name: "light-expanded-weather", light: true },
+        { scene: "notify", state: "compact", h: 130, name: "compact-notify" },
+        { scene: "notify", state: "expanded", page: "notify/inbox", h: 460, name: "expanded-notify" },
+        { scene: "otp", state: "compact", h: 130, name: "compact-otp" },
+        { scene: "otp", state: "expanded", page: "notify/otp", h: 330, name: "expanded-otp" }
     ]
 
     function shotList() {

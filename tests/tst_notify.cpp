@@ -1,0 +1,178 @@
+// notify: verification codes in real-world notification texts, and the per-app unread book behind the inbox card
+#include <QTest>
+
+#include "providers/notify_parse.h"
+
+using island::findOtp;
+using island::Notice;
+using island::NoticeBook;
+
+namespace {
+
+Notice notice(quint32 id, const QString &app, qint64 at, const QString &summary = QStringLiteral("hi")) {
+    Notice n;
+    n.id = id;
+    n.app = app;
+    n.appName = app.toUpper();
+    n.icon = QStringLiteral("app:") + app;
+    n.summary = summary;
+    n.body = QStringLiteral("body of ") + summary;
+    n.at = at;
+    return n;
+}
+
+} // namespace
+
+class TstNotify : public QObject {
+    Q_OBJECT
+
+private slots:
+    void codes_data() {
+        QTest::addColumn<QString>("summary");
+        QTest::addColumn<QString>("body");
+        QTest::addColumn<QString>("code");
+        QTest::newRow("tencent cloud") << "【腾讯云】" << "验证码：482910，5分钟内有效，请勿泄露。" << "482910";
+        QTest::newRow("code first") << "" << "482910 是你的微信验证码" << "482910";
+        QTest::newRow("in summary") << "验证码 7741" << "" << "7741";
+        QTest::newRow("summary keyword, body code") << "Steam 登录验证码" << "<b>K7Q2M</b>" << "K7Q2M";
+        QTest::newRow("google") << "Google" << "G-517204 is your Google verification code." << "517204";
+        QTest::newRow("english") << "GitHub" << "Your one-time code is 93 and 830215 expires in 10 minutes" << "830215";
+        QTest::newRow("otp word") << "Bank" << "OTP 2468 for txn of $1200.50" << "2468";
+        QTest::newRow("traditional") << "" << "您的驗證碼為 0042" << "0042";
+        QTest::newRow("mixed after number") << "" << "动态码 39AB7Z, 订单 12" << "39AB7Z";
+        QTest::newRow("digits beat mixed") << "" << "校验码 A1B2 或 553311" << "553311";
+        QTest::newRow("html entity") << "" << "code&nbsp;&lt;b&gt;6060&lt;/b&gt;" << "6060";
+        QTest::newRow("nearest") << "" << "订单 88776655 已发货。验证码 1357" << "1357";
+    }
+    void codes() {
+        QFETCH(QString, summary);
+        QFETCH(QString, body);
+        QFETCH(QString, code);
+        const auto otp = findOtp(summary, body);
+        QVERIFY2(otp.has_value(), qPrintable(body));
+        QCOMPARE(otp->code, code);
+    }
+
+    void notCodes_data() {
+        QTest::addColumn<QString>("summary");
+        QTest::addColumn<QString>("body");
+        QTest::newRow("no keyword") << "妈妈" << "晚上 1830 回家吃饭吗";
+        QTest::newRow("chat") << "张三" << "明天 9 点开会";
+        QTest::newRow("price") << "账单" << "验证码服务费 ¥1200";
+        QTest::newRow("year") << "" << "验证码将于 2026-12-31 过期";
+        QTest::newRow("time") << "" << "code review at 14:30";
+        QTest::newRow("phone") << "" << "验证码已发送至 13812345678";
+        QTest::newRow("barcode") << "" << "barcode 5566 scanned";
+        QTest::newRow("word") << "" << "Your Code Review is ready";
+        QTest::newRow("far") << "" << "验证码说明：本消息很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长的末尾数字 6633";
+    }
+    void notCodes() {
+        QFETCH(QString, summary);
+        QFETCH(QString, body);
+        const auto otp = findOtp(summary, body);
+        QVERIFY2(!otp.has_value(), qPrintable(otp ? otp->code : QString()));
+    }
+
+    void masks() {
+        QCOMPARE(island::maskOtp("482910"), QString("4••••0"));
+        QCOMPARE(island::maskOtp("7741"), QString("7••1"));
+        QCOMPARE(island::maskIn("验证码 482910，勿泄露", "482910"), QString("验证码 4••••0，勿泄露"));
+        QCOMPARE(island::plainText("<a href=\"x\">Hi</a>&amp;\n  there"), QString("Hi & there"));
+    }
+
+    void countsPerApp() {
+        NoticeBook book;
+        book.add(notice(1, "wechat", 100));
+        book.add(notice(2, "qq", 200));
+        book.add(notice(3, "wechat", 300, "妈妈"));
+        QCOMPARE(book.unread(), 3);
+        const auto groups = book.groups();
+        QCOMPARE(groups.size(), 2);
+        QCOMPARE(groups[0].app, QString("wechat")); // newest app first
+        QCOMPARE(groups[0].notices.size(), 2);
+        QCOMPARE(groups[0].notices[0].summary, QString("妈妈")); // newest first inside the app
+        QCOMPARE(groups[1].app, QString("qq"));
+    }
+
+    void replaceDoesNotCountTwice() {
+        NoticeBook book;
+        book.add(notice(5, "telegram", 100, "1 new message"));
+        book.add(notice(5, "telegram", 200, "2 new messages"), 5);
+        QCOMPARE(book.unread(), 1);
+        QCOMPARE(book.groups()[0].notices[0].summary, QString("2 new messages"));
+    }
+
+    void readWhenDismissedNotWhenExpired() {
+        NoticeBook book;
+        book.add(notice(1, "qq", 100));
+        book.add(notice(2, "qq", 200));
+        QVERIFY(!book.closed(1, 1)); // the popup timed out: still unread
+        QCOMPARE(book.unread(), 2);
+        QVERIFY(book.closed(1, 2)); // dismissed by the user
+        QVERIFY(book.invoked(2));   // clicked in the popup
+        QVERIFY(book.isEmpty());
+        QVERIFY(!book.closed(42, 3)); // unknown id
+    }
+
+    void clearOneApp() {
+        NoticeBook book;
+        book.add(notice(1, "qq", 100));
+        book.add(notice(2, "thunderbird", 200));
+        QVERIFY(book.clear("qq"));
+        QCOMPARE(book.unread(), 1);
+        QVERIFY(!book.clear("qq"));
+        QVERIFY(book.clearAll());
+        QVERIFY(!book.clearAll());
+    }
+
+    void keepsAtMostKeep() {
+        NoticeBook book;
+        for (int i = 1; i <= NoticeBook::kKeep + 5; ++i)
+            book.add(notice(quint32(i), "spam", i));
+        QCOMPARE(book.unread(), NoticeBook::kKeep);
+    }
+
+    void inboxCardShape() {
+        NoticeBook book;
+        QVERIFY(!island::inboxCard(book, false).has_value());
+        for (int i = 1; i <= 4; ++i)
+            book.add(notice(quint32(i), "wechat", 100 + i, QString("m%1").arg(i)));
+        book.add(notice(9, "qq", 50));
+        auto card = island::inboxCard(book, false, 3);
+        QVERIFY(card.has_value());
+        QCOMPARE(card->id, QString("notify/inbox"));
+        QCOMPARE(card->kind, QString("notify"));
+        QCOMPARE(card->value, QString("5"));
+        QCOMPARE(card->title, QString("WECHAT"));
+        QCOMPARE(card->icon, QString("app:wechat"));
+        QCOMPARE(card->subtitle, QString("m4"));
+        QCOMPARE(card->items.size(), 2);
+        const auto wechat = card->items[0].toMap();
+        QCOMPARE(wechat.value("unread").toInt(), 4);
+        const auto rows = wechat.value("rows").toList();
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows[0].toMap().value("summary").toString(), QString("m4"));
+        QVERIFY(rows[0].toMap().value("body").toString().isEmpty()); // body hidden by default
+        card = island::inboxCard(book, true, 3);
+        QCOMPARE(card->items[0].toMap().value("rows").toList()[0].toMap().value("body").toString(), QString("body of m4"));
+        QCOMPARE(card->toVariantMap().value("items").toList().size(), 2);
+    }
+
+    void otpCardShape() {
+        const Notice from = notice(3, "wechat", 10, "验证码 4••••0");
+        auto c = island::otpCard({"482910"}, from, false);
+        QCOMPARE(c.id, QString("notify/otp"));
+        QCOMPARE(c.kind, QString("otp"));
+        QCOMPARE(c.value, QString("482910"));
+        QCOMPARE(c.urgency, 2);
+        QVERIFY(!c.active);
+        QCOMPARE(c.actions.last().id, QString("copy"));
+        QCOMPARE(c.actions.last().style, QString("primary"));
+        c = island::otpCard({"482910"}, from, true);
+        QVERIFY(c.active);
+        QCOMPARE(c.actions.last().label, QString("已复制"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TstNotify)
+#include "tst_notify.moc"

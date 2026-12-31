@@ -31,7 +31,7 @@ Item {
                        : root.kind === "media" ? bars
                        : root.kind === "voice" ? level
                        : root.kind === "progress" && root.card.progress >= 0 ? ring
-                       : root.kind === "approval" || root.kind === "reminder" ? null // the label says it all
+                       : root.kind === "approval" || root.kind === "reminder" || root.kind === "otp" ? null // the label says it all
                        : root.card.value ? value : null
     }
     Component {

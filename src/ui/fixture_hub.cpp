@@ -25,6 +25,7 @@ const QList<QPair<int, QByteArray>> kRoles = {
     {FixtureHub::RateRole, "rate"},       {FixtureHub::PositionAtRole, "positionAt"},
     {FixtureHub::InputRole, "input"},     {FixtureHub::RequesterRole, "requester"},
     {FixtureHub::DetailRole, "detail"},
+    {FixtureHub::ItemsRole, "items"},
 };
 
 QVariant defaultOf(const QByteArray &name) {
@@ -38,7 +39,7 @@ QVariant defaultOf(const QByteArray &name) {
         return 0;
     if (name == "level")
         return 0.0;
-    if (name == "actions")
+    if (name == "actions" || name == "items")
         return QVariantList();
     if (name == "input" || name == "requester" || name == "detail")
         return QVariantMap();
@@ -74,6 +75,21 @@ bool FixtureHub::load(const QString &dir) {
             who.insert(QStringLiteral("icon"), QUrl::fromLocalFile(QDir(dir).absoluteFilePath(whoIcon.mid(8))).toString());
             c.insert(QStringLiteral("requester"), who);
         }
+        // notify rows give ages too
+        QJsonArray groups = c.value(QStringLiteral("items")).toArray();
+        for (auto g = groups.begin(); g != groups.end(); ++g) {
+            QJsonObject group = g->toObject();
+            QJsonArray rows = group.value(QStringLiteral("rows")).toArray();
+            for (auto r = rows.begin(); r != rows.end(); ++r) {
+                QJsonObject row = r->toObject();
+                row.insert(QStringLiteral("at"), double(now - row.value(QStringLiteral("ageSec")).toInt() * 1000));
+                *r = row;
+            }
+            group.insert(QStringLiteral("rows"), rows);
+            *g = group;
+        }
+        if (!groups.isEmpty())
+            c.insert(QStringLiteral("items"), groups);
         if (c.contains(QStringLiteral("positionMs")))
             c.insert(QStringLiteral("positionAt"), double(now));
         all_.append(c);

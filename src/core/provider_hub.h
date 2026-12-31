@@ -54,6 +54,7 @@ public:
         PidRole,
         RequesterRole,
         DetailRole,
+        ItemsRole,
     };
     Q_ENUM(Role)
 

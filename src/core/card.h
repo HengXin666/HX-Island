@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QVariantList>
 #include <QVariantMap>
 
 namespace island {
@@ -52,6 +53,8 @@ struct Card {
     // a provider's own page data beyond the fields above (agenda: the day's timeline, water and focus; weather: now,
     // today and the days ahead; contract.md), display only; empty = none
     QVariantMap detail;
+    // a list page's rows (notify: per app {app, name, icon, unread, rows}), display only; empty = none
+    QVariantList items;
 
     bool operator==(const Card &) const = default;
     QVariantMap toVariantMap() const;

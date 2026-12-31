@@ -29,7 +29,9 @@ public:
                 // approval: the input field it asks for (polkit password), who asked
                 InputRole, RequesterRole,
                 // a provider's own page data (agenda: the day's timeline; weather: now and the days ahead)
-                DetailRole };
+                DetailRole,
+                // a list page's rows (notify)
+                ItemsRole };
 
     explicit FixtureHub(QObject *parent = nullptr);
     bool load(const QString &dir); // false: no readable DIR/cards.json (the hub stays empty)
@@ -75,8 +77,9 @@ private:
     QStringList sceneNames_;
     QString scene_;
     // = islandcore Config::defaultCompact()
-    QStringList compact_{QStringLiteral("approval"), QStringLiteral("voice"), QStringLiteral("reminder"),
-                         QStringLiteral("media"), QStringLiteral("progress")};
+    QStringList compact_{QStringLiteral("approval"), QStringLiteral("otp"),   QStringLiteral("voice"),
+                         QStringLiteral("reminder"), QStringLiteral("media"), QStringLiteral("progress"),
+                         QStringLiteral("notify")};
     QTimer levelTimer_;
     bool liveLevel_ = false;
     int levelStep_ = 0;

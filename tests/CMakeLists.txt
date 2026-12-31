@@ -32,6 +32,10 @@ foreach(t tst_agenda tst_ics tst_agenda_provider)
     set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "TZ=Asia/Shanghai")
 endforeach()
 
+island_test(tst_notify)
+# the notify monitor against a private dbus-daemon and a fake notification server (skipped without dbus-daemon)
+island_test(tst_notify_bus)
+
 # every icon draws (providers, fixtures, fallbacks) and the app icon provider
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
 island_test(tst_icons ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/app_icon_provider.cpp)
