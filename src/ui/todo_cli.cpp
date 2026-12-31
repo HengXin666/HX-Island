@@ -1,6 +1,7 @@
 #include "ui/todo_cli.h"
 
 #include "core/config.h"
+#include "core/state_json.h"
 #include "providers/agenda_model.h"
 
 #include <QCommandLineParser>
@@ -9,7 +10,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
-#include <QSaveFile>
 
 #include <cstdio>
 
@@ -24,18 +24,11 @@ QString todosFile(const Config &cfg) {
 }
 
 QList<Todo> readTodos(const QString &path) {
-    QFile f(path);
-    return f.open(QIODevice::ReadOnly) ? todosFromJson(f.readAll()) : QList<Todo>();
+    return todosFromJson(readState(path, kTodosVersion, kTodosKeys, "todo").data);
 }
 
 bool writeTodos(const QString &path, const QList<Todo> &todos) {
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile out(path);
-    if (!out.open(QIODevice::WriteOnly))
-        return false;
-    out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    out.write(todosToJson(todos));
-    return out.commit();
+    return writeState(path, kTodosVersion, kTodosKeys, todosToJson(todos), "todo");
 }
 
 QString describe(const Todo &t) {

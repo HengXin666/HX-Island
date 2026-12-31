@@ -1,5 +1,6 @@
 // Agenda model: when a todo rings next (once, daily, weekly, after it rang, ticked off, missed while asleep),
 // todos.json round trip, the field's parser, the focus phases and the day's water cups. Runs with TZ=Asia/Shanghai
+#include <QJsonDocument>
 #include <QTest>
 
 #include "providers/agenda_model.h"
@@ -86,7 +87,9 @@ private slots:
         QCOMPARE(back[0].firedAt, ms(6, 20));
         QCOMPARE(back[1].time, QTime(15, 30));
         QVERIFY(back[1].doneFor(QDate(2027, 1, 9)));
-        QVERIFY(todosFromJson(R"({"todos":[{"id":"x","title":"","time":"9:00"},{"id":"y","title":"a","time":"bad"}]})").isEmpty());
+        const auto junk = QJsonDocument::fromJson(
+            R"({"todos":[{"id":"x","title":"","time":"9:00"},{"id":"y","title":"a","time":"bad"}]})");
+        QVERIFY(todosFromJson(junk.object()).isEmpty());
     }
 
     void weekdaysAndTimes() {

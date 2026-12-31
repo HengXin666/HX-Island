@@ -1,6 +1,7 @@
 // agenda provider: files in and out, turning todos, meetings, focus and water into reminders, the page's actions
 #include "agenda_provider.h"
 #include "../core/icons.h"
+#include "../core/state_json.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -130,13 +131,15 @@ void AgendaProvider::reload() {
     emit cardsChanged();
 }
 
-void AgendaProvider::readTodos() { m_todos = todosFromJson(readAll(m_todosFile)); }
+void AgendaProvider::readTodos() {
+    m_todos = todosFromJson(island::readState(m_todosFile, kTodosVersion, kTodosKeys, "agenda").data);
+}
 
 // read, change, write back: the CLI may have written since the last read
 void AgendaProvider::changeTodos(const std::function<void(QList<Todo> &)> &change) {
     readTodos();
     change(m_todos);
-    writeAll(m_todosFile, todosToJson(m_todos));
+    island::writeState(m_todosFile, kTodosVersion, kTodosKeys, todosToJson(m_todos), "agenda");
 }
 
 void AgendaProvider::readCalendars() {

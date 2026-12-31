@@ -37,6 +37,7 @@ island_test(tst_notify)
 island_test(tst_notify_bus)
 island_test(tst_shelf)
 island_test(tst_clip)
+island_test(tst_state_files)
 
 # every icon draws (providers, fixtures, fallbacks) and the app icon provider
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)

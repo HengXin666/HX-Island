@@ -1,17 +1,21 @@
 // webx provider: startup read, 15 s ETag poll only while expanded, reminders scheduled locally
 #include "webx_provider.h"
 #include "../core/icons.h"
+#include "../core/state_json.h"
 
 #include <QDateTime>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QSaveFile>
 
 #include "../core/http.h"
 
 namespace island {
+
+namespace {
+
+// the local reminders file: {"version": kLocalVersion, "reminders": [...]}
+constexpr int kLocalVersion = 1;
+const QStringList kLocalKeys{QStringLiteral("reminders")};
+
+} // namespace
 
 WebxProvider::WebxProvider(const Config &cfg, QObject *parent)
     : Provider(parent), m_engine(QStringLiteral("webx/reminder/"), this) {
@@ -94,24 +98,17 @@ QJsonObject WebxProvider::defaultLocalReminders() {
     r.sticky = true;
     r.createdAt = now;
     r.lastFiredAt = now;
-    return {{QStringLiteral("version"), 1}, {QStringLiteral("reminders"), QJsonArray{r.toJson()}}};
+    return {{QStringLiteral("reminders"), QJsonArray{r.toJson()}}};
 }
 
 void WebxProvider::useLocalReminders() {
     if (m_usingLocal)
         return;
-    QFile f(m_localFile);
-    QJsonObject root;
-    if (f.open(QIODevice::ReadOnly)) {
-        root = QJsonDocument::fromJson(f.readAll()).object();
-    } else {
+    const StateRead read = readState(m_localFile, kLocalVersion, kLocalKeys, "webx");
+    QJsonObject root = read.data;
+    if (read.missing) {
         root = defaultLocalReminders();
-        QDir().mkpath(QFileInfo(m_localFile).absolutePath());
-        QSaveFile out(m_localFile);
-        if (out.open(QIODevice::WriteOnly)) {
-            out.write(QJsonDocument(root).toJson());
-            out.commit();
-        }
+        writeState(m_localFile, kLocalVersion, kLocalKeys, root, "webx");
     }
     m_usingLocal = true;
     m_engine.setReminders(remindersFromJson(root.value(QLatin1String("reminders")).toArray(), QStringLiteral("local")));
@@ -124,12 +121,7 @@ void WebxProvider::persistLocal(const Reminder &fired) {
     QJsonArray items;
     for (const auto &r : m_engine.scheduler().reminders())
         items.append(r.toJson());
-    QSaveFile out(m_localFile);
-    if (!out.open(QIODevice::WriteOnly))
-        return;
-    out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    out.write(QJsonDocument(QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("reminders"), items}}).toJson());
-    out.commit();
+    writeState(m_localFile, kLocalVersion, kLocalKeys, {{QStringLiteral("reminders"), items}}, "webx");
 }
 
 Card WebxProvider::servicesCard() const {

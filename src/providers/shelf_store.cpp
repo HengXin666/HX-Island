@@ -2,7 +2,6 @@
 
 #include <QDir>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
 
@@ -19,10 +18,10 @@ QString cleanLocal(const QString &path) {
 
 } // namespace
 
-QList<ShelfItem> parseShelf(const QByteArray &json) {
+QList<ShelfItem> parseShelf(const QJsonObject &doc) {
     QList<ShelfItem> out;
     QSet<QString> seen;
-    const QJsonArray arr = QJsonDocument::fromJson(json).object().value(QLatin1String("items")).toArray();
+    const QJsonArray arr = doc.value(QLatin1String("items")).toArray();
     for (const QJsonValue &v : arr) {
         const QJsonObject o = v.toObject();
         const QString path = cleanLocal(o.value(QLatin1String("path")).toString());
@@ -34,12 +33,11 @@ QList<ShelfItem> parseShelf(const QByteArray &json) {
     return out;
 }
 
-QByteArray serializeShelf(const QList<ShelfItem> &items) {
+QJsonObject serializeShelf(const QList<ShelfItem> &items) {
     QJsonArray arr;
     for (const ShelfItem &i : items)
         arr.append(QJsonObject{{QStringLiteral("path"), i.path}, {QStringLiteral("addedAt"), double(i.addedAt)}});
-    return QJsonDocument(QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("items"), arr}})
-        .toJson(QJsonDocument::Indented);
+    return {{QStringLiteral("items"), arr}};
 }
 
 QList<QUrl> parseUriList(const QString &text) {

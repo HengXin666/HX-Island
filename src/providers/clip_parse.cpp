@@ -77,9 +77,9 @@ bool isSecretCopy(const QMimeData *data) {
     return data && data->data(QStringLiteral("x-kde-passwordManagerHint")) == QByteArrayLiteral("secret");
 }
 
-QStringList parsePins(const QByteArray &json) {
+QStringList parsePins(const QJsonObject &doc) {
     QStringList out;
-    for (const QJsonValue &v : QJsonDocument::fromJson(json).object().value(QLatin1String("pins")).toArray()) {
+    for (const QJsonValue &v : doc.value(QLatin1String("pins")).toArray()) {
         const QString t = v.toString();
         if (!t.trimmed().isEmpty() && !out.contains(t))
             out.append(t);
@@ -87,10 +87,8 @@ QStringList parsePins(const QByteArray &json) {
     return out;
 }
 
-QByteArray serializePins(const QStringList &pins) {
-    return QJsonDocument(
-               QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("pins"), QJsonArray::fromStringList(pins)}})
-        .toJson(QJsonDocument::Indented);
+QJsonObject serializePins(const QStringList &pins) {
+    return {{QStringLiteral("pins"), QJsonArray::fromStringList(pins)}};
 }
 
 QDBusMessage klipperSetMessage(const QString &text) {

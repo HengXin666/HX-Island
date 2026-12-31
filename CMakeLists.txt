@@ -37,7 +37,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        v0.13.0
+    GIT_TAG        v0.21.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
@@ -78,7 +78,8 @@ if(NOT ISLAND_FAKE_HUB) # the tray drawer needs islandcore's tray host
         src/ui/tray_icon_provider.cpp src/ui/tray_icon_provider.h
         src/ui/fixture_tray.cpp src/ui/fixture_tray.h
         src/ui/tray_cli.cpp src/ui/tray_cli.h
-        src/ui/todo_cli.cpp src/ui/todo_cli.h)
+        src/ui/todo_cli.cpp src/ui/todo_cli.h
+        src/ui/swap_check.cpp src/ui/swap_check.h)
 endif()
 target_include_directories(hx-island PRIVATE src)
 target_compile_options(hx-island PRIVATE -Wall -Wextra)
