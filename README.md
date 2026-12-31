@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/HengXin666/HX-Island/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-Island/ci.yml?branch=main&style=flat-square&label=ci&labelColor=0a0e15&color=7cc7ff"></a>
   <a href="https://github.com/HengXin666/HX-Island/actions/workflows/appimage.yml"><img alt="appimage" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-Island/appimage.yml?branch=main&style=flat-square&label=appimage&labelColor=0a0e15&color=ffb86b"></a>
-  <img alt="version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-ff88ff?style=flat-square&labelColor=0a0e15">
+  <img alt="version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-ff88ff?style=flat-square&labelColor=0a0e15">
   <img alt="KDE Plasma 6 Wayland" src="https://img.shields.io/badge/KDE_Plasma_6-Wayland-1D99F3?style=flat-square&logo=kde&logoColor=white">
   <img alt="Qt 6.8+ QML" src="https://img.shields.io/badge/Qt-6.8%2B_QML-41CD52?style=flat-square&logo=qt&logoColor=white">
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square&logo=cplusplus&logoColor=white">
@@ -92,7 +92,7 @@
 CI 的 appimage 工作流, 或 `packaging/build-appimage.sh` 打出的 `HX-Island-<版本>-x86_64.AppImage`:
 
 ```sh
-packaging/install-appimage.sh HX-Island-0.2.0-x86_64.AppImage   # 不带参数时取当前目录, 再取 dist/ 里最新的一个
+packaging/install-appimage.sh HX-Island-0.3.0-x86_64.AppImage   # 不带参数时取当前目录, 再取 dist/ 里最新的一个
 ```
 
 安装脚本可以重复跑, 会放好这些东西 (`APPS_DIR` 可改 `~/Apps`):
