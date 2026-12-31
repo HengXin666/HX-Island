@@ -16,6 +16,13 @@ ColumnLayout {
     id: root
     objectName: "quotaPage"
     property var card
+    // page contract (ROUTE.md / BASELINE §2)
+    readonly property real pageWidth: 419
+    readonly property real pageHeight: 176 // daozai src/app.rs:3370
+    readonly property string pageTitle: "AI"
+    readonly property string pageTitleAccent: "额度"
+    readonly property color pageTitleAccentColor: "#76c497" // daozai src/theme.rs:21 SOFT_GREEN
+    readonly property var headerActions: [{ "text": "刷新", "action": "quota.refresh" }]
     property real now: Date.now()
     readonly property var services: card.items || []
     // the service shown: the one the user picked, else the one nearest its limit

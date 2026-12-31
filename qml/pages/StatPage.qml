@@ -12,6 +12,13 @@ import "island.js" as Island
 ColumnLayout {
     id: root
     property var card
+    // page contract (ROUTE.md / BASELINE §2)
+    readonly property real pageWidth: 419
+    readonly property real pageHeight: 360 // daozai src/app.rs:3370
+    readonly property string pageTitle: "系统"
+    readonly property string pageTitleAccent: "性能"
+    readonly property color pageTitleAccentColor: "#63dacf" // daozai src/performance_ui.rs:21 CPU_COLOR
+    readonly property var headerActions: [{ "text": "刷新", "action": "stat.refresh" }]
     property QtObject hub
     readonly property var d: card.detail || ({})
     readonly property bool perf: card.provider === "top" && d.cpu !== undefined

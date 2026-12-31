@@ -36,6 +36,17 @@ ColumnLayout {
     readonly property color warm: Theme.warning // the highs, sunrise and sunset
     readonly property color cool: Theme.info    // the lows, rain
     spacing: Theme.space3
+    // page contract (ROUTE.md): title two-colour, header buttons handed to the top bar
+    readonly property real pageWidth: 419
+    readonly property real pageHeight: dzWEATHER_H
+    readonly property string pageTitle: "当地"
+    readonly property string pageTitleAccent: "天气"
+    readonly property color pageTitleAccentColor: "#66dbff" // daozai src/theme.rs:20 CYAN
+    readonly property var headerActions: [{ "text": "刷新", "action": "weather.refresh" }, { "icon": "settings", "action": "weather.settings" }]
+    readonly property real dzWEATHER_H: 232   // daozai src/app.rs:55
+    // 岛仔's no-data state (daozai src/weather_ui.rs:1001-1011): no city configured means no snapshot, and no
+    // network call is made from here
+    readonly property bool empty: !detail.place && days.length === 0 && (now.temp === undefined || now.temp === null)
 
     function deg(v) { return v === undefined || v === null || isNaN(v) ? "–" : Math.round(v) + "°" }
     function clock(ms) { return ms > 0 ? Qt.formatTime(new Date(ms), "hh:mm") : "–" }
@@ -43,7 +54,18 @@ ColumnLayout {
     function dateText(ms) { const d = new Date(ms); return (d.getMonth() + 1) + "/" + String(d.getDate()).padStart(2, "0") }
     function hourName(i, ms) { return i === 0 ? "现在" : new Date(ms).getHours() + "时" }
 
+    Item { // daozai src/weather_ui.rs:1009-1010: title 13 Semibold WHITE at (209.5,104), hint 10.5 GRAY at (209.5,124)
+        visible: root.empty
+        Layout.fillWidth: true
+        implicitHeight: 160
+        Text { x: 209.5 - 36 - width / 2; y: 104 - 36 - 13; text: root.detail.failed ? "天气暂时取不到" : "还没有天气数据"
+            color: "#ffffff"; font.pixelSize: 13; font.weight: Font.DemiBold }
+        Text { x: 209.5 - 36 - width / 2; y: 124 - 36 - 10.5; text: "选择定位方式并应用位置后，这里会显示当前天气。"
+            color: "#b2b2ba"; font.pixelSize: 11 } // GRAY
+    }
+
     RowLayout { // now: the big figure on the left, the four details as a 2x2 block on the right
+        visible: !root.empty
         Layout.fillWidth: true
         spacing: Theme.space3
 
@@ -170,9 +192,10 @@ ColumnLayout {
         }
     }
 
-    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+    Rectangle { Layout.fillWidth: true; implicitHeight: 1; visible: !root.empty; color: Qt.rgba(1, 1, 1, 0.08) }
 
     Item { // the days ahead, or the next hours: one tap switches
+        visible: !root.empty
         id: ahead
         objectName: "weatherAhead"
         Layout.fillWidth: true
@@ -375,6 +398,7 @@ ColumnLayout {
     }
 
     RowLayout { // the foot: what the row shows and how to switch, when it was read and where from
+        visible: !root.empty
         Layout.fillWidth: true
         spacing: Theme.space2
         Text {
