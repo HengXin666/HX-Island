@@ -90,6 +90,25 @@ bool FixtureHub::load(const QString &dir) {
         }
         if (!groups.isEmpty())
             c.insert(QStringLiteral("items"), groups);
+        // quota items give "ageSec" and windows "resetsInSec", made absolute here
+        if (c.value(QStringLiteral("kind")).toString() == QLatin1String("quota")) {
+            QJsonArray rows;
+            for (const QJsonValue &rv : c.value(QStringLiteral("items")).toArray()) {
+                QJsonObject r = rv.toObject();
+                if (r.contains(QStringLiteral("ageSec")))
+                    r.insert(QStringLiteral("updatedAt"), double(now - r.value(QStringLiteral("ageSec")).toInt() * 1000));
+                QJsonArray ws;
+                for (const QJsonValue &wv : r.value(QStringLiteral("windows")).toArray()) {
+                    QJsonObject w = wv.toObject();
+                    if (w.contains(QStringLiteral("resetsInSec")))
+                        w.insert(QStringLiteral("resetsAt"), double(now + w.value(QStringLiteral("resetsInSec")).toInt() * 1000));
+                    ws.append(w);
+                }
+                r.insert(QStringLiteral("windows"), ws);
+                rows.append(r);
+            }
+            c.insert(QStringLiteral("items"), rows);
+        }
         if (c.contains(QStringLiteral("positionMs")))
             c.insert(QStringLiteral("positionAt"), double(now));
         all_.append(c);

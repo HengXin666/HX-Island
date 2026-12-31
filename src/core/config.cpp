@@ -34,6 +34,16 @@ QJsonObject defaultSections() {
         {QStringLiteral("top"), on({{QStringLiteral("command"), QString()}, {QStringLiteral("min_gap_ms"), 10000}})},
         {QStringLiteral("dbus"), on()},
         {QStringLiteral("net"), on()},
+        {QStringLiteral("aiquota"),
+         on({{QStringLiteral("claude_status_files"),
+              QJsonArray{QStringLiteral("~/.config/token-tracker/tt-status.json"),
+                         QStringLiteral("$XDG_STATE_HOME/hx-island/claude-status.json")}},
+             {QStringLiteral("claude_dir"), QStringLiteral("~/.claude")},
+             {QStringLiteral("codex_dir"), QStringLiteral("~/.codex")},
+             {QStringLiteral("alert_pct"), 80},
+             {QStringLiteral("soon_min"), 30},
+             {QStringLiteral("deepseek_key_file"), QString()},
+             {QStringLiteral("deepseek_url"), QStringLiteral("https://api.deepseek.com/user/balance")}})},
         {QStringLiteral("agenda"), on({{QStringLiteral("todos_file"), QStringLiteral("$XDG_CONFIG_HOME/hx-island/todos.json")},
                                        {QStringLiteral("state_file"), QStringLiteral("$XDG_STATE_HOME/hx-island/agenda.json")},
                                        {QStringLiteral("ics"), QJsonArray{QStringLiteral("$XDG_CONFIG_HOME/hx-island/calendars")}},
@@ -94,10 +104,11 @@ QString Config::defaultPath() {
 
 QStringList Config::defaultCompact() {
     // Apple's priority: an approval waiting on the user, the live recording, a reminder firing, what is playing,
-    // a running job, then unread notifications; a verification code right after the approval. Stats and toggles
-    // (pxy nodes, webx 在线/总数, hako, top) are never idle pill content
-    return {QStringLiteral("approval"), QStringLiteral("otp"),      QStringLiteral("voice"),  QStringLiteral("reminder"),
-            QStringLiteral("media"),    QStringLiteral("progress"), QStringLiteral("notify")};
+    // a running job, then unread notifications; a verification code right after the approval; quota: an AI quota
+    // nearly used up or about to reset (aiquota provider, urgency 1). Stats and toggles (pxy nodes, webx 在线/总数,
+    // hako, top) are never idle pill content
+    return {QStringLiteral("approval"), QStringLiteral("otp"),      QStringLiteral("voice"), QStringLiteral("reminder"),
+            QStringLiteral("media"),    QStringLiteral("progress"), QStringLiteral("quota"), QStringLiteral("notify")};
 }
 
 Config Config::defaults() {
@@ -105,7 +116,8 @@ Config Config::defaults() {
     // live-activity sources first; order only breaks ties after urgency and updatedAt
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
                QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda"),
-               QStringLiteral("weather"), QStringLiteral("notify"), QStringLiteral("shelf"), QStringLiteral("clip")};
+               QStringLiteral("weather"), QStringLiteral("notify"), QStringLiteral("shelf"), QStringLiteral("clip"),
+               QStringLiteral("aiquota")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;

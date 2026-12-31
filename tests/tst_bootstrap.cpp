@@ -40,7 +40,7 @@ private slots:
     void compactDefaultsToLiveActivities() {
         // the pill never idles on a stat (webx 在线/总数, pxy nodes): only live activities, Apple's priority
         const auto def = island::Config::fromJson("{}");
-        QCOMPARE(def.compact, QStringList({"approval", "otp", "voice", "reminder", "media", "progress", "notify"}));
+        QCOMPARE(def.compact, QStringList({"approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"}));
         QVERIFY(!def.compact.contains("stat"));
         QVERIFY(!def.compact.contains("proxy"));
         const auto over = island::Config::fromJson("{\"compact\":[\"media\",\"stat\"]}");
@@ -55,11 +55,14 @@ private slots:
                               {"hako", QJsonObject{{"command", "/nonexistent/hako"}}},
                               {"top", QJsonObject{{"command", "/nonexistent/hx-top"}}},
                               {"weather", QJsonObject{{"forecast_url", "http://127.0.0.1:1/forecast"},
-                                                      {"ip_urls", QJsonArray{"http://127.0.0.1:1/ip"}}}}};
+                                                      {"ip_urls", QJsonArray{"http://127.0.0.1:1/ip"}}}},
+                              {"aiquota", QJsonObject{{"claude_status_files", QJsonArray{"/nonexistent/claude.json"}},
+                                                      {"claude_dir", "/nonexistent/.claude"},
+                                                      {"codex_dir", "/nonexistent/.codex"}}}};
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), island::Config::defaults().order.size());
+        QCOMPARE(hub->providers().size(), 14);
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);

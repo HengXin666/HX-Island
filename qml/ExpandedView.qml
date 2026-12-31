@@ -177,6 +177,7 @@ Item {
                            : root.kind === "weather" ? weather
                            : root.kind === "notify" ? notify : root.kind === "otp" ? otp
                            : root.kind === "shelf" ? shelf : root.kind === "clip" ? clip
+                           : root.kind === "quota" ? quota
                            : root.kind !== "" ? stat : null
         }
     }
@@ -222,6 +223,7 @@ Item {
         id: clip
         ClipPage { card: root.card || ({}); hub: root.hub; keepOpen: root.keepOpen; onKeepOpenToggled: root.keepOpen = !root.keepOpen }
     }
+    Component { id: quota; QuotaPage { card: root.card || ({}) } }
     Component {
         id: approval
         ApprovalPage {

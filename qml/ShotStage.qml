@@ -118,7 +118,10 @@ Rectangle {
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 360, name: "expanded-shelf" },
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 400, name: "shelf-selected", select: 2 },
         { scene: "shelf", state: "expanded", page: "clip/history", h: 400, name: "expanded-clip" },
-        { scene: "idle", state: "drop", h: 150, name: "drop-shelf" }
+        { scene: "idle", state: "drop", h: 150, name: "drop-shelf" },
+        { scene: "quota-alone", state: "compact", h: 130, name: "compact-quota" },
+        { scene: "quota", state: "expanded", page: "aiquota/all", h: 420, name: "expanded-quota" },
+        { scene: "quota-none", state: "expanded", page: "aiquota/none", h: 300, name: "expanded-quota-local" }
     ]
 
     function shotList() {

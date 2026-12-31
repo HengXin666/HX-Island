@@ -796,6 +796,125 @@
           "pinned": false
         }
       ]
+    },
+    {
+      "id": "aiquota/all",
+      "provider": "aiquota",
+      "kind": "quota",
+      "title": "AI 额度",
+      "subtitle": "Claude Code · Codex · DeepSeek",
+      "icon": "gauge",
+      "value": "Codex 5 小时 86%",
+      "progress": 0.86,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 40,
+      "actions": [],
+      "openApp": "",
+      "items": [
+        {
+          "id": "claude",
+          "name": "Claude Code",
+          "plan": "max",
+          "ageSec": 120,
+          "alertPct": 80,
+          "note": "",
+          "balance": "",
+          "alert": false,
+          "windows": [
+            {
+              "label": "5 小时",
+              "minutes": 300,
+              "used": 0.42,
+              "resetsInSec": 7980,
+              "reset": false
+            },
+            {
+              "label": "每周",
+              "minutes": 10080,
+              "used": 0.61,
+              "resetsInSec": 277200,
+              "reset": false
+            }
+          ]
+        },
+        {
+          "id": "codex",
+          "name": "Codex",
+          "plan": "plus",
+          "ageSec": 40,
+          "alertPct": 80,
+          "note": "",
+          "balance": "",
+          "alert": false,
+          "windows": [
+            {
+              "label": "5 小时",
+              "minutes": 300,
+              "used": 0.86,
+              "resetsInSec": 2280,
+              "reset": false
+            },
+            {
+              "label": "每周",
+              "minutes": 10080,
+              "used": 0.57,
+              "resetsInSec": 349200,
+              "reset": false
+            }
+          ]
+        },
+        {
+          "id": "deepseek",
+          "name": "DeepSeek",
+          "plan": "",
+          "ageSec": 10,
+          "alertPct": 80,
+          "note": "充值 ¥80.00 · 赠送 ¥6.40",
+          "balance": "¥86.40",
+          "alert": false,
+          "windows": []
+        }
+      ]
+    },
+    {
+      "id": "aiquota/none",
+      "provider": "aiquota",
+      "kind": "quota",
+      "title": "AI 额度",
+      "subtitle": "Claude Code · Codex",
+      "icon": "gauge",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 60,
+      "actions": [],
+      "openApp": "",
+      "items": [
+        {
+          "id": "claude",
+          "name": "Claude Code",
+          "plan": "",
+          "ageSec": 259200,
+          "alertPct": 80,
+          "balance": "",
+          "alert": false,
+          "windows": [],
+          "note": "状态栏里没有额度: workbuddy/deepseek-v4.1-flash 不是官方订阅, 或经中转"
+        },
+        {
+          "id": "codex",
+          "name": "Codex",
+          "plan": "",
+          "ageSec": 0,
+          "alertPct": 80,
+          "balance": "",
+          "alert": false,
+          "windows": [],
+          "note": "最近的会话走 magpie, 没有官方额度"
+        }
+      ]
     }
   ],
   "scenes": [
@@ -956,6 +1075,9 @@
         "mpris/hxloli_studio",
         "pxy/proxy"
       ]
-    }
+    },
+    {"name": "quota", "cards": ["aiquota/all", "mpris/hxloli_studio", "pxy/proxy"]},
+    {"name": "quota-alone", "cards": ["aiquota/all", "pxy/proxy", "webx/services"]},
+    {"name": "quota-none", "cards": ["aiquota/none", "pxy/proxy"]}
   ]
 }

@@ -21,6 +21,7 @@
 | notify | `notify/inbox` notify (按应用的未读), `notify/otp` otp (验证码) | 监视连接上的 Notify 调用, 通知服务的回复与 NotificationClosed / ActionInvoked; 通知服务换主人 (NameOwnerChanged); 验证码卡的单次隐藏定时器 | - |
 | shelf | `shelf/files` shelf (有文件时才有) | 无 (只在拖入, 点按时动) | 展开时查一次每个文件还在不在 |
 | clip | `clip/history` clip (Klipper 在或有固定时) | Klipper `clipboardHistoryUpdated` 只置脏标记; 服务出现 / 消失 (NameOwnerChanged) | 展开时若脏就读一次 `getClipboardHistoryMenu` |
+| aiquota | `aiquota/all` quota (Claude Code / Codex / DeepSeek 额度) | statusline 文件与 Codex sessions 目录的 inotify (1.5 s 合并); 下一个重置时刻的单次定时器 | DeepSeek 配了 key 文件时查一次余额 (两次至少隔 60 s) |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 
@@ -131,6 +132,16 @@
 - 密码: 带 `x-kde-passwordManagerHint: secret` 的复制 (KeePassXC, Bitwarden 等) Klipper 自己就不进历史; 岛在能读到剪贴板时 (QClipboard dataChanged) 再记下它的摘要, 同样的文字不列出
 - 「保持展开」(置物架页和剪贴板页右上): 开着时指针离开岛也不收起, 方便拖到别的窗口或对照着复制; 每次展开重置
 
+## aiquota
+
+- 只读本机文件, 不读任何登录令牌, 不请求 Claude / OpenAI 的额度接口 (同岛仔)
+- Claude Code: 它只把 5 小时 / 每周额度交给 statusLine 命令的 stdin (`rate_limits.five_hour` / `seven_day`: `used_percentage`, `resets_at` 秒), 不写别的文件; 岛读 statusline 脚本落盘的那份 JSON, `claude_status_files` 里谁有额度用谁, 都有取较新的. 默认 `~/.config/token-tracker/tt-status.json` (机主的 token-tracker 已经在写) 和 `$XDG_STATE_HOME/hx-island/claude-status.json` (自己的 statusline 脚本 `tee` 一份过来即可). 不是官方订阅 (API key, 本地中转) 时 statusline 没有 rate_limits, 页面写明原因
+- Codex: `codex_dir/sessions/YYYY/MM/DD/rollout-*.jsonl`, 最新的 8 个文件各读尾部 256 KB, 取最后一个 `event_msg` / `token_count` 里 `rate_limits.primary` / `secondary` 非空的 (`used_percent`, `window_minutes`, `resets_at`); 只认还没过重置时刻的记录; 最新会话走第三方 `model_provider` (如 magpie) 时注明没有官方额度. 文件按 size + mtime 缓存, 没变不重读
+- 监视: statusline 文件和它的目录 (常被改名替换), `sessions/`, 最新 rollout 文件和它的日 / 月 / 年目录 (新的一天出新目录); 不监视 `~/.codex` 根 (history.jsonl 一直在写)
+- 窗口过了 `resets_at` 就当 0% (已重置), 直到工具再报; 单次定时器挂在最近的重置时刻 (或进入「快重置」的时刻), 不轮询
+- 收起的岛 (urgency 1): 某个窗口用到 `alert_pct` (默认 80) % 以上, 或用过一半且 `soon_min` (默认 30) 分钟内重置, 或 DeepSeek 余额不可用; 黑丸写「Codex 5 小时 86%」
+- DeepSeek / OpenAI 兼容余额: 只有配置了 `deepseek_key_file` (文件第一行是 key) 才查, 展开时 `GET deepseek_url` (默认 `https://api.deepseek.com/user/balance`), key 只放在请求头里, 失败只记 HTTP 状态码
+
 ## 配置 `~/.config/hx-island/config.json`
 
 文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
@@ -139,8 +150,8 @@
 
 ```json
 {
-  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify"],
-  "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "notify"],
+  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify", "shelf", "clip", "aiquota"],
+  "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"],
   "providers": {
     "mpris": {"enabled": true},
     "pxy": {"enabled": true, "ports": [19090, 19390], "app": "~/Apps/HX-Pxy.AppImage"},
@@ -159,7 +170,10 @@
                 "cache_file": "$XDG_CACHE_HOME/hx-island/weather.json"},
     "notify": {"enabled": true, "show_body": false, "otp_hide_s": 60, "ignore": []},
     "shelf": {"enabled": true, "file": "$XDG_DATA_HOME/hx-island/shelf.json"},
-    "clip": {"enabled": true, "limit": 30, "pins_file": "$XDG_DATA_HOME/hx-island/clip-pins.json"}
+    "clip": {"enabled": true, "limit": 30, "pins_file": "$XDG_DATA_HOME/hx-island/clip-pins.json"},
+    "aiquota": {"enabled": true, "claude_status_files": ["~/.config/token-tracker/tt-status.json", "$XDG_STATE_HOME/hx-island/claude-status.json"],
+                "claude_dir": "~/.claude", "codex_dir": "~/.codex", "alert_pct": 80, "soon_min": 30,
+                "deepseek_key_file": "", "deepseek_url": "https://api.deepseek.com/user/balance"}
   }
 }
 ```

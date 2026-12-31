@@ -5,6 +5,7 @@
 
 #include "../providers/agenda_provider.h"
 #include "../providers/clip_provider.h"
+#include "../providers/aiquota_provider.h"
 #include "../providers/dbus_provider.h"
 #include "../providers/hako_provider.h"
 #include "../providers/mpris_provider.h"
@@ -48,6 +49,8 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new ShelfProvider(cfg, parent);
     if (id == QLatin1String("clip"))
         return new ClipProvider(cfg, parent);
+    if (id == QLatin1String("aiquota"))
+        return new AiQuotaProvider(cfg, parent);
     return nullptr;
 }
 

@@ -30,7 +30,7 @@ Item {
                        : root.role !== "trailing" ? icon
                        : root.kind === "media" ? bars
                        : root.kind === "voice" ? level
-                       : root.kind === "progress" && root.card.progress >= 0 ? ring
+                       : (root.kind === "progress" || root.kind === "quota") && root.card.progress >= 0 ? ring
                        : root.kind === "approval" || root.kind === "reminder" || root.kind === "otp" ? null // the label says it all
                        : root.card.value ? value : null
     }

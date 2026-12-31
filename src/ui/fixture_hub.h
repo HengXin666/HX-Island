@@ -30,7 +30,7 @@ public:
                 InputRole, RequesterRole,
                 // a provider's own page data (agenda: the day's timeline; weather: now and the days ahead)
                 DetailRole,
-                // a list page's rows (notify, shelf, clip)
+                // a list page's rows (notify, shelf, clip, quota)
                 ItemsRole };
 
     explicit FixtureHub(QObject *parent = nullptr);
@@ -79,7 +79,7 @@ private:
     // = islandcore Config::defaultCompact()
     QStringList compact_{QStringLiteral("approval"), QStringLiteral("otp"),   QStringLiteral("voice"),
                          QStringLiteral("reminder"), QStringLiteral("media"), QStringLiteral("progress"),
-                         QStringLiteral("notify")};
+                         QStringLiteral("quota"),    QStringLiteral("notify")};
     QTimer levelTimer_;
     bool liveLevel_ = false;
     int levelStep_ = 0;

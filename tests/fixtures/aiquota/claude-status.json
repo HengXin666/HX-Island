@@ -1,0 +1,1 @@
+{"session_id":"0b6c2f8e-fixture","transcript_path":"/home/u/.claude/projects/x/0b6c2f8e.jsonl","cwd":"/home/u","model":{"id":"claude-opus-4-1","display_name":"Opus 4.1"},"version":"2.1.219","cost":{"total_cost_usd":0.42},"rate_limits":{"five_hour":{"used_percentage":42.5,"resets_at":1798700000},"seven_day":{"used_percentage":61,"resets_at":1799000000}},"_received_at":1798690000}
