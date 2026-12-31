@@ -80,6 +80,8 @@ Rectangle {
         { scene: "split", state: "compact", h: 130, name: "split" },
         { scene: "backup", state: "compact", h: 130, name: "compact-backup" },
         { scene: "media", state: "expanded", h: 330, name: "expanded-media" },
+        { scene: "media-long", state: "compact", h: 130, name: "compact-media-long" },
+        { scene: "media-long", state: "expanded", h: 330, name: "expanded-media-long" },
         { scene: "media", state: "expanded", page: "pxy/proxy", h: 330, name: "expanded-proxy" },
         { scene: "backup", state: "expanded", h: 300, name: "expanded-backup" },
         { scene: "voice", state: "expanded", h: 330, name: "expanded-voice" },

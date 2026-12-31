@@ -308,7 +308,18 @@ private slots:
         QVERIFY(!find(r->island, QStringLiteral("lyricsToggle")));
     }
 
-    // HXLoLi Studio's card: the 「桌面歌词」 pill shows its state, a click writes "lyrics off" / "lyrics on" to Studio's
+    // a paused HXLoLi Studio keeps its 「歌词」 switch: lyrics can be turned on before pressing play
+    void lyricsSwitchWhilePaused() {
+        auto r = rig(QStringLiteral("Paused"), QStringLiteral("lyricsp"), false);
+        QVERIFY(cardActive(*r, false));
+        QVERIFY(hoverOpen(*r));
+        QQuickItem *pill = find(r->island, QStringLiteral("lyricsToggle"));
+        QVERIFY(pill);
+        QVERIFY(!pill->property("filled").toBool());
+        QVERIFY(pill->width() > 0 && pill->height() > 0);
+    }
+
+    // HXLoLi Studio's card: the 「歌词」 pill shows its state, a click writes "lyrics off" / "lyrics on" to Studio's
     // socket, and the pill follows Studio's PropertiesChanged, never the click by itself
     void lyricsSwitchTalksToStudio() {
         auto r = rig(QStringLiteral("Playing"), QStringLiteral("lyrics"), true);
