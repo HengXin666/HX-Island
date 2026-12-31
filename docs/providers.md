@@ -120,15 +120,18 @@
 ## shelf
 
 - 把文件拖到屏幕顶边中间 (岛空闲时那条 160x4 的热区, 或岛本身) 岛就长成投放目标「松手放进置物架」, 松手后打开置物架页. 只存路径 (`$XDG_DATA_HOME/hx-island/shelf.json`, 0600), 不复制文件; 同一个文件再拖进来只是挪到最上面
-- 页面: 点一下选中, 双击打开; 每行 打开 (`QDesktopServices`), 在文件管理器中显示 (`org.freedesktop.FileManager1.ShowItems`, Dolphin 选中它), 移除 (只删引用, 文件不动). 选中几个后拖出去, 一起作为 `text/uri-list` 给别的 APP; 拖出时岛不收起
-- 文件被移走或删了: 下次展开时那行变灰, 写「已不在原处」, 不能打开和拖出, 只能移除
+- 页面 (照岛仔): 一排文件卡, 一屏 5 张, 多了用滚轮或两边的箭头翻; 卡上是图片本身的缩略图, 不是图片就用图标主题的类型图标, 都没有就是字形加扩展名角标 (PDF 红, 文档蓝, 表格绿 ...); 名字最多两行, 下面是大小. 点一下选中, 双击打开, 悬停时右上角 x 移除 (只删引用, 文件不动), 提示里是完整路径. 选中几个后拖出去, 一起作为 `text/uri-list` 给别的 APP, 底部有 打开 (`QDesktopServices`) / 定位 (`org.freedesktop.FileManager1.ShowItems`, Dolphin 选中它) / 移除; 拖出时岛不收起. 右下「清空」点两下 (3 s 内) 才清
+- 每行的键: `key` (路径) `name` `dir` (~ 开头) `url` `exists` `icon` (字形) `art` (CardIcon 候选: 图片的 file: 地址 | `app:<mime 图标名>` | 字形) `ext` (扩展名大写, 至多 4 个字) `size` (字节, 文件夹与不在的文件 -1)
+- 文件被移走或删了: 下次展开时那张卡变灰, 写「已移动」, 不能打开和拖出, 只能移除
 - 收起的黑丸默认不显示置物架; 想看件数就把 `shelf` 加进 `compact` (如 `["approval", "voice", "reminder", "media", "progress", "shelf"]`), 有文件时显示「置物架 N 个文件」
 - 动作: `add:<text/uri-list>`, `open:` `reveal:` `remove:` 后面每行一个路径 (只认已在置物架上的), `clear`; 置物架空着时没有卡片, `Hub.activate("shelf/files", "add:...")` 照样送到 shelf provider (卡片 id 的 `/` 前就是 provider)
 
 ## clip
 
 - 读 KDE Klipper (`org.kde.klipper` `/klipper` `org.kde.klipper.klipper`): `getClipboardHistoryMenu` 新的在前, 取前 `limit` (默认 30) 条文字; 空白, 图片条目 (Klipper 写成「▨ 宽x高 ...」) 和重复的跳过
-- 点一行: `setClipboardContents(全文)`, Klipper 把它放回剪贴板并挪到历史最上面; 行上显示「已复制」1.4 s
+- 页面 (照岛仔): 一张卡上的列表, 一屏 6 行; 每行 圆点 (固定的是钉子), 一行预览, 复制的时刻 (岛这次启动后第一次见到它的时间; 今天 HH:mm, 昨天, 更早 M/d). 多于 6 条时上面有搜索框 (点进去才收键盘), 按全文开头 600 字过滤. 多行或长的文字有展开箭头: 原样换行显示最多 6 行, 下面写字数和行数
+- 每行的键: `key` `text` (一行预览) `full` (开头 600 字, 保留换行, 至多 12 行) `chars` `lines` `pinned` `at` (毫秒, 0 = 没见到过)
+- 点一行: `setClipboardContents(全文)`, Klipper 把它放回剪贴板并挪到历史最上面; 行上的时间换成「已复制」1.4 s
 - 固定: 存在岛这边 (`$XDG_DATA_HOME/hx-island/clip-pins.json`, 0600, 最多 20 条, 存全文), 排在最前; Klipper 清了历史或没在运行也还在
 - 密码: 带 `x-kde-passwordManagerHint: secret` 的复制 (KeePassXC, Bitwarden 等) Klipper 自己就不进历史; 岛在能读到剪贴板时 (QClipboard dataChanged) 再记下它的摘要, 同样的文字不列出
 - 「保持展开」(置物架页和剪贴板页右上): 开着时指针离开岛也不收起, 方便拖到别的窗口或对照着复制; 每次展开重置

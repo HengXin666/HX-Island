@@ -31,6 +31,31 @@ QString clipPreview(const QString &text, int maxChars) {
     return one;
 }
 
+QString clipExcerpt(const QString &text, int maxChars, int maxLines) {
+    QStringList lines;
+    bool cut = false;
+    for (const QString &line : text.left(maxChars + 1).split(QLatin1Char('\n'))) {
+        if (lines.size() == maxLines) {
+            cut = true;
+            break;
+        }
+        QString l = line;
+        while (!l.isEmpty() && l.back().isSpace())
+            l.chop(1);
+        if (!l.isEmpty() || !lines.isEmpty())
+            lines.append(l);
+    }
+    while (!lines.isEmpty() && lines.last().isEmpty())
+        lines.removeLast();
+    QString out = lines.join(QLatin1Char('\n'));
+    if (out.size() > maxChars) {
+        out = out.left(maxChars);
+        cut = true;
+    }
+    cut = cut || text.size() > maxChars;
+    return cut ? out + QStringLiteral("…") : out;
+}
+
 QList<ClipEntry> parseKlipperHistory(const QStringList &menu, int limit, const QSet<QString> &secret) {
     QList<ClipEntry> out;
     QSet<QString> seen;

@@ -121,6 +121,10 @@ Rectangle {
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 400, name: "shelf-selected", select: 2 },
         { scene: "shelf", state: "expanded", page: "clip/history", h: 400, name: "expanded-clip" },
         { scene: "idle", state: "drop", h: 150, name: "drop-shelf" },
+        { scene: "shelf-long", state: "expanded", page: "shelf/long", h: 320, name: "expanded-shelf-long" },
+        { scene: "shelf-long", state: "expanded", page: "shelf/long", h: 320, name: "shelf-long-selected", select: 3 },
+        { scene: "shelf-long", state: "expanded", page: "clip/long", h: 420, name: "expanded-clip-long" },
+        { scene: "shelf-long", state: "expanded", page: "clip/long", h: 540, name: "clip-long-preview", clipOpen: "L1" },
         { scene: "quota-alone", state: "compact", h: 130, name: "compact-quota" },
         { scene: "quota", state: "expanded", page: "aiquota/all", h: 420, name: "expanded-quota" },
         { scene: "quota-none", state: "expanded", page: "aiquota/none", h: 300, name: "expanded-quota-local" },
@@ -140,7 +144,7 @@ Rectangle {
 
     function shotList() {
         return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
-            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.menu || s.chain || s.select ? 500 : 350 }))
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.menu || s.chain || s.select || s.clipOpen ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
@@ -161,6 +165,8 @@ Rectangle {
             Qt.callLater(openChain)
         if (shot.select)
             Qt.callLater(() => selectShelf(shot.select))
+        if (shot.clipOpen)
+            Qt.callLater(() => openClip(shot.clipOpen))
         if (shot.hover)
             Qt.callLater(() => hoverTray(shot.hover))
     }
@@ -169,6 +175,12 @@ Rectangle {
         const page = findByName(island, "trayPage")
         if (page)
             page.shotHoverKey = key
+    }
+    // one clip row opened to its preview, as a tap on its chevron does
+    function openClip(key) {
+        const page = findByName(island, "clipPage")
+        if (page)
+            page.openKey = key
     }
     // the first n shelf rows selected, as taps on them would
     function selectShelf(n) {

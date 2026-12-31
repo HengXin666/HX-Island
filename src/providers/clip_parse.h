@@ -22,6 +22,9 @@ struct ClipEntry {
 QString clipKey(const QString &text);
 // one line for the list: whitespace runs collapsed, cut at maxChars with an ellipsis
 QString clipPreview(const QString &text, int maxChars = 160);
+// the start of the text as written for the expanded preview: line breaks kept (at most maxLines), trailing spaces of
+// each line and blank lines at both ends dropped, cut at maxChars with an ellipsis
+QString clipExcerpt(const QString &text, int maxChars = 600, int maxLines = 12);
 
 // getClipboardHistoryMenu (newest first) -> the newest `limit` texts: no blank ones, no image entries (Klipper names
 // them "▨ <w>x<h> ..."), no repeats, none whose key is in `secret`

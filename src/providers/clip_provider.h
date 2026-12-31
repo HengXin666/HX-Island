@@ -1,10 +1,12 @@
 // clip provider: Klipper's clipboard history (org.kde.klipper /klipper), the newest 30 texts, plus pins the island
 // keeps in $XDG_DATA_HOME/hx-island/clip-pins.json. clipboardHistoryUpdated only marks the list stale; it is read when
 // the island opens (and once at start), so copying while collapsed costs one flag. No timers.
-// Actions: copy:<key> (setClipboardContents), pin:<key>, unpin:<key>
+// Rows: key, text (one line), full (the start as written, for the preview), chars, lines, pinned, at (first seen, ms;
+// 0 when not seen since the island started). Actions: copy:<key> (setClipboardContents), pin:<key>, unpin:<key>
 #pragma once
 
 #include <QDBusConnection>
+#include <QHash>
 #include <QSet>
 #include <QStringList>
 
@@ -49,6 +51,7 @@ private:
     QList<ClipEntry> m_entries;
     QStringList m_pins;
     QSet<QString> m_secret;
+    QHash<QString, qint64> m_seen; // key -> when the island first saw that text (Klipper keeps no times)
     bool m_present = false; // Klipper answered
     bool m_stale = false;   // history changed since the last read
     bool m_reading = false;

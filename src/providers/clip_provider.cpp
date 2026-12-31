@@ -98,6 +98,13 @@ void ClipProvider::applyHistory(const QStringList &menu) {
     m_present = true;
     m_entries = next;
     m_updatedAt = nowMs();
+    QHash<QString, qint64> seen;
+    for (const ClipEntry &e : std::as_const(m_entries))
+        seen.insert(e.key, m_seen.value(e.key, m_updatedAt));
+    for (const QString &p : std::as_const(m_pins))
+        if (const auto at = m_seen.constFind(clipKey(p)); at != m_seen.cend())
+            seen.insert(at.key(), at.value());
+    m_seen = std::move(seen);
     emit cardsChanged();
 }
 
@@ -171,11 +178,14 @@ QList<Card> ClipProvider::cards() const {
     c.icon = icon::clip;
     c.updatedAt = m_updatedAt;
     QSet<QString> pinned;
-    const auto row = [](const QString &key, const QString &text, bool pin) {
+    const auto row = [this](const QString &key, const QString &text, bool pin) {
         return QVariantMap{{QStringLiteral("key"), key},
                            {QStringLiteral("text"), clipPreview(text)},
+                           {QStringLiteral("full"), clipExcerpt(text)},
                            {QStringLiteral("chars"), int(text.size())},
-                           {QStringLiteral("pinned"), pin}};
+                           {QStringLiteral("lines"), int(text.trimmed().count(QLatin1Char('\n')) + 1)},
+                           {QStringLiteral("pinned"), pin},
+                           {QStringLiteral("at"), m_seen.value(key, 0)}};
     };
     for (const QString &p : m_pins) {
         const QString key = clipKey(p);

@@ -56,6 +56,27 @@ private slots:
         QCOMPARE(clipPreview(QString(300, 'x'), 10), QString(9, 'x') + QStringLiteral("…"));
     }
 
+    void excerptKeepsLineBreaks() {
+        QCOMPARE(clipExcerpt("\n\n  a  \nb\n\n"), QStringLiteral("  a\nb"));
+        QCOMPARE(clipExcerpt("1\n2\n3\n4", 600, 2), QStringLiteral("1\n2…"));
+        QCOMPARE(clipExcerpt(QString(700, 'x')), QString(600, 'x') + QStringLiteral("…"));
+    }
+
+    void rowsCarryPreviewAndFirstSeen() {
+        QTemporaryDir d;
+        ClipProvider p(d.filePath("pins.json"), 30, noBus());
+        p.applyHistory({"one\ntwo\nthree"});
+        const QVariantMap first = p.cards().first().items.first().toMap();
+        QCOMPARE(first.value("text").toString(), QStringLiteral("one two three"));
+        QCOMPARE(first.value("full").toString(), QStringLiteral("one\ntwo\nthree"));
+        QCOMPARE(first.value("lines").toInt(), 3);
+        const qint64 at = first.value("at").toLongLong();
+        QVERIFY(at > 0);
+        p.applyHistory({"new", "one\ntwo\nthree"}); // a text keeps the time it was first seen
+        const auto items = p.cards().first().items;
+        QCOMPARE(items.at(1).toMap().value("at").toLongLong(), at);
+    }
+
     void pinsRoundTrip() {
         const QStringList pins{"多行\n文本", "b"};
         QCOMPARE(parsePins(serializePins(pins)), pins);
