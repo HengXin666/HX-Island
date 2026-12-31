@@ -173,7 +173,7 @@ Rectangle {
         { scene: "approval-long", state: "focus", h: 520, name: "approval-long" },
         { scene: "voice-long", state: "expanded", h: 360, name: "expanded-voice-long" },
         // agenda overflow stress: long todos / meetings / places, many rows, a break, an empty day
-        { scene: "agenda-long", state: "expanded", page: "agenda/today-long", h: 560, name: "expanded-agenda-long" },
+        { scene: "agenda-long", state: "expanded", page: "agenda/today-long", h: 640, name: "expanded-agenda-long" },
         { scene: "agenda-empty", state: "expanded", page: "agenda/today-empty", h: 330, name: "expanded-agenda-empty" },
         { scene: "focus-break", state: "compact", h: 130, name: "compact-focus-break" },
         { scene: "focus-break", state: "expanded", page: "agenda/focus-break", h: 300, name: "expanded-focus-break" },
