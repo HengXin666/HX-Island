@@ -37,6 +37,9 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/notify_parse.h ${ISLAND_PROVIDERS_DIR}/notify_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/notify_monitor.h ${ISLAND_PROVIDERS_DIR}/notify_monitor.cpp
     ${ISLAND_PROVIDERS_DIR}/notify_provider.h ${ISLAND_PROVIDERS_DIR}/notify_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/osd_event.h ${ISLAND_PROVIDERS_DIR}/osd_event.cpp
+    ${ISLAND_PROVIDERS_DIR}/osd_provider.h ${ISLAND_PROVIDERS_DIR}/osd_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/osd_sources.h ${ISLAND_PROVIDERS_DIR}/osd_session.cpp ${ISLAND_PROVIDERS_DIR}/osd_system.cpp
     ${ISLAND_PROVIDERS_DIR}/pxy_parse.h ${ISLAND_PROVIDERS_DIR}/pxy_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/pxy_provider.h ${ISLAND_PROVIDERS_DIR}/pxy_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/reminder_engine.h ${ISLAND_PROVIDERS_DIR}/reminder_engine.cpp

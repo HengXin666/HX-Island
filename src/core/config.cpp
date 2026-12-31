@@ -72,6 +72,14 @@ QJsonObject defaultSections() {
         {QStringLiteral("shelf"), on({{QStringLiteral("file"), QStringLiteral("$XDG_DATA_HOME/hx-island/shelf.json")}})},
         {QStringLiteral("clip"), on({{QStringLiteral("limit"), 30},
                                      {QStringLiteral("pins_file"), QStringLiteral("$XDG_DATA_HOME/hx-island/clip-pins.json")}})},
+        {QStringLiteral("osd"), on({{QStringLiteral("linger_ms"), 1500},
+                                    {QStringLiteral("volume"), true},
+                                    {QStringLiteral("brightness"), true},
+                                    {QStringLiteral("locks"), true},
+                                    {QStringLiteral("input_method"), true},
+                                    {QStringLiteral("power"), true},
+                                    {QStringLiteral("bluetooth"), true},
+                                    {QStringLiteral("pactl"), QStringLiteral("pactl")}})},
     };
 }
 
@@ -117,7 +125,7 @@ Config Config::defaults() {
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
                QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda"),
                QStringLiteral("weather"), QStringLiteral("notify"), QStringLiteral("shelf"), QStringLiteral("clip"),
-               QStringLiteral("aiquota")};
+               QStringLiteral("aiquota"), QStringLiteral("osd")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;

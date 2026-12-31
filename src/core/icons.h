@@ -39,6 +39,17 @@ inline const QString clip = QStringLiteral("clipboard");
 inline const QStringList shelfFiles = {QStringLiteral("folder"), QStringLiteral("image"), QStringLiteral("file-music"),
                                        QStringLiteral("film"), QStringLiteral("file-text"), QStringLiteral("file")};
 
+// the osd provider's glyphs (osd_event.cpp): volume, brightness, lock keys, input method, power, Bluetooth
+inline QStringList osd() {
+    return {QStringLiteral("volume"), QStringLiteral("volume-1"), QStringLiteral("volume-2"), QStringLiteral("volume-x"),
+            QStringLiteral("sun"), QStringLiteral("sun-dim"), QStringLiteral("arrow-big-up"),
+            QStringLiteral("arrow-big-up-dash"), QStringLiteral("hash"), QStringLiteral("languages"),
+            QStringLiteral("keyboard"), QStringLiteral("plug-zap"), QStringLiteral("battery"),
+            QStringLiteral("battery-low"), QStringLiteral("battery-medium"), QStringLiteral("battery-full"),
+            QStringLiteral("bluetooth-connected"), QStringLiteral("bluetooth-off"), QStringLiteral("headphones"),
+            QStringLiteral("mouse"), QStringLiteral("gamepad-2")};
+}
+
 // every icon a provider can put on a card or an action (the test walks this list)
 inline QStringList all() {
     return QStringList{hako, media, video, pxy, webx, top, voice, reminder, audio, audioMuted, net, agenda, todo, focus,
@@ -46,7 +57,8 @@ inline QStringList all() {
             // actions
             QStringLiteral("skip-back"), QStringLiteral("skip-forward"), QStringLiteral("play"), QStringLiteral("pause"),
             QStringLiteral("zap"), QStringLiteral("volume-x"), QStringLiteral("clock"), QStringLiteral("check"),
-            QStringLiteral("save"), QStringLiteral("external-link"), QStringLiteral("x"), QStringLiteral("plus")} + weather() + shelfFiles;
+            QStringLiteral("save"), QStringLiteral("external-link"), QStringLiteral("x"), QStringLiteral("plus")}
+           + weather() + shelfFiles + osd();
 }
 
 } // namespace island::icon

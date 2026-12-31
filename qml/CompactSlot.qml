@@ -16,7 +16,8 @@ Item {
     readonly property string kind: Island.template(card)
     readonly property color accent: Theme.brand
     readonly property color tint: kind === "approval" ? (Island.highRisk(card) ? "#ff5a5a" : Theme.warning)
-                                 : kind === "voice" ? "#ff5a5a" : kind === "reminder" ? accent : "#ffffff"
+                                 : kind === "voice" ? "#ff5a5a" : kind === "reminder" ? accent
+                                 : kind === "osd" && card.urgency >= 2 ? Theme.warning : "#ffffff"
     readonly property var speed: card ? Island.speeds(card.value) : null
     implicitWidth: loader.item ? loader.item.implicitWidth : 0
     implicitHeight: 22
@@ -31,6 +32,7 @@ Item {
                        : root.kind === "media" ? bars
                        : root.kind === "voice" ? level
                        : (root.kind === "progress" || root.kind === "quota") && root.card.progress >= 0 ? ring
+                       : root.kind === "osd" ? (root.card.progress >= 0 ? meter : root.card.value ? value : null)
                        : root.kind === "approval" || root.kind === "reminder" || root.kind === "otp" ? null // the label says it all
                        : root.card.value ? value : null
     }
@@ -75,11 +77,37 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Island.liveLabel(root.card)
-                color: root.kind === "approval" ? root.tint : "#ffffff"
+                color: root.kind === "approval" || root.kind === "osd" ? root.tint : "#ffffff"
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: Math.min(implicitWidth, 160)
+            }
+        }
+    }
+    Component { // a system notice's level (volume, brightness, battery): a short bar and the number
+        id: meter
+        Row {
+            spacing: 7
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 46; height: 4; radius: 2
+                color: Qt.rgba(1, 1, 1, 0.22)
+                Rectangle {
+                    width: parent.width * Math.max(0, Math.min(1, root.card.progress))
+                    height: parent.height; radius: parent.radius
+                    color: root.card.urgency >= 2 ? Theme.warning : "#ffffff"
+                    Behavior on width { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durFast } }
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.card.value || ""
+                visible: text !== ""
+                color: "#ffffff"
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
             }
         }
     }

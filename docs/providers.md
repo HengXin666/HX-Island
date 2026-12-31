@@ -22,6 +22,7 @@
 | shelf | `shelf/files` shelf (有文件时才有) | 无 (只在拖入, 点按时动) | 展开时查一次每个文件还在不在 |
 | clip | `clip/history` clip (Klipper 在或有固定时) | Klipper `clipboardHistoryUpdated` 只置脏标记; 服务出现 / 消失 (NameOwnerChanged) | 展开时若脏就读一次 `getClipboardHistoryMenu` |
 | aiquota | `aiquota/all` quota (Claude Code / Codex / DeepSeek 额度) | statusline 文件与 Codex sessions 目录的 inotify (1.5 s 合并); 下一个重置时刻的单次定时器 | DeepSeek 配了 key 文件时查一次余额 (两次至少隔 60 s) |
+| osd | `osd/notice` osd (系统提示, 最新一条) | pactl subscribe 的输出行, ScreenBrightness / fcitx CurrentIM / UPower / BlueZ 信号, evdev LED 事件; 卡片的单次定时器 (1.5 s, 电源与蓝牙 3 s); pactl 退出后的单次重启 (2 s 翻倍到 5 min), 插键盘后的单次重扫 | - |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
 
@@ -142,6 +143,18 @@
 - 收起的岛 (urgency 1): 某个窗口用到 `alert_pct` (默认 80) % 以上, 或用过一半且 `soon_min` (默认 30) 分钟内重置, 或 DeepSeek 余额不可用; 黑丸写「Codex 5 小时 86%」
 - DeepSeek / OpenAI 兼容余额: 只有配置了 `deepseek_key_file` (文件第一行是 key) 才查, 展开时 `GET deepseek_url` (默认 `https://api.deepseek.com/user/balance`), key 只放在请求头里, 失败只记 HTTP 状态码
 
+## osd
+
+- 系统刚做了什么, 岛上冒一下再收: 只有一张卡 `osd/notice`, 新事件顶掉旧的并重新计时; 收起的岛在它在时显示它 (盖过黑丸原来的活动, 授权与提醒照样优先), 它不进展开页, 不改 PageFocus 的选择. KDE 自己的 OSD 不动 (不抑制, 不替换)
+- 每个源的第一次读数是基线, 不出卡; 之后只有真的变了才出: 同一输出的音量或静音变了, 同一屏的亮度百分比变了, 灯的状态变了, 输入法变了
+- 音量 / 静音: `pactl subscribe` (PulseAudio 或 pipewire-pulse) 常驻子进程, 只看 `change` on `sink` / `server`; sink 变了跑一次 `pactl --format=json list sinks` (同时只跑一个, 期间再来的合成跑完后再一次), server 变了先 `pactl get-default-sink`. 换了默认输出 (插耳机) 只换基线不出卡. 取最响的声道
+- 亮度: `org.kde.ScreenBrightness` 的 `BrightnessChanged(s 屏, i 值, s, s)`; 屏的 `Label` 与 `MaxBrightness` 第一次用到时 GetAll 一次, `BrightnessRangeChanged` 更新上限
+- 大写 / 数字锁定: `/dev/input/event*` 里有 Caps / Num 灯的设备 (要在 input 组; 不是就记一行日志, 这一种不出). 打开后立刻 `EVIOCSMASK` 只留 EV_LED 和 EV_SYN, 按键事件根本到不了岛 (没有掩码的内核就不读). KWin 给每个键盘写同一个灯, 按全局状态去重. `/dev/input` 目录变了 (插键盘) 800 ms 后单次重扫
+- 输入法: fcitx5 的 `org.fcitx.Fcitx.InputContext1.CurrentIM(s 名字, s 唯一名, s 语言)` 只发给焦点 APP, 所以单独一条会话总线连接 `BecomeMonitor` 只看这一个信号. fcitx 在换焦点时也会报那个窗口自己的输入法: 焦点变化 (KWin 脚本 `SetFrontApps`) 前后 400 ms 内的不出; 所以切换后约 0.4 s 才出卡. 走 Wayland text-input 而不是 D-Bus 的 APP 里切换, 总线上没有这个信号, 看不到
+- 电源: UPower `OnBattery` 变了出「已接通电源 / 正在使用电池」+ 电量; DisplayDevice `WarningLevel` 从低于 3 升到 3 (低) 及以上且在用电池时出「电量低」(urgency 2, 警告色)
+- 蓝牙: BlueZ `Device1.Connected` 变了出「<名字> 已连接 / 已断开」; 连上 4 s 内 `Battery1` 才到的, 把电量补进同一张卡; 连着时电量从 20% 以上掉到以下出「<名字> 电量低」. 启动时已连着的不出
+- 关掉某一种: `providers.osd` 里 `volume` `brightness` `locks` `input_method` `power` `bluetooth` 写 false, 那个源根本不启动; `linger_ms` 改停留时长; `pactl` 改 pactl 的路径
+
 ## 配置 `~/.config/hx-island/config.json`
 
 文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
@@ -150,7 +163,7 @@
 
 ```json
 {
-  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify", "shelf", "clip", "aiquota"],
+  "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify", "shelf", "clip", "aiquota", "osd"],
   "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"],
   "providers": {
     "mpris": {"enabled": true},
@@ -173,7 +186,9 @@
     "clip": {"enabled": true, "limit": 30, "pins_file": "$XDG_DATA_HOME/hx-island/clip-pins.json"},
     "aiquota": {"enabled": true, "claude_status_files": ["~/.config/token-tracker/tt-status.json", "$XDG_STATE_HOME/hx-island/claude-status.json"],
                 "claude_dir": "~/.claude", "codex_dir": "~/.codex", "alert_pct": 80, "soon_min": 30,
-                "deepseek_key_file": "", "deepseek_url": "https://api.deepseek.com/user/balance"}
+                "deepseek_key_file": "", "deepseek_url": "https://api.deepseek.com/user/balance"},
+    "osd": {"enabled": true, "linger_ms": 1500, "volume": true, "brightness": true, "locks": true,
+            "input_method": true, "power": true, "bluetooth": true, "pactl": "pactl"}
   }
 }
 ```

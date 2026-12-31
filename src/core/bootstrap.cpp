@@ -11,6 +11,7 @@
 #include "../providers/mpris_provider.h"
 #include "../providers/net_provider.h"
 #include "../providers/notify_provider.h"
+#include "../providers/osd_provider.h"
 #include "../providers/pxy_provider.h"
 #include "../providers/shelf_provider.h"
 #include "../providers/top_provider.h"
@@ -51,6 +52,8 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new ClipProvider(cfg, parent);
     if (id == QLatin1String("aiquota"))
         return new AiQuotaProvider(cfg, parent);
+    if (id == QLatin1String("osd"))
+        return new OsdProvider(cfg, parent);
     return nullptr;
 }
 
@@ -63,11 +66,16 @@ ProviderHub *createHub(const Config &config, QObject *parent) {
     for (const auto &known : Config::defaults().order)
         if (!ids.contains(known))
             ids.append(known);
+    DbusProvider *dbus = nullptr;
+    OsdProvider *osd = nullptr;
     for (const auto &id : std::as_const(ids)) {
         if (!config.enabled(id))
             continue;
         if (Provider *p = makeProvider(id, config, hub)) {
+            if (auto *o = qobject_cast<OsdProvider *>(p))
+                osd = o;
             if (auto *d = qobject_cast<DbusProvider *>(p)) {
+                dbus = d;
                 QObject::connect(d, &DbusProvider::activeOutputRequested, hub, &ProviderHub::setActiveOutput);
                 QObject::connect(d, &DbusProvider::fullscreenOutputsRequested, hub, &ProviderHub::setFullscreenOutputs);
                 QObject::connect(d, &DbusProvider::frontAppsRequested, hub, &ProviderHub::setFrontApps);
@@ -75,6 +83,8 @@ ProviderHub *createHub(const Config &config, QObject *parent) {
             hub->addProvider(p, config.orderOf(id));
         }
     }
+    if (dbus && osd) // fcitx reports each window's input method as focus moves: not a switch to show
+        QObject::connect(dbus, &DbusProvider::frontAppsRequested, osd, &OsdProvider::focusMoved);
     return hub;
 }
 

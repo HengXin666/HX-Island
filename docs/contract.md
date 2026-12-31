@@ -4,8 +4,8 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | id | QString | 全局唯一, `<provider>/<本地 id>` |
-| provider | QString | 适配器 id: mpris, pxy, voice, webx, hako, top, dbus:<name> |
-| kind | QString | 模板: media (音乐), video (视频: 同 media 的页面与收起样式, 胶片图标, 没有氛围光与歌词), toggle, approval, progress, reminder, stat, voice, notify (按应用的未读通知), otp (验证码复制卡), shelf (置物架), clip (剪贴板), quota (AI 额度) |
+| provider | QString | 适配器 id: mpris, pxy, voice, webx, hako, top, net, agenda, weather, notify, shelf, clip, aiquota, osd, dbus:<name> |
+| kind | QString | 模板: media (音乐), video (视频: 同 media 的页面与收起样式, 胶片图标, 没有氛围光与歌词), toggle, approval, progress, reminder, stat, voice, notify (按应用的未读通知), otp (验证码复制卡), shelf (置物架), clip (剪贴板), quota (AI 额度), osd (系统提示: 收起时盖在黑丸上一会儿, 不进展开页; title 是黑丸上的字, value + progress 是电平条) |
 | title / subtitle | QString | 主标题, 副标题 |
 | icon | QString | HX-UI-Qt Icon 名或图片地址 (专辑封面: MPRIS 给的 file:// 或 http(s)://), `app:<主题图标>`, `brand:<HxBrands 标记>`; 可用竖线分隔列后备 |
 | value | QString | 主数值 (如 "↑1.2 MB/s"), 可空 |

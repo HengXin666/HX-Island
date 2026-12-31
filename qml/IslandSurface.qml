@@ -91,13 +91,17 @@ Item {
         return m
     }
     // re-evaluated when a card's kind, activity or urgency changes, not only when rows come and go
-    readonly property var pagerInput: cards.map(c => ({ id: c.id, rank: Island.liveRank(c, compactKinds, frontApps) }))
+    readonly property var pagerInput: cards.filter(c => Island.template(c) !== "osd")
+                                           .map(c => ({ id: c.id, rank: Island.liveRank(c, compactKinds, frontApps) }))
     onPagerInputChanged: pager.sync(pagerInput, tray ? ["tray"] : [])
     readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
     readonly property var approval: cards.find(c => c.kind === "approval" && c.urgency >= 2) || null
     readonly property var focusCard: interrupt && !leaving ? interrupt : approval
-    readonly property var main: cardById[pager.compact] || null
+    // a system notice (volume, brightness, a lock key, the input method, power, Bluetooth) takes the pill for its
+    // moment and hands it back; it is never a page
+    readonly property var notice: Island.notice(cards)
+    readonly property var main: notice || cardById[pager.compact] || null
     readonly property var second: live.find(c => c !== main) || null
     // the pages: PageFocus keeps this list fixed while the island is open (new activity waits for the next opening)
     readonly property list<string> pageIds: pager.order

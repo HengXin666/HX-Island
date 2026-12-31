@@ -58,11 +58,12 @@ private slots:
                                                       {"ip_urls", QJsonArray{"http://127.0.0.1:1/ip"}}}},
                               {"aiquota", QJsonObject{{"claude_status_files", QJsonArray{"/nonexistent/claude.json"}},
                                                       {"claude_dir", "/nonexistent/.claude"},
-                                                      {"codex_dir", "/nonexistent/.codex"}}}};
+                                                      {"codex_dir", "/nonexistent/.codex"}}},
+                              {"osd", QJsonObject{{"pactl", "/nonexistent/pactl"}}}};
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), 14);
+        QCOMPARE(hub->providers().size(), 15);
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);
