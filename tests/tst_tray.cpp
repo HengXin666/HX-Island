@@ -1,6 +1,8 @@
 // tray: item addresses, SNI pixmaps, GetAll properties, dbusmenu entries, the model and its backend calls, and the
 // Plasma takeover scripts; no bus (the sandbox and CI have no dbus-daemon), so the bus side is covered by the
 // parsers it feeds
+#include <QCoreApplication>
+#include <QFileInfo>
 #include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -176,7 +178,8 @@ private slots:
         QVERIFY(t.attention());
         QCOMPARE(t.menuPath, QString("/MenuBar"));
         QCOMPARE(t.iconPixmap.size(), 1);
-        QCOMPARE(t.tooltip, QString("Telegram\n3 条未读\n消息 & 通知"));
+        QCOMPARE(t.tooltipTitle, QString("Telegram"));
+        QCOMPARE(t.tooltipText, QString("3 条未读\n消息 & 通知"));
         tray::applyProperties(t, {{"Status", "Active"}, {"Menu", "/"}});
         QVERIFY(!t.attention());
         QVERIFY(t.menuPath.isEmpty()); // "/" means no menu
@@ -221,7 +224,8 @@ private slots:
         QCOMPARE(m.pinned().size(), 1);
         QCOMPARE(m.pinned().first().toMap().value("key").toString(), QString("t2"));
         TrayItem again = item("t2", "steam");
-        again.iconName = "steam";
+        again.iconName = "steam"; // not installed here: the app's icon draws
+        again.appIcon = QStringLiteral(ISLAND_TEST_ICON);
         m.upsert(again);
         QCOMPARE(m.count(), 2);
         QCOMPARE(m.find("t2")->revision, 1);
@@ -352,26 +356,57 @@ trays = [applet];
         QCOMPARE(run(js, plasma::hideScript({"steam"})), QStringLiteral("0"));
     }
 
-    // an item with no title of its own is named by its app (desktop entry), then its Id, then its program; the
-    // hover text adds the app when the title does not say it
+    // what hovering an item names it (#36), as the owner's real tray had them: its Title, unless that only repeats
+    // the Id; else its ToolTip's title; else its app's desktop entry Name; else its process; else its Id. Never empty
     void namesEveryItem() {
-        TrayItem t;
-        t.id = QStringLiteral("BotArk_status_icon_1");
-        t.program = QStringLiteral("botark");
-        QCOMPARE(t.name(), QStringLiteral("BotArk_status_icon_1"));
-        t.appName = QStringLiteral("BotArk");
-        QCOMPARE(t.name(), QStringLiteral("BotArk"));
-        t.title = QStringLiteral("ROG: gpu mode = Ultimate");
-        t.appName = QStringLiteral("ROG Control Center");
-        QCOMPARE(t.name(), t.title);
-        QCOMPARE(t.hoverText(), QStringLiteral("ROG: gpu mode = Ultimate\nROG Control Center"));
-        TrayItem bare;
-        bare.program = QStringLiteral("magpie-linux-amd64");
-        QCOMPARE(bare.name(), QStringLiteral("magpie-linux-amd64"));
+        TrayItem rog; // Title of its own
+        rog.id = QStringLiteral("ROG Control Center");
+        rog.title = QStringLiteral("ROG: gpu mode = Ultimate");
+        rog.appName = QStringLiteral("ROG 控制中心");
+        QCOMPARE(rog.name(), rog.title);
+        QCOMPARE(rog.hoverText(), QStringLiteral("ROG: gpu mode = Ultimate\nROG 控制中心"));
+
+        TrayItem magpie; // no Title: the ToolTip's title
+        magpie.id = QStringLiteral("magpie");
+        magpie.tooltipTitle = QStringLiteral("magpie");
+        magpie.tooltipText = QStringLiteral("今天 1830 万 token");
+        magpie.program = QStringLiteral("magpie-linux-amd64");
+        QCOMPARE(magpie.name(), QStringLiteral("magpie"));
+        QCOMPARE(magpie.hoverText(), QStringLiteral("magpie\n今天 1830 万 token"));
+
+        TrayItem pxy; // a Title that is only the Id gives way to the ToolTip's title
+        pxy.id = pxy.title = QStringLiteral("hx-pxy-client");
+        pxy.tooltipTitle = QStringLiteral("HX-Pxy · 规则模式");
+        QCOMPARE(pxy.name(), QStringLiteral("HX-Pxy · 规则模式"));
+
+        TrayItem chrome; // nothing but an Id: the process, then its app, beat an internal Id
+        chrome.id = QStringLiteral("chrome_status_icon_1");
+        QCOMPARE(chrome.name(), QStringLiteral("chrome_status_icon_1"));
+        chrome.program = QStringLiteral("chrome");
+        QCOMPARE(chrome.name(), QStringLiteral("chrome"));
+        chrome.appName = QStringLiteral("Google Chrome");
+        QCOMPARE(chrome.name(), QStringLiteral("Google Chrome"));
+        QCOMPARE(chrome.initial(), QStringLiteral("G"));
+
+        TrayItem bare; // the bus told nothing yet
+        QVERIFY(!bare.name().isEmpty());
+        QVERIFY(!bare.hoverText().isEmpty());
+
         TrayModel m;
-        t.key = QStringLiteral("t9");
-        m.upsert(t);
-        QCOMPARE(m.data(m.index(0), TrayModel::NameRole).toString(), t.title);
+        rog.key = QStringLiteral("t9");
+        m.upsert(rog);
+        QCOMPARE(m.data(m.index(0), TrayModel::NameRole).toString(), rog.title);
+        QCOMPARE(m.data(m.index(0), TrayModel::TooltipRole).toString(), rog.hoverText());
+    }
+
+    // the process name of an item's owner when no desktop entry names it: its AppImage, else its executable
+    void namesTheProcess() {
+        QCOMPARE(appImageName(QStringLiteral("/home/hx/Apps/HX-Pxy-0.3.18-x86_64.AppImage")), QStringLiteral("HX-Pxy"));
+        QCOMPARE(appImageName(QStringLiteral("QQ_3.2.23_260108_x86_64_01.AppImage")), QStringLiteral("QQ"));
+        QCOMPARE(appImageMountName(QStringLiteral("/tmp/.mount_HX-PxyAhJaPD/usr/bin/x")), QStringLiteral("HX-Pxy"));
+        QVERIFY(appImageMountName(QStringLiteral("/usr/bin/botark")).isEmpty());
+        const AppInfo self = appForProcess(QCoreApplication::applicationPid(), QString());
+        QCOMPARE(self.program, QFileInfo(QCoreApplication::applicationFilePath()).fileName());
     }
 
     void findsTheAppOfAProcess() {

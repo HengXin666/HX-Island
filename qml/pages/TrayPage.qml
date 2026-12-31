@@ -9,8 +9,10 @@ import HxUi
 
 ColumnLayout {
     id: root
+    objectName: "trayPage"
     property QtObject tray
     property string hoveredTip: ""
+    property string shotHoverKey: "" // screenshots only: the item drawn as if the pointer were on it
     readonly property int cell: 48
     readonly property int columns: Math.max(1, Math.floor(width / cell))
     signal menuRequested(string key, real sceneX, real sceneY)
@@ -36,6 +38,7 @@ ColumnLayout {
             TrayIcon {
                 width: root.cell
                 height: 44
+                forceHover: key === root.shotHoverKey
                 onHoveredChanged: root.hoveredTip = hovered ? tooltip : (root.hoveredTip === tooltip ? "" : root.hoveredTip)
                 onActivated: (x, y) => root.tray.activate(key, x, y)
                 onSecondary: (x, y) => root.tray.secondaryActivate(key, x, y)

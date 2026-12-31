@@ -7,11 +7,10 @@ import HxUi
 GlyphButton {
     id: root
     property bool on: false
-    signal toggled()
     objectName: "keepOpen"
     text: "保持展开"
     size: Theme.fontSmall
     color: on ? Theme.brand : Qt.rgba(1, 1, 1, 0.5)
     tip: on ? "移开时收起" : "移开时也不收起"
-    onClicked: root.toggled()
+    onClicked: root.toggled() // AbstractButton's own toggled(): declaring it again is a QML error (invalidOverride)
 }

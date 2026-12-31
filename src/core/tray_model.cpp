@@ -20,7 +20,8 @@ const QHash<int, QByteArray> kRoles = {
     {TrayModel::StatusRole, "status"},   {TrayModel::AttentionRole, "attention"},
     {TrayModel::PassiveRole, "passive"}, {TrayModel::IconSourceRole, "iconSource"},
     {TrayModel::LookRole, "look"},       {TrayModel::PinnedRole, "pinned"},
-    {TrayModel::HasMenuRole, "hasMenu"},     {TrayModel::NameRole, "name"},
+    {TrayModel::HasMenuRole, "hasMenu"}, {TrayModel::NameRole, "name"},
+    {TrayModel::InitialRole, "initial"},
 };
 
 // An item's IconThemePath joins the theme and fallback search paths once, so QIcon::fromTheme finds its icons
@@ -141,9 +142,7 @@ QHash<int, QByteArray> TrayModel::roleNames() const {
 }
 
 QString TrayModel::iconSource(const TrayItem &item) const {
-    const bool any = !item.iconName.isEmpty() || !item.iconPixmap.isEmpty() || !item.attentionIconName.isEmpty() ||
-                     !item.attentionPixmap.isEmpty() || !item.appIcon.isEmpty();
-    if (!any)
+    if (!item.iconDraws)
         return {};
     return QStringLiteral("image://tray/%1/%2").arg(item.key).arg(item.revision);
 }
@@ -165,6 +164,7 @@ QVariant TrayModel::data(const QModelIndex &index, int role) const {
     case LookRole: return it.look;
     case PinnedRole: return pinnedIds_.contains(it.id);
     case HasMenuRole: return !it.menuPath.isEmpty();
+    case InitialRole: return it.initial();
     default: return {};
     }
 }
@@ -177,6 +177,7 @@ QVariantList TrayModel::pinned() const {
                 continue;
             out.append(QVariantMap{{QStringLiteral("key"), it.key}, {QStringLiteral("title"), it.name()},
                                    {QStringLiteral("iconSource"), iconSource(it)}, {QStringLiteral("look"), it.look},
+                                   {QStringLiteral("initial"), it.initial()},
                                    {QStringLiteral("attention"), it.attention()}});
             break;
         }
@@ -197,6 +198,8 @@ const TrayItem *TrayModel::find(const QString &key) const {
 }
 
 void TrayModel::upsert(TrayItem item) {
+    // an icon that names a theme icon not installed, or pixmaps of the wrong size, draw nothing: drawn as the initial
+    item.iconDraws = item.look.isEmpty() && !itemIcon(item, 22, 1.0).isNull();
     const int r = rowOf(item.key);
     const bool pinnedBefore = r >= 0 && pinnedIds_.contains(items_.at(r).id);
     if (r >= 0) {

@@ -131,10 +131,10 @@ Item {
     // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
     // is back at pill size; the small surface is the panel strip, which holds every pill-sized morph (hint, compact,
     // idle, the bubble)
-    readonly property bool wantLarge: open || closing || menu.opened || hover.hovered || dropping
+    readonly property bool wantLarge: open || closing || menu.opened || hover.inside || dropping
     // the open page asks to stay (保持展开, or a file being dragged out of the shelf): leaving does not collapse
     readonly property bool held: !!expandedLoader.item && (expandedLoader.item.keepOpen || expandedLoader.item.dragging)
-    onHeldChanged: if (!held && mode === "expanded" && !hover.hovered) leaveTimer.restart()
+    onHeldChanged: if (!held && mode === "expanded" && !hover.inside) leaveTimer.restart()
     readonly property int dropW: 300
     readonly property int dropH: 84
     // open: the tallest the shape has been since it opened, so a shorter page picked from the glyph row does not
@@ -250,7 +250,7 @@ Item {
     Timer { id: holdTimer; interval: Math.max(1, root.hoverHoldMs); onTriggered: root.expandTo("") }
     Timer { id: leaveTimer; interval: 400; onTriggered: if (!menu.opened && !root.held) root.mode = "rest" }
     // after a drop the pointer may not move again over the island: collapse unless it is there
-    Timer { id: afterDrop; interval: 1800; onTriggered: if (!hover.hovered && !root.held && root.mode === "expanded") root.mode = "rest" }
+    Timer { id: afterDrop; interval: 1800; onTriggered: if (!hover.inside && !root.held && root.mode === "expanded") root.mode = "rest" }
     Timer { id: menuLeaveTimer; interval: 1200; onTriggered: menu.close() }
     onShownChanged: if (shown !== "expanded" && menu.opened) menu.close()
 
@@ -328,6 +328,12 @@ Item {
                     Image { anchors.fill: parent; visible: modelData.iconSource !== ""; source: modelData.iconSource; sourceSize: Qt.size(40, 40); fillMode: Image.PreserveAspectFit }
                     BrandIcon { anchors.fill: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("brand:"); brand: modelData.look.slice(6); size: 18; colored: true }
                     Icon { anchors.centerIn: parent; visible: modelData.iconSource === "" && modelData.look.startsWith("glyph:"); name: modelData.look.slice(6); size: 17; color: "#ffffff" }
+                    Rectangle { // no icon draws: the initial, as in the drawer
+                        anchors.fill: parent; radius: 10
+                        visible: modelData.iconSource === "" && modelData.look === ""
+                        color: Qt.rgba(1, 1, 1, 0.16)
+                        Text { anchors.centerIn: parent; text: modelData.initial || ""; textFormat: Text.PlainText; color: "#ffffff"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                    }
                     TapHandler { onTapped: root.tray.activate(modelData.key, 0, 0) }
                 }
             }
@@ -401,46 +407,49 @@ Item {
         Rectangle { // dragging files over the open island
             anchors.fill: parent
             z: 2
-            radius: parent.radius
+            radius: shell.radius // parent is the shape's content item, which has no radius
             visible: root.dropping && root.open
             color: Qt.rgba(0, 0, 0, 0.86)
             ShelfDropHint { anchors.centerIn: parent; detail: false }
         }
     }
 
-    // hover covers the pill and the bubble; holding it expands, leaving collapses
-    Item {
+    // files dragged from another app onto the top edge (the idle strip is the hot zone): the drop target opens.
+    // A drag out of the shelf itself is not taken back in
+    ShelfDropArea {
+        id: dropZone
         x: root.inputRect.x; y: root.inputRect.y; width: root.inputRect.width; height: root.inputRect.height
-        // files dragged from another app onto the top edge (the idle strip is the hot zone): the drop target opens.
-        // A drag out of the shelf itself is not taken back in
-        ShelfDropArea {
-            id: dropZone
-            anchors.fill: parent
-            enabled: root.forcedState === ""
-            refuse: !!root.focusCard || (!!expandedLoader.item && expandedLoader.item.dragging)
-            onFilesDropped: urls => {
-                root.hub.activate("shelf/files", "add:" + urls.join("\r\n"))
-                Qt.callLater(() => root.expandTo("shelf/files"))
-                afterDrop.restart()
-            }
+        enabled: root.forcedState === ""
+        refuse: !!root.focusCard || (!!expandedLoader.item && expandedLoader.item.dragging)
+        onFilesDropped: urls => {
+            root.hub.activate("shelf/files", "add:" + urls.join("\r\n"))
+            Qt.callLater(() => root.expandTo("shelf/files"))
+            afterDrop.restart()
         }
-        HoverHandler {
-            id: hover
-            enabled: root.forcedState === ""
-            onHoveredChanged: {
-                if (hovered) {
-                    root.pointerEntered()
-                    leaveTimer.stop()
-                    menuLeaveTimer.stop()
-                    if (!root.open && root.hoverHoldMs > 0)
-                        holdTimer.restart()
-                } else {
-                    holdTimer.stop()
-                    if (menu.opened)
-                        menuLeaveTimer.restart()
-                    else if (root.mode === "expanded")
-                        leaveTimer.restart()
-                }
+    }
+    // hover covers the pill and the bubble (inputRect); holding it expands, leaving collapses. The handler sits on
+    // the root, not on an item laid over the shape: Qt hands a hover to the topmost subtree that takes it and its
+    // ancestors only, so a HoverHandler on an item over the shape kept every HoverHandler inside the shape (tray
+    // icons, the glyph row) from ever being hovered (#36). The root is an ancestor of all of them
+    HoverHandler {
+        id: hover
+        enabled: root.forcedState === ""
+        readonly property bool inside: hovered && point.position.x >= root.inputRect.x
+            && point.position.x <= root.inputRect.x + root.inputRect.width
+            && point.position.y >= root.inputRect.y && point.position.y <= root.inputRect.y + root.inputRect.height
+        onInsideChanged: {
+            if (inside) {
+                root.pointerEntered()
+                leaveTimer.stop()
+                menuLeaveTimer.stop()
+                if (!root.open && root.hoverHoldMs > 0)
+                    holdTimer.restart()
+            } else {
+                holdTimer.stop()
+                if (menu.opened)
+                    menuLeaveTimer.restart()
+                else if (root.mode === "expanded")
+                    leaveTimer.restart()
             }
         }
     }
@@ -488,7 +497,7 @@ Item {
             root.menuPending = ""
             if (root.tray)
                 root.tray.closeMenu()
-            if (!hover.hovered && root.mode === "expanded")
+            if (!hover.inside && root.mode === "expanded")
                 leaveTimer.restart()
         }
     }

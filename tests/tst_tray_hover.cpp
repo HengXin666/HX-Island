@@ -1,6 +1,8 @@
 // Hovering a tray icon in the island's drawer names it (the owner saw nothing): the real IslandSurface with a
 // TrayModel, opened on the tray page by the pointer as on the desktop; the pointer over an icon lights it, the line
 // under the grid names it and the Tooltip shows its name as plain text
+#include <functional>
+
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickView>
@@ -33,20 +35,33 @@ TrayItem item(const QString &key, const QString &id, const QString &title, const
     t.key = key;
     t.id = id;
     t.title = title;
-    t.tooltip = tip;
+    t.tooltipTitle = tip.section(QLatin1Char('\n'), 0, 0);
+    t.tooltipText = tip.section(QLatin1Char('\n'), 1);
     t.look = QStringLiteral("glyph:circle");
     return t;
 }
-// the visible ToolTip popup's text, from the window's overlay
-QString shownTooltip(QQuickView &view) {
-    QQuickItem *overlay = view.contentItem()->findChild<QQuickItem *>(QStringLiteral(""), Qt::FindDirectChildrenOnly);
-    Q_UNUSED(overlay);
-    QString out;
-    const auto popups = view.rootObject()->findChildren<QObject *>();
-    for (QObject *o : popups)
-        if (o->inherits("QQuickToolTip") && o->property("visible").toBool())
-            out = o->property("text").toString();
+// the visible ToolTip: Repeater delegates have no QObject parent, so walk the item tree
+QObject *visibleTooltip(QQuickView &view) {
+    QObject *out = nullptr;
+    std::function<void(QQuickItem *)> walk = [&](QQuickItem *it) {
+        for (QObject *o : it->children())
+            if (o->inherits("QQuickToolTip") && o->property("visible").toBool())
+                out = o;
+        for (QQuickItem *c : it->childItems())
+            walk(c);
+    };
+    walk(view.contentItem());
     return out;
+}
+QString shownTooltip(QQuickView &view) {
+    QObject *tip = visibleTooltip(view);
+    return tip ? tip->property("text").toString() : QString();
+}
+// the shown ToolTip's box in the window: it must lie inside the surface, or the compositor cuts it off
+QRectF tooltipBox(QQuickView &view) {
+    QObject *tip = visibleTooltip(view);
+    auto *bg = tip ? tip->property("background").value<QQuickItem *>() : nullptr;
+    return bg ? bg->mapRectToScene(QRectF(0, 0, bg->width(), bg->height())) : QRectF();
 }
 } // namespace
 
@@ -89,7 +104,7 @@ private slots:
         QVERIFY(QTest::qWaitFor([&] { icons.clear(); collect(island, QStringLiteral("trayIcon"), icons); return icons.size() == 3; }, 2000));
         QTest::qWait(400); // the shape settles
 
-        const QStringList want = {QStringLiteral("chrome_status_icon_1"), QStringLiteral("QQ"), QStringLiteral("hx-pxy-client")};
+        const QStringList want = {QStringLiteral("chrome_status_icon_1"), QStringLiteral("QQ"), QStringLiteral("HX-Pxy · 规则模式")};
         for (int i = 0; i < icons.size(); ++i) {
             QQuickItem *icon = icons.at(i);
             const QPointF c = icon->mapToScene(QPointF(icon->width() / 2, icon->height() / 2));
@@ -101,6 +116,10 @@ private slots:
             QVERIFY(line);
             QTRY_COMPARE_WITH_TIMEOUT(line->property("text").toString(), want.at(i), 1000);
             QTRY_VERIFY_WITH_TIMEOUT(shownTooltip(view).startsWith(want.at(i)), 1500);
+            const QRectF box = tooltipBox(view);
+            QVERIFY2(!box.isEmpty() && QRectF(0, 0, view.width(), view.height()).contains(box),
+                     qPrintable(QStringLiteral("tooltip %1 at %2,%3 %4x%5 leaves the surface").arg(i)
+                                    .arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height())));
         }
         QTRY_VERIFY(shownTooltip(view).contains(QStringLiteral("↑ 124 KB/s")));
         QCOMPARE(island->property("shown").toString(), QStringLiteral("expanded"));

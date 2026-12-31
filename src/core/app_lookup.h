@@ -25,11 +25,19 @@ struct DesktopEntry {
     QString wmClass; // StartupWMClass
 };
 
-// the entry that names this program: file, Exec program or StartupWMClass equal to one of the keys (case
-// insensitive), keys tried in order; {} when none does
-AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys);
-// keys from the process: exe basename, comm, the item's Id; then the lookup over the installed entries (read once);
-// program is set whenever the process could be read
+// the entry that names this program: file, Exec program, StartupWMClass or Name equal to one of the keys (case
+// insensitive), keys tried in order; then, for prefix (an AppImage mount's name cut to 6 characters, "HX-Isl"),
+// the one entry whose file or Name starts with it; {} when none does
+AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys, const QString &prefix = {});
+// an AppImage's name without version and architecture: "/home/hx/Apps/HX-Pxy-0.3.18-x86_64.AppImage" -> "HX-Pxy",
+// "QQ_3.2.23_260108_x86_64_01.AppImage" -> "QQ"
+QString appImageName(const QString &path);
+// the name an AppImage mount carries: "/tmp/.mount_HX-PxyAhJaPD/usr/bin/x" -> "HX-Pxy" (the runtime keeps the first
+// 6 characters of the file name and adds 6 random ones); empty for a path not under such a mount
+QString appImageMountName(const QString &exePath);
+// keys from the process: its AppImage (APPIMAGE in its environment, else its /tmp/.mount_ path), exe basename,
+// comm, the item's Id; then the lookup over the installed entries (read once). program is the AppImage's name for
+// an AppImage, else the exe's, set whenever the process could be read
 AppInfo appForProcess(qint64 pid, const QString &itemId);
 // one .desktop file's [Desktop Entry], Name in `locale` ("zh_CN") when it has one
 DesktopEntry parseDesktopEntry(const QString &file, const QByteArray &text, const QString &locale);

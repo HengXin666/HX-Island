@@ -1,6 +1,7 @@
-// TrayIcon: one tray item in the drawer: its icon (image://tray, or a brand mark / glyph in fixtures), dimmed while
-// Passive, an accent dot while NeedsAttention, a soft white disc under the pointer, and its name (and the app it
-// belongs to) in a tooltip on hover and as its accessible name. Emits clicks in global pixels.
+// TrayIcon: one tray item in the drawer: its icon (image://tray, or a brand mark / glyph in fixtures; an item with
+// no icon that draws gets its name's initial in a circle), dimmed while Passive, an accent dot while NeedsAttention,
+// a soft white disc under the pointer, and its name (and the app it belongs to) in a plain-text tooltip on hover (an
+// app's tooltip markup is never rendered) and as its accessible name. Emits clicks in global pixels.
 //   TrayIcon { onActivated: (x, y) => tray.activate(key, x, y) }   (delegate of a TrayModel)
 import QtQuick
 import HxUi
@@ -14,9 +15,11 @@ Item {
     required property string tooltip
     required property string iconSource
     required property string look
+    required property string initial
     required property bool attention
     required property bool passive
-    readonly property bool hovered: hover.hovered
+    property bool forceHover: false // screenshots: drawn hovered without a pointer
+    readonly property bool hovered: hover.hovered || forceHover
     Accessible.role: Accessible.Button
     Accessible.name: name
     Accessible.description: tooltip
@@ -58,11 +61,26 @@ Item {
             colored: true
         }
         Icon {
-            visible: root.iconSource === "" && !root.look.startsWith("brand:")
+            visible: root.iconSource === "" && root.look.startsWith("glyph:")
             anchors.centerIn: parent
-            name: root.look.startsWith("glyph:") ? root.look.slice(6) : "circle-dot"
+            name: root.look.slice(6)
             size: 20
             color: "#ffffff"
+        }
+        Rectangle { // no icon of its own draws: its initial, never a placeholder glyph
+            objectName: "trayInitial"
+            visible: root.iconSource === "" && root.look === ""
+            anchors.centerIn: parent
+            width: 22; height: 22; radius: 11
+            color: Qt.rgba(1, 1, 1, 0.16)
+            Text {
+                anchors.centerIn: parent
+                text: root.initial
+                textFormat: Text.PlainText
+                color: "#ffffff"
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
         }
     }
     Rectangle {
@@ -74,7 +92,24 @@ Item {
         color: Theme.brand
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    Tooltip { text: root.tooltip; shown: root.hovered && !tap.pressed }
+    Tooltip {
+        id: tip
+        objectName: "trayTooltip"
+        text: root.tooltip
+        shown: root.hovered && !tap.pressed
+        // a long title or status line wraps inside 300 px and stops after 6 lines, so the tip never runs off the
+        // island's surface (the overlay keeps it inside the window's margins)
+        width: Math.min(implicitWidth, 300)
+        contentItem: Text { // plain: an app's tooltip is shown as written, never parsed as markup
+            text: tip.text
+            textFormat: Text.PlainText
+            font: tip.font
+            color: Theme.popoverForeground
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 6
+            elide: Text.ElideRight
+        }
+    }
     TapHandler {
         id: tap
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
