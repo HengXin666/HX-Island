@@ -26,7 +26,8 @@ ColumnLayout {
     readonly property bool paged: items.length > perPage
     readonly property int maxFirst: Math.max(0, items.length - perPage)
     readonly property int shownFirst: Math.min(first, maxFirst)
-    readonly property int tileH: 100
+    // picture, two name lines, the size line: from the font's own line heights, so no font cuts the size off
+    readonly property int tileH: Math.ceil(57 + 2 * nameFont.height * 0.95 + 1 + metaFont.height + 6)
     signal keepOpenToggled()
     spacing: Theme.space2
 
@@ -79,6 +80,8 @@ ColumnLayout {
         return Qt.rgba(1, 1, 1, 0.22)
     }
 
+    FontMetrics { id: nameFont; font.pixelSize: Theme.fontCaption; font.weight: Font.DemiBold }
+    FontMetrics { id: metaFont; font.pixelSize: Theme.fontCaption }
     Timer { id: clearTimer; interval: 3000; onTriggered: root.confirmClear = false } // only after a tap on 清空
 
     PageHeader {

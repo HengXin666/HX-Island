@@ -27,6 +27,7 @@ ColumnLayout {
     }
     readonly property int rowH: 32
     readonly property int maxRows: 6
+    property real openExtra: 0 // the open row's preview: the card grows by it rather than cutting it
     signal keepOpenToggled()
     spacing: Theme.space2
 
@@ -138,7 +139,7 @@ ColumnLayout {
     Rectangle { // the list's card
         visible: root.shown.length > 0
         Layout.fillWidth: true
-        implicitHeight: Math.min(list.contentHeight, root.maxRows * root.rowH) + 2 * Theme.space1
+        implicitHeight: Math.min(list.contentHeight, root.maxRows * root.rowH + root.openExtra) + 2 * Theme.space1
         radius: Theme.radiusLg
         color: Qt.rgba(1, 1, 1, 0.05)
 
@@ -155,11 +156,15 @@ ColumnLayout {
                 id: row
                 objectName: "clipRow"
                 required property var modelData
+                required property int index
                 readonly property bool copied: root.copiedKey === modelData.key
                 readonly property bool open: root.openKey === modelData.key
                 readonly property bool wide: (modelData.lines || 1) > 1 || (modelData.chars || 0) > 36
                 width: list.width
-                height: root.rowH + (open ? detail.height + Theme.space2 : 0)
+                readonly property real extra: open ? detail.height + Theme.space2 : 0
+                height: root.rowH + extra
+                onExtraChanged: if (open || root.openKey === "") root.openExtra = extra
+                onOpenChanged: if (open) Qt.callLater(() => list.positionViewAtIndex(index, ListView.Contain))
                 Behavior on height { NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic } }
                 clip: true
 
