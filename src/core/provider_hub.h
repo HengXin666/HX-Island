@@ -83,7 +83,8 @@ public:
     QVariantList frontApps() const { return m_frontApps; }
     void setFrontApps(const QVariantList &apps);
 
-    // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf)
+    // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf).
+    // An action "settings:<section>" goes to no provider: the hub emits settingsRequested(section)
     Q_INVOKABLE void activate(const QString &cardId, const QString &actionId);
     // the text an approval card's input field submitted (contract: input)
     Q_INVOKABLE void answer(const QString &cardId, const QString &text);
@@ -101,6 +102,8 @@ signals:
     void fullscreenOutputsChanged();
     void frontAppsChanged();
     void interrupt(const QVariantMap &card);
+    // a card's action asked for the settings window at that section (the weather card's 去设置: "weather")
+    void settingsRequested(const QString &section);
     // an urgency-3 card left (answered or cancelled elsewhere, or no longer urgent)
     void interruptEnded(const QString &cardId);
 

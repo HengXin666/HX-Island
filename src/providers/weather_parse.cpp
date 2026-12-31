@@ -43,6 +43,20 @@ std::optional<WeatherPlace> parseGeocode(const QByteArray &json, const QString &
                  r.value(QLatin1String("longitude")), city);
 }
 
+QList<GeoMatch> parseGeocodeMatches(const QByteArray &json) {
+    QList<GeoMatch> out;
+    for (const auto &v : object(json).value(QLatin1String("results")).toArray()) {
+        const auto r = v.toObject();
+        const QJsonValue lat = r.value(QLatin1String("latitude")), lon = r.value(QLatin1String("longitude"));
+        const QString name = r.value(QLatin1String("name")).toString();
+        if (name.isEmpty() || !lat.isDouble() || !lon.isDouble() || !sane(lat.toDouble(), lon.toDouble()))
+            continue;
+        out.append({name, r.value(QLatin1String("admin1")).toString(), r.value(QLatin1String("country")).toString(),
+                    lat.toDouble(), lon.toDouble()});
+    }
+    return out;
+}
+
 std::optional<WeatherPlace> parseIpwho(const QByteArray &json) {
     const auto o = object(json);
     if (!o.value(QLatin1String("success")).toBool())
@@ -110,18 +124,18 @@ std::optional<Forecast> parseForecast(const QByteArray &json, QString *error) {
     return f;
 }
 
-QUrl geocodeUrl(const QString &base, const QString &city) {
+QUrl geocodeUrl(const QString &base, const QString &city, int count) {
     QUrl u(base);
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("name"), city);
-    q.addQueryItem(QStringLiteral("count"), QStringLiteral("1"));
+    q.addQueryItem(QStringLiteral("count"), QString::number(qBound(1, count, 100)));
     q.addQueryItem(QStringLiteral("language"), QStringLiteral("zh"));
     q.addQueryItem(QStringLiteral("format"), QStringLiteral("json"));
     u.setQuery(q);
     return u;
 }
 
-QUrl forecastUrl(const QString &base, const WeatherPlace &place) {
+QUrl forecastUrl(const QString &base, const WeatherPlace &place, bool fahrenheit) {
     QUrl u(base);
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("latitude"), QString::number(place.lat, 'f', 4));
@@ -136,6 +150,8 @@ QUrl forecastUrl(const QString &base, const WeatherPlace &place) {
     q.addQueryItem(QStringLiteral("forecast_days"), QStringLiteral("7"));
     q.addQueryItem(QStringLiteral("forecast_hours"), QStringLiteral("24"));
     q.addQueryItem(QStringLiteral("timeformat"), QStringLiteral("unixtime"));
+    if (fahrenheit)
+        q.addQueryItem(QStringLiteral("temperature_unit"), QStringLiteral("fahrenheit"));
     u.setQuery(q);
     return u;
 }
@@ -252,6 +268,7 @@ QVariantMap weatherDetail(const Forecast &f, const WeatherPlace &place, bool fai
 QByteArray weatherCacheJson(const WeatherCache &c) {
     const QJsonObject o{{QStringLiteral("version"), 1},
                         {QStringLiteral("fetchedAt"), double(c.fetchedAt)},
+                        {QStringLiteral("unit"), c.unit},
                         {QStringLiteral("place"), placeJson(c.place)},
                         {QStringLiteral("forecast"), QJsonDocument::fromJson(c.forecast).object()}};
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
@@ -268,7 +285,8 @@ std::optional<WeatherCache> parseWeatherCache(const QByteArray &json) {
         return std::nullopt;
     pl->resolvedAt = qint64(p.value(QLatin1String("resolvedAt")).toDouble());
     WeatherCache c{*pl, QJsonDocument(o.value(QLatin1String("forecast")).toObject()).toJson(QJsonDocument::Compact),
-                   qint64(o.value(QLatin1String("fetchedAt")).toDouble())};
+                   qint64(o.value(QLatin1String("fetchedAt")).toDouble()),
+                   o.value(QLatin1String("unit")).toString(QStringLiteral("celsius"))};
     if (!parseForecast(c.forecast))
         return std::nullopt;
     return c;

@@ -202,6 +202,10 @@ QVariantMap ProviderHub::get(int row) const {
 }
 
 void ProviderHub::activate(const QString &cardId, const QString &actionId) {
+    if (actionId.startsWith(QLatin1String("settings:"))) {
+        emit settingsRequested(actionId.mid(9));
+        return;
+    }
     if (auto p = m_owner.value(cardId)) {
         p->activate(cardId, actionId);
         return;

@@ -189,6 +189,20 @@ private slots:
         QVERIFY(late->lastExpanded);
     }
 
+    void settingsActionsGoToNoProvider() {
+        ProviderHub hub;
+        auto *w = new FakeProvider("weather");
+        hub.addProvider(w);
+        w->set({makeCard("weather/now", 0, 1)});
+        QSignalSpy asked(&hub, &ProviderHub::settingsRequested);
+        hub.activate("weather/now", "settings:weather");
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked[0][0].toString(), QStringLiteral("weather"));
+        QVERIFY(w->activated.isEmpty());
+        hub.activate("weather/now", "dismiss");
+        QCOMPARE(w->activated, QStringList({"weather/now|dismiss"}));
+    }
+
     void rolesMatchContract() {
         ProviderHub hub;
         const auto names = hub.roleNames().values();

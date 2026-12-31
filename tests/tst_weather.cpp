@@ -183,6 +183,20 @@ private slots:
         const QString url = forecastUrl("https://x/v1/forecast", *g).toString();
         QVERIFY(url.contains(QLatin1String("forecast_days=7")) && url.contains(QLatin1String("timeformat=unixtime")));
         QVERIFY(geocodeUrl("https://x/search", QStringLiteral("上海")).query(QUrl::FullyDecoded).contains(QStringLiteral("name=上海")));
+        QVERIFY(!url.contains(QLatin1String("temperature_unit")));
+        QVERIFY(forecastUrl("https://x/v1/forecast", *g, true).toString().contains(QLatin1String("temperature_unit=fahrenheit")));
+        QVERIFY(geocodeUrl("https://x/search", QStringLiteral("上海"), 8).query().contains(QLatin1String("count=8")));
+    }
+
+    void geocodeMatchesForTheSettingsSearch() {
+        const auto m = parseGeocodeMatches(data("geocode.json"));
+        QCOMPARE(m.size(), 1);
+        QCOMPARE(m[0].name, QStringLiteral("上海"));
+        QCOMPARE(m[0].admin1, QStringLiteral("上海市"));
+        QCOMPARE(m[0].country, QStringLiteral("中国"));
+        QVERIFY(qAbs(m[0].lon - 121.458) < 0.01);
+        QVERIFY(parseGeocodeMatches(data("geocode-none.json")).isEmpty());
+        QVERIFY(parseGeocodeMatches(R"({"results":[{"name":"x","latitude":0,"longitude":0},{"latitude":1,"longitude":2}]})").isEmpty());
     }
 
     void glyphsAreBundled() {
@@ -262,9 +276,68 @@ private slots:
         QCOMPARE(moved.nextAllowedAt(), qint64(0));
     }
 
+    void noRequestWhenNoCity() {
+        // no city, no lat / lon, ip_locate off (the default): nothing goes out, not even with an old IP cache on disk
+        WeatherPlace ip{QStringLiteral("Shanghai"), 31.2, 121.4, QStringLiteral("ip"), nowMs()};
+        {
+            QFile f(m_dir.filePath("unset.json"));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(weatherCacheJson({ip, data("forecast.json"), nowMs()}));
+        }
+        m_web.paths.clear();
+        WeatherProvider w(config({}, "unset.json"));
+        QVERIFY(w.unset());
+        QSignalSpy done(&w, &WeatherProvider::fetchFinished);
+        w.setExpanded(true);
+        QTest::qWait(300);
+        w.setExpanded(false);
+        w.setExpanded(true);
+        QTest::qWait(200);
+        QVERIFY2(m_web.paths.isEmpty(), qPrintable(m_web.paths.join(u',')));
+        QCOMPARE(done.size(), 0);
+        QVERIFY(!w.busy());
+        const auto cards = w.cards();
+        QCOMPARE(cards.size(), 1);
+        const Card &c = cards.first();
+        QCOMPARE(c.id, QStringLiteral("weather/now"));
+        QCOMPARE(c.kind, QStringLiteral("weather"));
+        QCOMPARE(c.subtitle, QStringLiteral("未设置城市"));
+        QVERIFY(c.detail.value("unset").toBool());
+        QVERIFY(c.value.isEmpty()); // not the cached IP temperature
+        QCOMPARE(c.actions.size(), 1);
+        QCOMPARE(c.actions.first().id, QStringLiteral("settings:weather"));
+        // the old explicit empty city reads the same
+        WeatherProvider empty(config({{"city", QStringLiteral("  ")}, {"ip_locate", false}}, "unset.json"));
+        QVERIFY(empty.unset());
+        empty.setExpanded(true);
+        QTest::qWait(150);
+        QVERIFY(m_web.paths.isEmpty());
+    }
+
+    void coordinatesSkipGeocoding() {
+        m_web.paths.clear();
+        WeatherProvider w(config({{"city", QStringLiteral("杭州")}, {"lat", 30.29365}, {"lon", 120.16142}}, "coords.json"));
+        QVERIFY(!w.unset());
+        QSignalSpy done(&w, &WeatherProvider::fetchFinished);
+        w.setExpanded(true);
+        QTRY_COMPARE(done.size(), 1);
+        QCOMPARE(m_web.paths, QStringList({"/forecast"}));
+        QCOMPARE(find(w.cards(), "weather/now")->title, QStringLiteral("杭州"));
+        // the cache is for these coordinates: a restart keeps the gap; other coordinates read at once
+        WeatherProvider again(config({{"city", QStringLiteral("杭州")}, {"lat", 30.29365}, {"lon", 120.16142}}, "coords.json"));
+        QVERIFY(again.nextAllowedAt() > nowMs());
+        WeatherProvider moved(config({{"city", QStringLiteral("宁波")}, {"lat", 29.87}, {"lon", 121.55}}, "coords.json"));
+        QCOMPARE(moved.nextAllowedAt(), qint64(0));
+        // another unit is another read too
+        WeatherProvider fahrenheit(config({{"city", QStringLiteral("杭州")}, {"lat", 30.29365}, {"lon", 120.16142},
+                                           {"units", QStringLiteral("fahrenheit")}}, "coords.json"));
+        QCOMPARE(fahrenheit.nextAllowedAt(), qint64(0));
+    }
+
     void locatesByIpWithFallback() {
         m_web.paths.clear();
-        WeatherProvider w(config({{"ip_urls", QJsonArray{m_web.url("/down"), m_web.url("/freeip")}}}, "ip.json"));
+        // only when asked for: ip_locate true
+        WeatherProvider w(config({{"ip_locate", true}, {"ip_urls", QJsonArray{m_web.url("/down"), m_web.url("/freeip")}}}, "ip.json"));
         QSignalSpy done(&w, &WeatherProvider::fetchFinished);
         w.setExpanded(true);
         QTRY_COMPARE(done.size(), 1);
@@ -274,7 +347,7 @@ private slots:
 
     void failuresBackOff() {
         m_web.forecastDown = true;
-        WeatherProvider w(config({{"min_gap_ms", 400}}, "down.json"));
+        WeatherProvider w(config({{"min_gap_ms", 400}, {"city", QStringLiteral("上海")}}, "down.json"));
         QSignalSpy done(&w, &WeatherProvider::fetchFinished);
         w.setExpanded(true);
         QTRY_COMPARE(done.size(), 1);
@@ -293,7 +366,7 @@ private slots:
     void rainCardOnOneTimer() {
         // rain this hour + 1 (so within the 60 min lead): the card shows at once
         m_web.forecast = forecastWithRain(1, 80);
-        WeatherProvider w(config({{"min_gap_ms", 0}}, "rain.json"));
+        WeatherProvider w(config({{"min_gap_ms", 0}, {"lat", 31.22}, {"lon", 121.46}}, "rain.json"));
         QSignalSpy done(&w, &WeatherProvider::fetchFinished);
         w.setExpanded(true);
         QTRY_COMPARE(done.size(), 1);
