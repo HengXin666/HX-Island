@@ -77,7 +77,7 @@ private:
     void deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light, bool audible);
     void setFrame(qreal level, qreal bass, const std::array<float, 3> &light);
     void failed();
-    void deliverFine(const QList<qreal> &fine, bool beat);
+    void deliverFine(const QList<qreal> &fine, bool hit);
 
     QHash<QObject *, QString> m_viewers; // viewer -> its song's card id
     PlayerHint m_player;

@@ -273,12 +273,12 @@ AudioLevels::AudioLevels(QObject *parent)
 
 AudioLevels::~AudioLevels() = default;
 
-void AudioLevels::deliverFine(const QList<qreal> &fine, bool beat) {
+void AudioLevels::deliverFine(const QList<qreal> &fine, bool hit) {
     if (!m_stream)
         return;
     if (!fine.isEmpty())
         m_fine = fine;
-    if (beat) {
+    if (hit) {
         ++m_beats;
         emit beat();
     }
