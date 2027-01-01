@@ -28,6 +28,7 @@ const QList<PageKinds> &pageKinds() {
         {"time-island", {"timeisland"}},
         {"performance", {"stat"}},
         {"wireless", {"wireless", "bluetooth"}},
+        {"hx-apps", {}},
     };
     return k;
 }
@@ -59,6 +60,29 @@ bool anyItemOfKind(const QVariantList &items, const QString &kind) {
     return false;
 }
 
+} // namespace
+
+// qml/island.js hxApps / hxAppOf: the owner's HX apps by the providers their cards come from
+QString hxAppOf(const QVariantMap &c) {
+    const QString provider = str(c, "provider"), t = templateOf(c);
+    if (t == u"osd" || (provider == u"webx" && t == u"reminder"))
+        return {};
+    static const QList<std::pair<const char *, QStringList>> apps{
+        {"pxy", {QStringLiteral("pxy")}},
+        {"idm", {QStringLiteral("dbus:hxidm"), QStringLiteral("dbus:hx-idm")}},
+        {"tokei", {QStringLiteral("dbus:tokei"), QStringLiteral("dbus:hx-tokei"), QStringLiteral("dbus:hxtokei")}},
+        {"hako", {QStringLiteral("hako")}},
+        {"webx", {QStringLiteral("webx")}},
+        {"top", {QStringLiteral("top")}},
+    };
+    for (const auto &[key, providers] : apps)
+        if (providers.contains(provider))
+            return QLatin1String(key);
+    return {};
+}
+
+namespace {
+
 // the pages one card gives something to show (docs/providers.md "Pages with nothing to show")
 QStringList contributions(const QVariantMap &c) {
     const QString kind = str(c, "kind"), page = pageOfCard(c);
@@ -78,6 +102,9 @@ QStringList contributions(const QVariantMap &c) {
     }
     if (kind == u"osd" || page.isEmpty())
         return out;
+    // a running HX app is the HX 应用 page's content; HX-Top also keeps its 系统性能 overview
+    if (!hxAppOf(c).isEmpty())
+        return page == u"hx-apps" ? QStringList{page} : QStringList{page, QStringLiteral("hx-apps")};
     if (page == u"shelf" || page == u"quota")
         return nonEmptyList(c.value(QStringLiteral("items"))) ? QStringList{page} : out;
     if (page == u"weather")
@@ -93,7 +120,9 @@ QStringList contributions(const QVariantMap &c) {
 } // namespace
 
 const QList<DaozaiPage> &daozaiPages() {
+    // HX 应用 takes 岛仔's 工作台 slot, first in 岛仔's default page_order (daozai src/model.rs:575 [12,0,...])
     static const QList<DaozaiPage> p{
+        {QStringLiteral("hx-apps"), QStringLiteral("HX 应用")},
         {QStringLiteral("music"), QStringLiteral("音乐")},
         {QStringLiteral("focus"), QStringLiteral("专注")},
         {QStringLiteral("health"), QStringLiteral("健康")},
@@ -114,6 +143,11 @@ QString pageOfCard(const QVariantMap &c) {
     const QString kind = str(c, "kind"), provider = str(c, "provider"), t = templateOf(c);
     if (t == u"osd")
         return {};
+    // an HX app's cards feed HX 应用 (HX-IDM's progress card is a download, not a 专注 timer), HX-Top's stays on
+    // 系统性能 (island.js daozaiIndex)
+    const QString app = hxAppOf(c);
+    if (!app.isEmpty() && app != u"top")
+        return QStringLiteral("hx-apps");
     // a card's own kind first (wireless / bluetooth, todo), then its template or provider (island.js daozaiIndex)
     for (const auto &p : pageKinds())
         if (p.kinds.contains(kind))

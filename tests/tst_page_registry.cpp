@@ -72,7 +72,7 @@ private slots:
         const QVariantList cards{song(), weatherNow()};
         QCOMPARE(visiblePages(cards, {{"music", false}}, {}), QStringList({"weather"}));
         // 系统性能 is off by default (daozai model.rs:575) until turned on
-        const QVariantList stat{card("top/cpu", "top", "stat", {{"detail", QVariantMap{{"cpu", 0.2}}}})};
+        const QVariantList stat{card("net/rate", "net", "stat", {{"detail", QVariantMap{{"down", 1}}}})};
         QCOMPARE(visiblePages(stat, {}, {}), QStringList());
         QCOMPARE(visiblePages(stat, {{"performance", true}}, {}), QStringList({"performance"}));
     }
@@ -84,7 +84,8 @@ private slots:
 
     void osdAndPagelessCardsGiveNoPage() {
         QCOMPARE(pageOfCard(card("osd/vol", "osd", "osd")), QString());
-        QCOMPARE(pageOfCard(card("pxy/proxy", "pxy", "toggle")), QString());
+        QCOMPARE(pageOfCard(card("voice/mic", "voice", "voice")), QString());
+        QCOMPARE(pageOfCard(card("pxy/proxy", "pxy", "toggle")), "hx-apps"); // HX 应用 (tst_hx_apps)
         QCOMPARE(pageOfCard(card("bt/d", "bluetooth", "wireless")), "wireless");
         QCOMPARE(pageOfCard(song()), "music");
     }

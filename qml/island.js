@@ -253,7 +253,41 @@ const daozaiPages = [
     { key: "time-island", name: "时光岛",   file: "TimeIslandPage.qml", kinds: ["timeisland"] },
     { key: "performance", name: "系统性能", file: "StatPage.qml",       kinds: ["stat"], off: true },
     { key: "wireless",    name: "无线设备", file: "WirelessPage.qml",   kinds: ["wireless", "bluetooth"] },
+    // 岛仔's 工作台 slot (daozai src/app.rs:102 OFFICE_PAGE 12, first in page_order): the owner's HX apps (HxAppsPage)
+    { key: "hx-apps",     name: "HX 应用",  file: "HxAppsPage.qml",     kinds: [] },
 ]
+const hxAppsSlot = 12
+// the owner's HX apps, in the order the HX 应用 page lists them: the card providers each one feeds (docs/providers.md;
+// D-Bus apps are "dbus:<name>" after org.hx.Island1.Provider.) and the app's own icon in his icon theme
+// (HX-Home wiki/shared/app-icons.md)
+const hxApps = [
+    { key: "pxy",   name: "HX-Pxy",   icon: "hx-pxy",               glyph: "globe",     providers: ["pxy"] },
+    { key: "idm",   name: "HX-IDM",   icon: "hx-idm",               glyph: "download",  providers: ["dbus:hxidm", "dbus:hx-idm"] },
+    { key: "tokei", name: "HX-Tokei", icon: "hx-tokei",             glyph: "clock",     providers: ["dbus:tokei", "dbus:hx-tokei", "dbus:hxtokei"] },
+    { key: "hako",  name: "HX-Hako",  icon: "hx-hako",              glyph: "hard-drive", providers: ["hako"] },
+    { key: "webx",  name: "HX-webx",  icon: "hx-webx",              glyph: "server",    providers: ["webx"] },
+    { key: "top",   name: "HX-Top",   icon: "com.hengxin666.HXTop", glyph: "activity",  providers: ["top"] },
+]
+// the HX app a card comes from (an hxApps entry), null for everything else. webx's reminders are the 健康 page's
+// (they also fire from a local file when webx is down), not a sign webx runs
+function hxAppOf(c) {
+    if (!c || template(c) === "osd" || (c.provider === "webx" && template(c) === "reminder"))
+        return null
+    for (const a of hxApps)
+        if (a.providers.indexOf(c.provider) >= 0)
+            return a
+    return null
+}
+// the cards of the HX apps that run, grouped per app in hxApps order: [{ app, cards: [...] }]
+function hxAppRows(cards) {
+    const out = []
+    for (const a of hxApps) {
+        const mine = (cards || []).filter(c => hxAppOf(c) === a)
+        if (mine.length)
+            out.push({ app: a, cards: mine })
+    }
+    return out
+}
 // the 岛仔 page a card belongs to (its index in daozaiPages), 99 for pages 岛仔 has none for (tray, banners)
 function daozaiIndex(c) {
     if (!c)
@@ -261,6 +295,11 @@ function daozaiIndex(c) {
     const t = template(c)
     if (t === "osd")
         return 99
+    // an HX app's cards feed the HX 应用 page (HX-IDM's progress card is a download, not a 专注 timer); HX-Top keeps
+    // its 系统性能 overview and shows on HX 应用 as well (page_registry.cpp pageOfCard / contributions)
+    const app = hxAppOf(c)
+    if (app && app.key !== "top")
+        return hxAppsSlot
     // the card's own kind first (wireless / bluetooth, todo: their template is "stat"), as page_registry.cpp pageOfCard
     for (let i = 0; i < daozaiPages.length; ++i)
         if (daozaiPages[i].kinds.indexOf(c.kind) >= 0)
@@ -290,6 +329,10 @@ function pageOn(i, enabled) {
     const set = enabled ? enabled[daozaiPages[i].key] : undefined
     return set === undefined ? !daozaiPages[i].off : !!set
 }
+// 岛仔's default page order: 工作台's slot (HX 应用) first, then the rest (daozai src/model.rs:575 page_order [12,0,...])
+function defaultPageOrder() {
+    return [daozaiPages[hxAppsSlot]].concat(daozaiPages.filter((p, i) => i !== hxAppsSlot))
+}
 // where page slot i sits in the island's page order: config.json pages.order (page keys, settings 页面管理) first,
 // the pages it leaves out (or an empty / unset order) after them in 岛仔's default order. Slots past the pages (the
 // tray 98, cards with no page 99) keep their number, so they stay last
@@ -299,7 +342,7 @@ function pagePos(i, order) {
     const seen = {}, keys = []
     for (const k of (order || []))
         if (typeof k === "string" && !seen[k] && daozaiPages.some(p => p.key === k)) { seen[k] = true; keys.push(k) }
-    for (const p of daozaiPages)
+    for (const p of defaultPageOrder())
         if (!seen[p.key]) keys.push(p.key)
     return keys.indexOf(daozaiPages[i].key)
 }
@@ -325,7 +368,8 @@ function pagerEntries(cards, kinds, front, enabled, order, visible) {
         out.push({ id: c.id, rank: liveRank(c, kinds, front), slot: pagePos(s, order) })
     }
     for (let i = 0; i < daozaiPages.length; ++i)
-        if (slotShown(i, enabled, visible || null) && !have[i])
+        // without a registry, HX 应用 (no kinds of its own, only the HX apps' cards) has no empty state to lead with
+        if (slotShown(i, enabled, visible || null) && !have[i] && (visible || i !== hxAppsSlot))
             out.push({ id: "dz:" + daozaiPages[i].key, rank: -1, slot: pagePos(i, order) })
     return out
 }

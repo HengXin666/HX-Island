@@ -64,6 +64,13 @@ island_test(tst_page_registry ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_registr
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/hub_access.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 target_include_directories(tst_page_registry PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
+# HX 应用 (岛仔's 工作台 slot): the owner's HX apps' cards feed it, C++ and island.js route alike
+island_test(tst_hx_apps ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_registry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/hub_access.cpp)
+target_include_directories(tst_hx_apps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_hx_apps PRIVATE Qt6::Qml)
+target_compile_definitions(tst_hx_apps PRIVATE ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js")
+
 # the song bars' band levels from synthetic tones and silence
 island_test(tst_spectrum ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/spectrum.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ambient_fx.cpp)
 target_include_directories(tst_spectrum PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
