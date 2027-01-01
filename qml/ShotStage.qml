@@ -224,7 +224,18 @@ Rectangle {
         { scene: "weather-extreme-solar", state: "expanded", page: "weather/extreme-solar", h: 240, name: "p4-weather-extreme-solar" },
         { scene: "quota-gemini", state: "expanded", page: "aiquota/gemini", h: 240, name: "p4-quota" },
         { scene: "quota-deepseek", state: "expanded", page: "aiquota/deepseek", h: 240, name: "p4-quota-balance" },
-        { scene: "quota-gemini", state: "hint", h: 90, name: "p4-compact-quota-weather" }
+        { scene: "quota-gemini", state: "hint", h: 90, name: "p4-compact-quota-weather" },
+        // 番茄专注 / 系统性能 / 系统托盘 (HX-Island#83), side by side with ref focus.png and device-status.png; the
+        // stress shots: 100% CPU and memory, 1023.9 MB/s both ways, a very long proxy node
+        { scene: "focus-idle", state: "expanded", page: "agenda/focus-idle", h: 240, name: "p3-focus-idle" },
+        { scene: "focus", state: "expanded", page: "agenda/focus", h: 240, name: "p3-focus-run" },
+        { scene: "focus-break", state: "expanded", page: "agenda/focus-break", h: 240, name: "p3-focus-break" },
+        { scene: "sys", state: "expanded", page: "page:focus", h: 240, name: "p3-focus-empty" },
+        { scene: "sys", state: "expanded", page: "top/top", h: 240, name: "p3-sys" },
+        { scene: "sys-stress", state: "expanded", page: "top/full", h: 240, name: "p3-sys-stress" },
+        { scene: "sys-off", state: "expanded", page: "top/top", h: 240, name: "p3-sys-off" },
+        { scene: "tabs", state: "expanded", page: "hako/last", h: 260, name: "p3-sys-other" },
+        { scene: "media", state: "expanded", page: "tray", h: 240, name: "p3-tray" }
     ]
 
     function shotList() {

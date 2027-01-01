@@ -3739,6 +3739,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "agenda/focus-idle",
+      "provider": "agenda",
+      "kind": "progress",
+      "title": "番茄专注",
+      "subtitle": "25 分钟专注 · 5 分钟休息",
+      "icon": "timer",
+      "value": "",
+      "progress": 0,
+      "active": false,
+      "urgency": 0,
+      "actions": [
+        {
+          "id": "focus-start",
+          "label": "专注 25 分钟",
+          "icon": "timer",
+          "style": "primary"
+        }
+      ],
+      "detail": {
+        "phase": "idle",
+        "progress": 0,
+        "totalMin": 25,
+        "workMin": 25,
+        "breakMin": 5,
+        "rounds": 0
+      }
+    },
+    {
+      "id": "pxy/proxy-off",
+      "provider": "pxy",
+      "kind": "toggle",
+      "title": "HX-Pxy 系统代理",
+      "subtitle": "直连 · 系统代理已关闭",
+      "icon": "globe",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "actions": [
+        {
+          "id": "toggle",
+          "label": "系统代理",
+          "style": "plain"
+        }
+      ],
+      "openApp": "~/Apps/HX-Pxy.AppImage"
     }
   ],
   "scenes": [
@@ -4193,7 +4241,11 @@
         "aiquota/deepseek",
         "pxy/proxy"
       ]
-    }
+    },
+    {"name": "focus-idle", "cards": ["agenda/focus-idle"]},
+    {"name": "sys", "cards": ["top/top", "net/total", "pxy/proxy"]},
+    {"name": "sys-stress", "cards": ["top/full", "net/busy", "pxy/proxy-long"]},
+    {"name": "sys-off", "cards": ["top/top", "pxy/proxy-off"]}
   ],
   "battery": 76
 }
