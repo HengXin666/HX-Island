@@ -9,6 +9,8 @@
 import QtQuick
 import HxUi
 
+import "island.js" as Island
+
 Item {
     id: root
     objectName: "trayPage"
@@ -16,7 +18,7 @@ Item {
     property string hoveredTip: ""
     property string shotHoverKey: "" // screenshots only: the item drawn as if the pointer were on it
     readonly property var titleParts: ["系统", "托盘"]
-    readonly property color accent: Theme.info
+    readonly property color accent: Island.pageDefs.tray.accent
     readonly property int count: tray ? tray.count : 0
     readonly property int cell: 40
     signal menuRequested(string key, real sceneX, real sceneY)
@@ -35,7 +37,7 @@ Item {
             y: -4
             width: parent.width
             text: String(root.count)
-            color: root.count > 0 ? "#ffffff" : "#8e8e93"
+            color: root.count > 0 ? "#ffffff" : Island.style.dim
             font.pixelSize: Theme.fontDisplay + 12
             font.weight: Font.Bold
             font.features: { "tnum": 1 }
@@ -45,7 +47,7 @@ Item {
             y: 48
             width: parent.width
             text: root.tray && !root.tray.hosting ? "托盘服务未运行" : "个托盘图标"
-            color: "#8e8e93"
+            color: Island.style.dim
             font.pixelSize: Theme.fontLarge - 1
             elide: Text.ElideRight
         }
@@ -69,8 +71,8 @@ Item {
         x: left.width + 8
         width: root.width - x
         height: parent.height
-        radius: 14
-        color: "#1c1c1e"
+        radius: Island.style.cardRadius
+        color: Island.style.card
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.06)
         Text {
@@ -79,7 +81,7 @@ Item {
             width: parent.width - 24
             horizontalAlignment: Text.AlignHCenter
             text: root.tray && !root.tray.hosting ? "没有找到托盘服务 (StatusNotifierWatcher)" : "托盘里没有图标"
-            color: "#8e8e93"
+            color: Island.style.dim
             font.pixelSize: Theme.fontBody
             elide: Text.ElideRight
         }

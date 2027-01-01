@@ -4,23 +4,26 @@
 // 休息. Work is red, a break green. The page is there while idle too: the card is agenda/today then and the run its
 // detail.focus (phase "idle": the full work length, nothing counts down). The countdown moves once a second while
 // the page is on screen and a run is going only.
-//   FocusPage { card: agendaFocusOrToday; hub: Hub }
+//   FocusPage { card: cards["agenda/focus"] or {}; cardById: cards; hub: Hub }
 import QtQuick
 import QtQuick.Shapes
 import HxUi
 
 import "agenda.js" as Agenda
+import "island.js" as Island
 
 Item {
     id: root
     objectName: "focusPage"
     property var card: ({})
+    property var cardById: ({}) // the frame's cards: agenda/today holds the idle run while no focus card is up
     property QtObject hub
     readonly property var titleParts: ["番茄", "专注"]
-    readonly property color accent: resting ? Theme.success : Theme.destructive
-    // agenda/focus carries the run as its detail, agenda/today as detail.focus
+    readonly property color accent: resting ? Theme.success : Island.pageDefs.focus.accent
+    // agenda/focus carries the run as its detail, agenda/today as detail.focus (the frame's empty stop gives {})
+    readonly property var source: card && card.id ? card : cardById["agenda/today"] || ({})
     readonly property var run: {
-        const d = (card && card.detail) || ({})
+        const d = source.detail || ({})
         return d.phase !== undefined ? d : d.focus || ({})
     }
     readonly property bool running: run.phase === "work" || run.phase === "break"
@@ -31,9 +34,10 @@ Item {
     property real clock: Date.now()
     // the page's measures, from 岛仔's focus page scaled to this content area (ring 97 of 110, figures 40)
     readonly property real ringSize: Math.min(height, 97)
-    readonly property int heroSize: Theme.fontDisplay + 12
+    readonly property int heroSize: Island.style.hero - 4
     readonly property int pillH: 31
-    readonly property color pill: "#2c2c2e"
+    readonly property color pill: Island.style.button
+    readonly property color solid: resting ? Theme.success : "#f23046" // the start button: 岛仔 theme.rs RED
 
     implicitWidth: 440
     implicitHeight: 110
@@ -44,9 +48,10 @@ Item {
         running: root.visible && root.running && root.run.endsAt > 0
         onTriggered: root.clock = Date.now()
     }
+    // the agenda provider takes the focus actions on either of its cards
     function act(id) {
-        if (root.hub && root.card && root.card.id)
-            root.hub.activate(root.card.id, id)
+        if (root.hub)
+            root.hub.activate(root.source.id || "agenda/today", id)
     }
 
     // ---- left: the ring -------------------------------------------------------------------------------------
@@ -137,7 +142,7 @@ Item {
             anchors.leftMargin: 12
             y: 6
             width: 27; height: 27; radius: 13.5
-            color: resetTap.pressed ? "#3a3a3e" : resetHover.hovered ? "#323236" : "#1c1c1e"
+            color: resetTap.pressed ? "#3a3a3e" : resetHover.hovered ? "#323236" : Island.style.card
             Icon { anchors.centerIn: parent; name: "rotate-ccw"; size: 15; strokeWidth: 2.6; color: "#e6e6e6" }
             HoverHandler { id: resetHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: resetTap; onTapped: if (root.running) root.act("focus-stop") }
@@ -151,8 +156,8 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: root.resting ? "休息时间" : "专注时间"
-            color: "#8e8e93"
-            font.pixelSize: Theme.fontLarge - 1
+            color: Island.style.dim
+            font.pixelSize: Island.style.body
             elide: Text.ElideRight
         }
 
@@ -175,7 +180,7 @@ Item {
                 id: play
                 objectName: "focusStart"
                 width: 45; height: root.pillH; radius: height / 2
-                color: playTap.pressed ? Qt.darker(root.accent, 1.15) : playHover.hovered ? Qt.lighter(root.accent, 1.08) : root.accent
+                color: playTap.pressed ? Qt.darker(root.solid, 1.15) : playHover.hovered ? Qt.lighter(root.solid, 1.08) : root.solid
                 Shape {
                     anchors.centerIn: parent
                     width: 24; height: 24
@@ -220,7 +225,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             text: cap.label
             color: cap.selected ? Qt.tint("#ffffff", Qt.rgba(cap.tint.r, cap.tint.g, cap.tint.b, 0.5)) : "#ffffff"
-            font.pixelSize: Theme.fontLarge
+            font.pixelSize: Island.style.body + 1
             font.weight: Font.Bold
             elide: Text.ElideRight
         }

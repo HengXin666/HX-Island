@@ -21,15 +21,15 @@ Item {
     property var proxy: null // HX-Pxy's toggle card (provider "pxy")
     property QtObject hub
     readonly property var titleParts: ["系统", "性能"]
-    readonly property color accent: Theme.chart2
+    readonly property color accent: Island.pageDefs.stat.accent
     readonly property var pd: (perf && perf.detail) || ({})
     readonly property var nd: (net && net.detail) || ({})
     readonly property var pxySpeed: proxy ? Island.speeds(proxy.value) : null
     readonly property string down: nd.down || (pxySpeed ? pxySpeed.down : "")
     readonly property string up: nd.up || (pxySpeed ? pxySpeed.up : "")
     readonly property var toggle: proxy ? (proxy.actions || []).find(a => a.id === "toggle" || a.id === "system-proxy") || null : null
-    readonly property color tile: "#1c1c1e"
-    readonly property color muted: "#8e8e93"
+    readonly property color tile: Island.style.card
+    readonly property color muted: Island.style.dim
 
     implicitWidth: 440
     implicitHeight: 110
@@ -83,7 +83,7 @@ Item {
             Layout.fillHeight: true
             Layout.preferredWidth: 1
             Layout.minimumWidth: 0
-            radius: 14
+            radius: Island.style.cardRadius
             color: root.tile
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.06)
@@ -112,7 +112,7 @@ Item {
                     height: 20
                     radius: 10
                     readonly property bool on: !!root.proxy && !!root.proxy.active
-                    color: on ? root.accent : "#2c2c2e"
+                    color: on ? root.accent : Island.style.button
                     opacity: pxyTap.pressed ? 0.75 : 1
                     Text {
                         id: pxyLabel
@@ -166,7 +166,7 @@ Item {
         Layout.fillHeight: true
         Layout.preferredWidth: 1
         Layout.minimumWidth: 0
-        radius: 14
+        radius: Island.style.cardRadius
         color: root.tile
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.06)
