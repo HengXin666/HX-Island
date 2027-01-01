@@ -13,7 +13,6 @@ Rectangle {
     property string text: ""
     property bool primary: false
     property color accent: "#ffffff"
-    property bool enabled: true
     signal clicked()
     readonly property color ink: primary && Qt.colorEqual(accent, "#ffffff") ? "#000000" : "#ffffff"
     implicitHeight: 32

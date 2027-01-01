@@ -28,7 +28,7 @@ Row {
     onVisibleChanged: if (visible) now = new Date()
 
     // the tightest window of a service: how much of it is left (1 - used), -1 when unknown
-    function left(s) {
+    function restOf(s) {
         let used = -1
         for (const w of s.windows || [])
             if (w.used >= 0 && !w.reset)
@@ -81,7 +81,7 @@ Row {
         Item {
             id: ring
             required property var modelData
-            readonly property real rest: root.left(modelData)
+            readonly property real rest: root.restOf(modelData)
             width: 24; height: 24
             anchors.verticalCenter: parent.verticalCenter
             ProgressRing {

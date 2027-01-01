@@ -104,7 +104,7 @@ Item {
     // a page draws inside the 440 x 110 content area and the island stays 520 x 176. Until every page is redone for
     // it (the page lanes of HX-Island#80), a page or transient activity that still lays out taller grows the island
     // for itself, up to 380, and scrolls past that; a page that fits never moves the frame
-    readonly property real bodyH: content.item ? Math.ceil(content.item.implicitHeight) : 0
+    readonly property real bodyH: pageItem ? Math.ceil(pageItem.implicitHeight) : 0
     readonly property real pageH: Math.min(380 - frameH + contentH, Math.max(contentH, bodyH))
     implicitWidth: frameW
     implicitHeight: frameH - contentH + pageH
@@ -177,7 +177,7 @@ Item {
             id: content
             objectName: "pageContent"
             width: body.width
-            height: Math.max(body.height, item ? Math.ceil(item.implicitHeight) : 0)
+            height: Math.max(body.height, root.bodyH)
             transform: Translate { id: shift }
             sourceComponent: root.pageFile !== "" ? fileHost
                            : root.kind === "tray" ? trayPage : root.kind === "empty" ? emptyPage
@@ -249,7 +249,6 @@ Item {
         Loader {
             objectName: "pageFileHost"
             source: root.pageFile
-            implicitHeight: item ? item.implicitHeight : 0
             onLoaded: {
                 const bind = (name, f) => { if (name in item) item[name] = Qt.binding(f) }
                 bind("card", () => root.card || ({}))

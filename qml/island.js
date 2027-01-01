@@ -276,7 +276,7 @@ function pageKeys(list) {
 
 // an activity that pops over the island while it lasts and never takes a page or a dot: a system notice, an
 // approval, the voice input, a verification code, a reminder firing
-function transient(c) {
+function isTransient(c) {
     if (!c)
         return false
     const t = template(c)
@@ -287,7 +287,7 @@ function transient(c) {
 
 // the page a card is on ("" for a transient one)
 function pageOf(c) {
-    if (!c || transient(c))
+    if (!c || isTransient(c))
         return ""
     switch (template(c)) {
     case "media": return "music"

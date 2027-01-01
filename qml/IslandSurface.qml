@@ -100,7 +100,7 @@ Item {
     readonly property var approval: cards.find(c => c.kind === "approval" && c.urgency >= 2) || null
     readonly property var focusCard: interrupt && !leaving ? interrupt : approval
     // a live voice input, code or reminder: shown over the open island's page, never a page of its own
-    readonly property var transientCard: live.find(c => Island.transient(c) && Island.template(c) !== "osd" && c !== focusCard) || null
+    readonly property var transientCard: live.find(c => Island.isTransient(c) && Island.template(c) !== "osd" && c !== focusCard) || null
     readonly property var quotaCard: cards.find(c => Island.template(c) === "quota" && c.items && c.items.length) || null
     readonly property int battery: hub && hub.battery !== undefined ? hub.battery : -1
     // a system notice (volume, brightness, a lock key, the input method, power, Bluetooth) takes the pill for its
