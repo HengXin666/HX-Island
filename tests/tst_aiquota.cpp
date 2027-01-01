@@ -366,8 +366,11 @@ private slots:
         // Claude Code -> magpie is not a relay of its own; CC Switch's Claude relay and Codex relay are
         QCOMPARE(p.routes().size(), 2);
         const auto isClaudeRelay = [](const QuotaSource &s) { return s.id.startsWith(QLatin1String("relay:claude:")); };
-        QTRY_VERIFY_WITH_TIMEOUT(std::any_of(p.sources().cbegin(), p.sources().cend(),
-                                             [&](const QuotaSource &s) { return isClaudeRelay(s) && s.hasData(); }), 5000);
+        const auto relayIn = [&] {
+            const auto now = p.sources(); // one copy: begin and end of the same list
+            return std::any_of(now.cbegin(), now.cend(), [&](const QuotaSource &s) { return isClaudeRelay(s) && s.hasData(); });
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(relayIn(), 5000);
         const auto list = p.sources();
         QVERIFY(std::none_of(list.cbegin(), list.cend(), [](const QuotaSource &s) { return s.id == QLatin1String("claude"); }));
         QCOMPARE(list.at(0).id, QStringLiteral("magpie:workbuddy:0"));
@@ -404,7 +407,8 @@ private slots:
         QCOMPARE(s.origin, QStringLiteral("Claude Code 设置"));
         QCOMPARE(down.paths, QStringList{QStringLiteral("/api/usage/token")}); // down: no second endpoint tried
         // the official Claude record (no numbers) is not shown: Claude goes through this relay
-        QVERIFY(std::none_of(p.sources().cbegin(), p.sources().cend(), [](const QuotaSource &q) { return q.id == QLatin1String("claude"); }));
+        const auto after = p.sources();
+        QVERIFY(std::none_of(after.cbegin(), after.cend(), [](const QuotaSource &q) { return q.id == QLatin1String("claude"); }));
     }
 
     void providerMagpieDownUsesCache() {

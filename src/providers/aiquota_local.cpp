@@ -162,7 +162,7 @@ qint64 parseMagpieTime(const QString &text) {
         if (!d.isValid() || !tm.isValid())
             return 0;
         if (!m.captured(8).isEmpty()) {
-            const int off = (m.captured(9).toInt() * 60 + m.captured(10).toInt()) * 60 * (m.captured(8) == "-" ? -1 : 1);
+            const int off = (m.captured(9).toInt() * 60 + m.captured(10).toInt()) * 60 * (m.captured(8) == QLatin1String("-") ? -1 : 1);
             return QDateTime(d, tm, QTimeZone::fromSecondsAheadOfUtc(off)).toMSecsSinceEpoch();
         }
         return QDateTime(d, tm).toMSecsSinceEpoch();

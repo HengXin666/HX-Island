@@ -10,7 +10,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Sql) # Sql: islandcore reads CC Switch's sqlite (aiquota)
 qt_standard_project_setup(REQUIRES 6.8)
 
 # Native install links the system LayerShellQt; without it the island is a plain always-on-top window (dev, CI, shots)
