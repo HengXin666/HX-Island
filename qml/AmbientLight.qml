@@ -309,12 +309,13 @@ Item {
         }
     }
     Repeater {
-        model: root.style === "ribbon" && root.live && root.track === "island" ? Math.max(0, root.points.length - 1) : 0
+        // every other point: half the items, the same curve at this size
+        model: root.style === "ribbon" && root.live && root.track === "island" ? Math.max(0, Math.floor((root.points.length - 1) / 2)) : 0
         Item {
             id: seg
             required property int index
-            readonly property var a: root.points[index]
-            readonly property var b: root.points[index + 1]
+            readonly property var a: root.points[2 * index]
+            readonly property var b: root.points[Math.min(root.points.length - 1, 2 * index + 2)]
             readonly property real thick: 2 + (0.3 * root.level + 0.7 * root.bass) * root.reach * 0.55 * (0.5 + root.k)
             readonly property real t: root.phaseOffset + a.u * root.phaseSpan - root.flow
             x: a.x
