@@ -12,6 +12,7 @@
 #include <QStandardPaths>
 #include <QTest>
 
+#include "core/config.h"
 #include "providers/notify_provider.h"
 
 using island::NotifyProvider;
@@ -92,6 +93,20 @@ class TstNotifyBus : public QObject {
     }
 
 private slots:
+    // blind review C #4: with the defaults (banner "auto", takeover off) Plasma pops each notification, so the
+    // island does not drop a second banner; it does while it owns the server; an explicit true / false wins
+    void bannerDefaultsToTakeoverOnly() {
+        const auto def = island::NotifySettings::from(island::Config::defaults());
+        QVERIFY(def.bannerAuto);
+        QVERIFY(!def.showsBanner(false));
+        QVERIFY(def.showsBanner(true));
+        QCOMPARE(def.bannerMs, 4500);
+        const auto on = island::NotifySettings::from(island::Config::fromJson(R"({"providers":{"notify":{"banner":true,"banner_s":12}}})"));
+        QVERIFY(on.showsBanner(false));
+        QCOMPARE(on.bannerMs, 12000);
+        const auto off = island::NotifySettings::from(island::Config::fromJson(R"({"providers":{"notify":{"banner":false}}})"));
+        QVERIFY(!off.showsBanner(true));
+    }
     void initTestCase() {
         const QString exe = QStandardPaths::findExecutable("dbus-daemon");
         if (exe.isEmpty())
