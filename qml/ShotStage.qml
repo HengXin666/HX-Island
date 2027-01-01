@@ -215,7 +215,16 @@ Rectangle {
         { scene: "reminder-long", state: "focus", h: 260, name: "reminder-long", interrupt: true },
         { scene: "voice", state: "expanded", page: "voice/record", h: 260, name: "frame-transient-voice" },
         { scene: "voice-long", state: "expanded", page: "voice/long", h: 260, name: "frame-transient-voice-long" },
-        { scene: "otp-stress", state: "expanded", page: "notify/otp-stress", h: 260, name: "frame-transient-otp-stress" }
+        { scene: "otp-stress", state: "expanded", page: "notify/otp-stress", h: 260, name: "frame-transient-otp-stress" },
+        // p4 天气预报 / AI 额度 after 岛仔's weather-overview, weather-sunrise-sunset and ai-quota; long place names
+        { scene: "weather-ref", state: "expanded", page: "weather/ref", h: 240, name: "p4-weather" },
+        { scene: "weather-week", state: "expanded", page: "weather/week", h: 240, name: "p4-weather-week" },
+        { scene: "weather-solar", state: "expanded", page: "weather/solar", h: 240, name: "p4-weather-solar" },
+        { scene: "weather-extreme-week", state: "expanded", page: "weather/extreme-week", h: 240, name: "p4-weather-extreme-week" },
+        { scene: "weather-extreme-solar", state: "expanded", page: "weather/extreme-solar", h: 240, name: "p4-weather-extreme-solar" },
+        { scene: "quota-gemini", state: "expanded", page: "aiquota/gemini", h: 240, name: "p4-quota" },
+        { scene: "quota-deepseek", state: "expanded", page: "aiquota/deepseek", h: 240, name: "p4-quota-balance" },
+        { scene: "quota-gemini", state: "hint", h: 90, name: "p4-compact-quota-weather" }
     ]
 
     function shotList() {

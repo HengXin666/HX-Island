@@ -2723,6 +2723,1022 @@
         {"id": "snooze", "label": "10 分钟后", "icon": "clock", "style": "plain"},
         {"id": "silence", "label": "静音", "icon": "volume-x", "style": "plain"}
       ]
+    },
+    {
+      "id": "weather/ref",
+      "provider": "weather",
+      "kind": "weather",
+      "title": "杭州",
+      "subtitle": "阴 · 体感 7° · 湿度 56%",
+      "icon": "cloud",
+      "value": "10°",
+      "urgency": 0,
+      "ageSec": 420,
+      "detail": {
+        "place": "杭州",
+        "failed": false,
+        "pill": true,
+        "now": {
+          "temp": 10,
+          "feels": 7,
+          "humidity": 56,
+          "wind": 7,
+          "windDir": 90,
+          "windText": "风速",
+          "code": 3,
+          "icon": "cloud",
+          "text": "阴"
+        },
+        "sunrise": 1798698720000,
+        "sunset": 1798736340000,
+        "days": [
+          {
+            "date": 1798718400000,
+            "max": 13,
+            "min": 2,
+            "code": 0,
+            "icon": "cloud-fog",
+            "text": "雾",
+            "rain": 0
+          },
+          {
+            "date": 1798804800000,
+            "max": 20,
+            "min": 8,
+            "code": 0,
+            "icon": "cloud",
+            "text": "阴",
+            "rain": 10
+          },
+          {
+            "date": 1798891200000,
+            "max": 21,
+            "min": 8,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1798977600000,
+            "max": 17,
+            "min": 6,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799064000000,
+            "max": 17,
+            "min": 4,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799150400000,
+            "max": 22,
+            "min": 6,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799236800000,
+            "max": 25,
+            "min": 7,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          }
+        ],
+        "hours": [
+          {
+            "inSec": 0,
+            "temp": 9,
+            "rain": 10,
+            "icon": "cloud-sun"
+          },
+          {
+            "inSec": 3600,
+            "temp": 9,
+            "rain": 10,
+            "icon": "cloud-sun"
+          },
+          {
+            "inSec": 7200,
+            "temp": 10,
+            "rain": 20,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 10800,
+            "temp": 11,
+            "rain": 30,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 14400,
+            "temp": 12,
+            "rain": 60,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 18000,
+            "temp": 12,
+            "rain": 80,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 21600,
+            "temp": 11,
+            "rain": 70,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 25200,
+            "temp": 10,
+            "rain": 40,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 28800,
+            "temp": 8,
+            "rain": 20,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 32400,
+            "temp": 7,
+            "rain": 10,
+            "icon": "cloud-moon"
+          },
+          {
+            "inSec": 36000,
+            "temp": 6,
+            "rain": 10,
+            "icon": "cloud-moon"
+          },
+          {
+            "inSec": 39600,
+            "temp": 6,
+            "rain": 0,
+            "icon": "moon"
+          }
+        ]
+      }
+    },
+    {
+      "id": "weather/solar",
+      "provider": "weather",
+      "kind": "weather",
+      "title": "杭州",
+      "subtitle": "阴 · 体感 7° · 湿度 56%",
+      "icon": "cloud",
+      "value": "10°",
+      "urgency": 0,
+      "ageSec": 420,
+      "detail": {
+        "place": "杭州",
+        "failed": false,
+        "pill": true,
+        "now": {
+          "temp": 10,
+          "feels": 7,
+          "humidity": 56,
+          "wind": 7,
+          "windDir": 90,
+          "windText": "风速",
+          "code": 3,
+          "icon": "cloud",
+          "text": "阴"
+        },
+        "sunrise": 1798698720000,
+        "sunset": 1798736340000,
+        "days": [
+          {
+            "date": 1798718400000,
+            "max": 13,
+            "min": 2,
+            "code": 0,
+            "icon": "cloud-fog",
+            "text": "雾",
+            "rain": 0
+          },
+          {
+            "date": 1798804800000,
+            "max": 20,
+            "min": 8,
+            "code": 0,
+            "icon": "cloud",
+            "text": "阴",
+            "rain": 10
+          },
+          {
+            "date": 1798891200000,
+            "max": 21,
+            "min": 8,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1798977600000,
+            "max": 17,
+            "min": 6,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799064000000,
+            "max": 17,
+            "min": 4,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799150400000,
+            "max": 22,
+            "min": 6,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799236800000,
+            "max": 25,
+            "min": 7,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          }
+        ],
+        "hours": [
+          {
+            "inSec": 0,
+            "temp": 9,
+            "rain": 10,
+            "icon": "cloud-sun"
+          },
+          {
+            "inSec": 3600,
+            "temp": 9,
+            "rain": 10,
+            "icon": "cloud-sun"
+          },
+          {
+            "inSec": 7200,
+            "temp": 10,
+            "rain": 20,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 10800,
+            "temp": 11,
+            "rain": 30,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 14400,
+            "temp": 12,
+            "rain": 60,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 18000,
+            "temp": 12,
+            "rain": 80,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 21600,
+            "temp": 11,
+            "rain": 70,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 25200,
+            "temp": 10,
+            "rain": 40,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 28800,
+            "temp": 8,
+            "rain": 20,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 32400,
+            "temp": 7,
+            "rain": 10,
+            "icon": "cloud-moon"
+          },
+          {
+            "inSec": 36000,
+            "temp": 6,
+            "rain": 10,
+            "icon": "cloud-moon"
+          },
+          {
+            "inSec": 39600,
+            "temp": 6,
+            "rain": 0,
+            "icon": "moon"
+          }
+        ],
+        "view": "solar"
+      }
+    },
+    {
+      "id": "weather/week",
+      "provider": "weather",
+      "kind": "weather",
+      "title": "杭州",
+      "subtitle": "阴 · 体感 7° · 湿度 56%",
+      "icon": "cloud",
+      "value": "10°",
+      "urgency": 0,
+      "ageSec": 420,
+      "detail": {
+        "place": "杭州",
+        "failed": false,
+        "pill": true,
+        "now": {
+          "temp": 10,
+          "feels": 7,
+          "humidity": 56,
+          "wind": 7,
+          "windDir": 90,
+          "windText": "风速",
+          "code": 3,
+          "icon": "cloud",
+          "text": "阴"
+        },
+        "sunrise": 1798698720000,
+        "sunset": 1798736340000,
+        "days": [
+          {
+            "date": 1798718400000,
+            "max": 13,
+            "min": 2,
+            "code": 0,
+            "icon": "cloud-fog",
+            "text": "雾",
+            "rain": 0
+          },
+          {
+            "date": 1798804800000,
+            "max": 20,
+            "min": 8,
+            "code": 0,
+            "icon": "cloud",
+            "text": "阴",
+            "rain": 10
+          },
+          {
+            "date": 1798891200000,
+            "max": 21,
+            "min": 8,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1798977600000,
+            "max": 17,
+            "min": 6,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799064000000,
+            "max": 17,
+            "min": 4,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799150400000,
+            "max": 22,
+            "min": 6,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799236800000,
+            "max": 25,
+            "min": 7,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          }
+        ],
+        "hours": [
+          {
+            "inSec": 0,
+            "temp": 9,
+            "rain": 10,
+            "icon": "cloud-sun"
+          },
+          {
+            "inSec": 3600,
+            "temp": 9,
+            "rain": 10,
+            "icon": "cloud-sun"
+          },
+          {
+            "inSec": 7200,
+            "temp": 10,
+            "rain": 20,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 10800,
+            "temp": 11,
+            "rain": 30,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 14400,
+            "temp": 12,
+            "rain": 60,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 18000,
+            "temp": 12,
+            "rain": 80,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 21600,
+            "temp": 11,
+            "rain": 70,
+            "icon": "cloud-rain"
+          },
+          {
+            "inSec": 25200,
+            "temp": 10,
+            "rain": 40,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 28800,
+            "temp": 8,
+            "rain": 20,
+            "icon": "cloud"
+          },
+          {
+            "inSec": 32400,
+            "temp": 7,
+            "rain": 10,
+            "icon": "cloud-moon"
+          },
+          {
+            "inSec": 36000,
+            "temp": 6,
+            "rain": 10,
+            "icon": "cloud-moon"
+          },
+          {
+            "inSec": 39600,
+            "temp": 6,
+            "rain": 0,
+            "icon": "moon"
+          }
+        ],
+        "view": "days"
+      }
+    },
+    {
+      "id": "weather/extreme-solar",
+      "provider": "weather",
+      "kind": "weather",
+      "title": "新疆维吾尔自治区巴音郭楞蒙古自治州若羌县罗布泊镇米兰农场第三十六团",
+      "subtitle": "雷阵雨伴冰雹 · 体感 -46° · 湿度 100%",
+      "icon": "cloud-lightning",
+      "value": "-38°",
+      "urgency": 0,
+      "ageSec": 300,
+      "detail": {
+        "place": "新疆维吾尔自治区巴音郭楞蒙古自治州若羌县罗布泊镇米兰农场第三十六团",
+        "failed": false,
+        "pill": true,
+        "now": {
+          "temp": -38,
+          "feels": -46,
+          "humidity": 100,
+          "wind": 118,
+          "windDir": 340,
+          "windText": "西北偏北风",
+          "code": 96,
+          "icon": "cloud-lightning",
+          "text": "雷阵雨伴冰雹"
+        },
+        "sunrise": 1798699920000,
+        "sunset": 1798736460000,
+        "days": [
+          {
+            "date": 1798718400000,
+            "max": -21,
+            "min": -38,
+            "code": 75,
+            "icon": "cloud-snow",
+            "text": "大雪",
+            "rain": 100
+          },
+          {
+            "date": 1798804800000,
+            "max": -18,
+            "min": -41,
+            "code": 73,
+            "icon": "cloud-snow",
+            "text": "中雪",
+            "rain": 90
+          },
+          {
+            "date": 1798891200000,
+            "max": -25,
+            "min": -44,
+            "code": 3,
+            "icon": "cloud",
+            "text": "阴",
+            "rain": 20
+          },
+          {
+            "date": 1798977600000,
+            "max": -12,
+            "min": -36,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799064000000,
+            "max": 46,
+            "min": 28,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799150400000,
+            "max": 44,
+            "min": 31,
+            "code": 95,
+            "icon": "cloud-lightning",
+            "text": "雷阵雨伴冰雹",
+            "rain": 100
+          },
+          {
+            "date": 1799236800000,
+            "max": 39,
+            "min": 26,
+            "code": 80,
+            "icon": "cloud-rain",
+            "text": "小阵雨",
+            "rain": 65
+          }
+        ],
+        "hours": [
+          {
+            "inSec": 0,
+            "temp": -38,
+            "rain": 100,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 3600,
+            "temp": -39,
+            "rain": 100,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 7200,
+            "temp": -40,
+            "rain": 95,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 10800,
+            "temp": -41,
+            "rain": 90,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 14400,
+            "temp": -40,
+            "rain": 85,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 18000,
+            "temp": -36,
+            "rain": 80,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 21600,
+            "temp": -30,
+            "rain": 70,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 25200,
+            "temp": -24,
+            "rain": 60,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 28800,
+            "temp": -21,
+            "rain": 50,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 32400,
+            "temp": -22,
+            "rain": 40,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 36000,
+            "temp": -25,
+            "rain": 30,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 39600,
+            "temp": -29,
+            "rain": 20,
+            "icon": "cloud-snow"
+          }
+        ],
+        "view": "solar"
+      }
+    },
+    {
+      "id": "weather/extreme-week",
+      "provider": "weather",
+      "kind": "weather",
+      "title": "新疆维吾尔自治区巴音郭楞蒙古自治州若羌县罗布泊镇米兰农场第三十六团",
+      "subtitle": "雷阵雨伴冰雹 · 体感 -46° · 湿度 100%",
+      "icon": "cloud-lightning",
+      "value": "-38°",
+      "urgency": 0,
+      "ageSec": 300,
+      "detail": {
+        "place": "新疆维吾尔自治区巴音郭楞蒙古自治州若羌县罗布泊镇米兰农场第三十六团",
+        "failed": false,
+        "pill": true,
+        "now": {
+          "temp": -38,
+          "feels": -46,
+          "humidity": 100,
+          "wind": 118,
+          "windDir": 340,
+          "windText": "西北偏北风",
+          "code": 96,
+          "icon": "cloud-lightning",
+          "text": "雷阵雨伴冰雹"
+        },
+        "sunrise": 1798699920000,
+        "sunset": 1798736460000,
+        "days": [
+          {
+            "date": 1798718400000,
+            "max": -21,
+            "min": -38,
+            "code": 75,
+            "icon": "cloud-snow",
+            "text": "大雪",
+            "rain": 100
+          },
+          {
+            "date": 1798804800000,
+            "max": -18,
+            "min": -41,
+            "code": 73,
+            "icon": "cloud-snow",
+            "text": "中雪",
+            "rain": 90
+          },
+          {
+            "date": 1798891200000,
+            "max": -25,
+            "min": -44,
+            "code": 3,
+            "icon": "cloud",
+            "text": "阴",
+            "rain": 20
+          },
+          {
+            "date": 1798977600000,
+            "max": -12,
+            "min": -36,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799064000000,
+            "max": 46,
+            "min": 28,
+            "code": 0,
+            "icon": "sun",
+            "text": "晴",
+            "rain": 0
+          },
+          {
+            "date": 1799150400000,
+            "max": 44,
+            "min": 31,
+            "code": 95,
+            "icon": "cloud-lightning",
+            "text": "雷阵雨伴冰雹",
+            "rain": 100
+          },
+          {
+            "date": 1799236800000,
+            "max": 39,
+            "min": 26,
+            "code": 80,
+            "icon": "cloud-rain",
+            "text": "小阵雨",
+            "rain": 65
+          }
+        ],
+        "hours": [
+          {
+            "inSec": 0,
+            "temp": -38,
+            "rain": 100,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 3600,
+            "temp": -39,
+            "rain": 100,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 7200,
+            "temp": -40,
+            "rain": 95,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 10800,
+            "temp": -41,
+            "rain": 90,
+            "icon": "cloud-lightning"
+          },
+          {
+            "inSec": 14400,
+            "temp": -40,
+            "rain": 85,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 18000,
+            "temp": -36,
+            "rain": 80,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 21600,
+            "temp": -30,
+            "rain": 70,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 25200,
+            "temp": -24,
+            "rain": 60,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 28800,
+            "temp": -21,
+            "rain": 50,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 32400,
+            "temp": -22,
+            "rain": 40,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 36000,
+            "temp": -25,
+            "rain": 30,
+            "icon": "cloud-snow"
+          },
+          {
+            "inSec": 39600,
+            "temp": -29,
+            "rain": 20,
+            "icon": "cloud-snow"
+          }
+        ],
+        "view": "days"
+      }
+    },
+    {
+      "id": "aiquota/gemini",
+      "provider": "aiquota",
+      "kind": "quota",
+      "title": "AI 额度",
+      "subtitle": "Gemini · Codex · Claude Code",
+      "icon": "gauge",
+      "value": "",
+      "progress": 0.24,
+      "active": true,
+      "urgency": 0,
+      "ageSec": 40,
+      "actions": [],
+      "openApp": "",
+      "items": [
+        {
+          "id": "gemini",
+          "name": "Gemini",
+          "plan": "AI Pro",
+          "ageSec": 30,
+          "alertPct": 80,
+          "note": "",
+          "balance": "",
+          "alert": false,
+          "windows": [
+            {
+              "label": "5 小时",
+              "minutes": 300,
+              "used": 0.24,
+              "resetsInSec": 9000,
+              "reset": false
+            },
+            {
+              "label": "本周",
+              "minutes": 10080,
+              "used": 0.02,
+              "resetsInSec": 300000,
+              "reset": false
+            }
+          ]
+        },
+        {
+          "id": "codex",
+          "name": "Codex",
+          "plan": "plus",
+          "ageSec": 40,
+          "alertPct": 80,
+          "note": "",
+          "balance": "",
+          "alert": false,
+          "windows": [
+            {
+              "label": "5 小时",
+              "minutes": 300,
+              "used": 0.0,
+              "resetsInSec": 18000,
+              "reset": false
+            },
+            {
+              "label": "每周",
+              "minutes": 10080,
+              "used": 0.15,
+              "resetsInSec": 349200,
+              "reset": false
+            }
+          ]
+        },
+        {
+          "id": "claude",
+          "name": "Claude Code",
+          "plan": "max",
+          "ageSec": 120,
+          "alertPct": 80,
+          "note": "",
+          "balance": "",
+          "alert": false,
+          "windows": [
+            {
+              "label": "5 小时",
+              "minutes": 300,
+              "used": 0.1,
+              "resetsInSec": 7980,
+              "reset": false
+            },
+            {
+              "label": "每周",
+              "minutes": 10080,
+              "used": 0.2,
+              "resetsInSec": 277200,
+              "reset": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aiquota/deepseek",
+      "provider": "aiquota",
+      "kind": "quota",
+      "title": "AI 额度",
+      "subtitle": "Codex · Claude Code · DeepSeek",
+      "icon": "gauge",
+      "value": "DeepSeek ¥4.18",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 40,
+      "actions": [],
+      "openApp": "",
+      "items": [
+        {
+          "id": "deepseek",
+          "name": "DeepSeek",
+          "plan": "",
+          "model": "",
+          "ageSec": 10,
+          "alertPct": 80,
+          "note": "充值 ¥4.18 · 赠送 ¥0.00",
+          "balance": "¥4.18",
+          "alert": false,
+          "windows": []
+        },
+        {
+          "id": "codex",
+          "name": "Codex",
+          "plan": "plus",
+          "ageSec": 5000,
+          "alertPct": 80,
+          "note": "",
+          "balance": "",
+          "alert": false,
+          "windows": [
+            {
+              "label": "5 小时",
+              "minutes": 300,
+              "used": -1,
+              "reset": false
+            },
+            {
+              "label": "每周",
+              "minutes": 10080,
+              "used": -1,
+              "reset": false
+            }
+          ]
+        },
+        {
+          "id": "claude",
+          "name": "Claude Code",
+          "plan": "max",
+          "ageSec": 120,
+          "alertPct": 80,
+          "note": "",
+          "balance": "",
+          "alert": false,
+          "windows": [
+            {
+              "label": "5 小时",
+              "minutes": 300,
+              "used": -1,
+              "reset": false
+            },
+            {
+              "label": "每周",
+              "minutes": 10080,
+              "used": -1,
+              "reset": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "scenes": [
@@ -3127,7 +4143,57 @@
     {"name": "workbench", "cards": ["agenda/wb", "notify/inbox", "shelf/files", "clip/history", "mpris/hxloli_studio"]},
     {"name": "workbench-long", "cards": ["agenda/wb-long", "notify/wb-big", "shelf/long", "clip/long", "mpris/hxloli_studio"]},
     {"name": "workbench-empty", "cards": ["agenda/today-empty", "webx/services"]},
-    { "name": "reminder-long", "cards": ["webx/reminder/long", "mpris/hxloli_studio"] }
+    { "name": "reminder-long", "cards": ["webx/reminder/long", "mpris/hxloli_studio"] },
+    {
+      "name": "weather-ref",
+      "cards": [
+        "weather/ref",
+        "hako/last"
+      ]
+    },
+    {
+      "name": "weather-solar",
+      "cards": [
+        "weather/solar",
+        "hako/last"
+      ]
+    },
+    {
+      "name": "weather-week",
+      "cards": [
+        "weather/week",
+        "hako/last"
+      ]
+    },
+    {
+      "name": "weather-extreme-solar",
+      "cards": [
+        "weather/extreme-solar",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "weather-extreme-week",
+      "cards": [
+        "weather/extreme-week",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "quota-gemini",
+      "cards": [
+        "aiquota/gemini",
+        "weather/ref",
+        "pxy/proxy"
+      ]
+    },
+    {
+      "name": "quota-deepseek",
+      "cards": [
+        "aiquota/deepseek",
+        "pxy/proxy"
+      ]
+    }
   ],
   "battery": 76
 }
