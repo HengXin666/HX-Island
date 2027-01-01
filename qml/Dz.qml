@@ -36,6 +36,9 @@ QtObject {
     readonly property var kPAGE_KEYS: ["music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather", "performance", "wireless", "time-island", "workbench"]
     readonly property var kPAGE_ORDER: [12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 9, 10]
     readonly property var kPAGE_VISIBLE: [true, true, true, true, true, true, true, true, true, false, true, true, false]
+    // the resident bar's face: 岛仔 on Linux falls back to Noto Sans CJK SC for Latin and CJK alike (src/theme.rs:210-218;
+    // Segoe UI / Selawik are Windows-only). Qt falls back to the default font where it is missing
+    readonly property string kFONT: "Noto Sans CJK SC"
     // colors — daozai src/theme.rs:13-37
     readonly property color kBG: "#000000"
     readonly property color kRED: Qt.rgba(242/255, 48/255, 70/255, 1)

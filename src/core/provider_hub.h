@@ -37,6 +37,9 @@ class ProviderHub : public QAbstractListModel {
     Q_PROPERTY(QStringList pagesOrder READ pagesOrder WRITE setPagesOrder NOTIFY pagesOrderChanged)
     // config.json appearance.shape (settings 外观 形状): "notch" (刘海, 岛仔's default) or "capsule" (胶囊)
     Q_PROPERTY(QString islandShape READ islandShape WRITE setIslandShape NOTIFY islandShapeChanged)
+    // config.json general (settings 通用 / 页面管理): the resident bar reads resident_order, show_clock, show_battery,
+    // show_weather, show_quota, show_performance, show_wireless, pet
+    Q_PROPERTY(QVariantMap general READ general WRITE setGeneral NOTIFY generalChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -102,6 +105,8 @@ public:
     void setPagesOrder(const QStringList &order);
     QString islandShape() const { return m_islandShape; }
     void setIslandShape(const QString &shape);
+    QVariantMap general() const { return m_general; }
+    void setGeneral(const QVariantMap &general);
 
     // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf).
     // An action "settings:<section>" goes to no provider: the hub emits settingsRequested(section)
@@ -125,6 +130,7 @@ signals:
     void pagesEnabledChanged();
     void pagesOrderChanged();
     void islandShapeChanged();
+    void generalChanged();
     void interrupt(const QVariantMap &card);
     // a card's action asked for the settings window at that section (the weather card's 去设置: "weather")
     void settingsRequested(const QString &section);
@@ -156,6 +162,7 @@ private:
     QVariantMap m_pagesEnabled;
     QStringList m_pagesOrder;
     QString m_islandShape = QStringLiteral("notch");
+    QVariantMap m_general;
 };
 
 } // namespace island

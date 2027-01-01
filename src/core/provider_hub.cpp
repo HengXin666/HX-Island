@@ -132,6 +132,13 @@ void ProviderHub::setIslandShape(const QString &shape) {
     emit islandShapeChanged();
 }
 
+void ProviderHub::setGeneral(const QVariantMap &general) {
+    if (m_general == general)
+        return;
+    m_general = general;
+    emit generalChanged();
+}
+
 void ProviderHub::setHoverSwitch(bool on) {
     if (m_hoverSwitch == on)
         return;

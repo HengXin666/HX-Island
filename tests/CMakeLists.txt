@@ -149,6 +149,11 @@ island_test(tst_dz_shape)
 target_link_libraries(tst_dz_shape PRIVATE Qt6::Qml)
 target_compile_definitions(tst_dz_shape PRIVATE DZSHAPE_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzshape.js")
 
+# the resident bar: qml/dzbar.js places the collapsed island's items where daozai src/bar_layout.rs does
+island_test(tst_dz_bar)
+target_link_libraries(tst_dz_bar PRIVATE Qt6::Qml)
+target_compile_definitions(tst_dz_bar PRIVATE DZBAR_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzbar.js")
+
 # AI quota: Claude Code statusline / Codex rollout fixtures parsed, the card and pill rule, file changes wake it
 island_test(tst_aiquota)
 target_compile_definitions(tst_aiquota PRIVATE AIQUOTA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/aiquota")
