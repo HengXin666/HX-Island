@@ -15,6 +15,7 @@
 #include "ui/audio_levels.h"
 #include "ui/fixture_hub.h"
 #include "ui/glow_provider.h"
+#include "ui/im_env.h"
 #include "ui/island_config.h"
 #include "ui/layer_shell.h"
 #include "ui/memory_report.h"
@@ -191,8 +192,15 @@ int main(int argc, char *argv[]) {
     for (int i = 1; i < argc; ++i)
         shooting = shooting || qstrcmp(argv[i], "--screenshot-all") == 0;
     setupEnvironment(cfg, shooting);
+    // text fields (settings window) get the compositor's input method over Wayland text-input, never X11
+    const ImEnvDecision ime = applyImEnvironment();
 
     QGuiApplication app(argc, argv);
+    // the platform is chosen: commands the island starts pick their own (the IM list stays, Qt re-reads it when the
+    // compositor re-announces text-input)
+    for (const auto &[name, value] : ime.set)
+        if (name == "QT_QPA_PLATFORM")
+            qunsetenv(name.constData());
     QGuiApplication::setApplicationName(QStringLiteral("hx-island"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-Island"));
     QGuiApplication::setApplicationVersion(QStringLiteral(HX_ISLAND_VERSION));

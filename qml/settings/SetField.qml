@@ -15,5 +15,8 @@ C.TextField {
     placeholderTextColor: SetPal.weak
     selectionColor: SetPal.selection
     selectByMouse: true
+    // a click gives the field keyboard focus, so the compositor's input method (text-input-v3) attaches to it
+    focusPolicy: Qt.StrongFocus
+    activeFocusOnPress: true
     background: Rectangle { radius: 6; color: SetPal.field; border.width: f.activeFocus ? 1 : 0; border.color: SetPal.selection }
 }
