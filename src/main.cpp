@@ -18,6 +18,7 @@
 #include "ui/im_env.h"
 #include "ui/island_config.h"
 #include "ui/layer_shell.h"
+#include "ui/edge_light_window.h"
 #include "ui/memory_report.h"
 #include "ui/page_focus.h"
 #include "ui/page_registry.h"
@@ -280,6 +281,8 @@ int main(int argc, char *argv[]) {
         QObject::connect(settingsWindow->controller(), &SettingsController::pageRequested, pager,
                          [pager](const QString &key) { pager->choose(QStringLiteral("dz:") + key); });
 #endif
+    // the music ambient light's strips on the screen edges (#v1): layer-shell surfaces, Wayland only
+    qmlRegisterType<EdgeLightWindow>("HxIsland.Ambient", 1, 0, "EdgeLightWindow");
     auto *palette = new ArtPalette(&engine);
     auto *audio = new AudioLevels(&engine);
     QVariantMap props{{QStringLiteral("hub"), QVariant::fromValue(hub)},
@@ -294,6 +297,10 @@ int main(int argc, char *argv[]) {
         return runShots(app, engine, props, opt);
     }
 
+#ifdef ISLAND_REAL_HUB
+    // the settings window's values, read live by the island (音乐 > 氛围光: music.ambient.*)
+    props.insert(QStringLiteral("prefs"), QVariant::fromValue<QObject *>(settingsWindow ? settingsWindow->controller() : nullptr));
+#endif
     ReminderController reminder(hub);
     props.insert(QStringLiteral("controller"), QVariant::fromValue<QObject *>(&reminder));
     ScreenManager screens(&engine, props, &reminder, cfg);
