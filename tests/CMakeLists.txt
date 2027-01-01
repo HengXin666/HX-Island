@@ -166,8 +166,9 @@ target_compile_definitions(tst_dz_bar PRIVATE DZBAR_JS="${CMAKE_CURRENT_SOURCE_D
 # AI quota: Claude Code statusline / Codex rollout fixtures parsed, the card and pill rule, file changes wake it
 island_test(tst_aiquota)
 target_compile_definitions(tst_aiquota PRIVATE AIQUOTA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/aiquota")
-find_package(Qt6 6.8 REQUIRED COMPONENTS Sql)
-target_link_libraries(tst_aiquota PRIVATE Qt6::Sql)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SQLITE3_T REQUIRED IMPORTED_TARGET sqlite3) # the test writes a fake CC Switch database
+target_link_libraries(tst_aiquota PRIVATE PkgConfig::SQLITE3_T)
 # system notices: event -> card, the sources' change detection, the card leaving by itself
 island_test(tst_osd)
 

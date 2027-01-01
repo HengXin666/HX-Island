@@ -2,17 +2,16 @@
 #include "aiquota_local.h"
 
 #include <QDateTime>
+#include <QFile>
 #include <QFileInfo>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
-#include <QSqlDatabase>
-#include <QSqlQuery>
-#include <QUuid>
 #include <QVariant>
 #include <cmath>
+#include <sqlite3.h>
 
 namespace island {
 
@@ -298,29 +297,33 @@ std::optional<AiRoute> ccSwitchRoute(const QString &app, const QString &name, co
 
 QList<AiRoute> readCcSwitch(const QString &dbPath) {
     QList<AiRoute> out;
-    if (!QFileInfo(dbPath).isFile() || !QSqlDatabase::isDriverAvailable(QStringLiteral("QSQLITE")))
+    if (!QFileInfo(dbPath).isFile())
         return out;
-    const QString conn = QStringLiteral("aiquota-ccswitch-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    {
-        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
-        db.setDatabaseName(dbPath);
-        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=200"));
-        if (db.open()) {
-            QSqlQuery q(db);
-            if (q.exec(QStringLiteral("SELECT app_type, name, settings_config, website_url FROM providers "
-                                      "WHERE is_current = 1 AND app_type IN ('claude', 'codex') ORDER BY app_type"))) {
-                while (q.next()) {
-                    auto r = ccSwitchRoute(q.value(0).toString(), q.value(1).toString(), q.value(2).toString().toUtf8());
-                    if (r) {
-                        r->website = q.value(3).toString();
-                        out << *r;
-                    }
-                }
+    // read only, never creates or migrates anything; CC Switch may be writing (WAL): a short busy wait
+    sqlite3 *db = nullptr;
+    if (sqlite3_open_v2(QFile::encodeName(dbPath).constData(), &db, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK) {
+        sqlite3_close(db);
+        return out;
+    }
+    sqlite3_busy_timeout(db, 200);
+    sqlite3_stmt *st = nullptr;
+    const char *sql = "SELECT app_type, name, settings_config, website_url FROM providers "
+                      "WHERE is_current = 1 AND app_type IN ('claude', 'codex') ORDER BY app_type";
+    if (sqlite3_prepare_v2(db, sql, -1, &st, nullptr) == SQLITE_OK) {
+        const auto text = [st](int col) {
+            const auto *t = reinterpret_cast<const char *>(sqlite3_column_text(st, col));
+            return t ? QString::fromUtf8(t, sqlite3_column_bytes(st, col)) : QString();
+        };
+        while (sqlite3_step(st) == SQLITE_ROW) {
+            auto r = ccSwitchRoute(text(0), text(1), text(2).toUtf8());
+            if (r) {
+                r->website = text(3);
+                out << *r;
             }
-            db.close();
         }
     }
-    QSqlDatabase::removeDatabase(conn);
+    sqlite3_finalize(st);
+    sqlite3_close(db);
     return out;
 }
 

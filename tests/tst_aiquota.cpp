@@ -6,11 +6,11 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
-#include <QSqlDatabase>
-#include <QSqlQuery>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QThread>
+
+#include <sqlite3.h>
 
 #include "core/config.h"
 #include "providers/aiquota_local.h"
@@ -75,40 +75,41 @@ public:
 };
 
 void makeCcSwitchDb(const QString &path, const QString &claudeBase, const QString &codexBase) {
-    {
-        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("mk"));
-        db.setDatabaseName(path);
-        QVERIFY(db.open());
-        QSqlQuery q(db);
-        QVERIFY(q.exec(QStringLiteral("CREATE TABLE providers (id TEXT NOT NULL, app_type TEXT NOT NULL, name TEXT NOT NULL, "
-                                      "settings_config TEXT NOT NULL, website_url TEXT, is_current BOOLEAN NOT NULL DEFAULT 0, "
-                                      "PRIMARY KEY (id, app_type))")));
-        const auto add = [&](const char *id, const char *app, const char *name, const QString &sc, int cur) {
-            QSqlQuery i(db);
-            i.prepare(QStringLiteral("INSERT INTO providers (id, app_type, name, settings_config, is_current) VALUES (?,?,?,?,?)"));
-            i.addBindValue(QString::fromLatin1(id));
-            i.addBindValue(QString::fromLatin1(app));
-            i.addBindValue(QString::fromUtf8(name));
-            i.addBindValue(sc);
-            i.addBindValue(cur);
-            QVERIFY(i.exec());
-        };
-        add("official", "claude", "Claude Official", QStringLiteral("{}"), 0);
-        add("hx", "claude", "HX-Api-CC", QStringLiteral(R"({"env":{"ANTHROPIC_BASE_URL":"%1","ANTHROPIC_AUTH_TOKEN":"sk-cc"}})").arg(claudeBase), 1);
-        const auto codexConfig = [](const QString &toml, const char *key) {
-            QJsonObject auth;
-            if (key)
-                auth.insert(QStringLiteral("OPENAI_API_KEY"), QString::fromLatin1(key));
-            return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("auth"), auth}, {QStringLiteral("config"), toml}})
-                                         .toJson(QJsonDocument::Compact));
-        };
-        add("hx", "codex", "HX-Api",
-            codexConfig(QStringLiteral("model_provider = 'hx'\n\n[model_providers.hx]\nname = 'hx'\nbase_url = '%1'\n").arg(codexBase)
-                            .replace(QLatin1Char('\''), QLatin1Char('"')), "sk-cx"), 1);
-        add("off", "codex", "Other", codexConfig(QStringLiteral("base_url = 'https://x.example/v1'").replace(QLatin1Char('\''), QLatin1Char('"')), nullptr), 0);
-        db.close();
-    }
-    QSqlDatabase::removeDatabase(QStringLiteral("mk"));
+    sqlite3 *db = nullptr;
+    QCOMPARE(sqlite3_open(QFile::encodeName(path).constData(), &db), SQLITE_OK);
+    QCOMPARE(sqlite3_exec(db, "CREATE TABLE providers (id TEXT NOT NULL, app_type TEXT NOT NULL, name TEXT NOT NULL, "
+                              "settings_config TEXT NOT NULL, website_url TEXT, is_current BOOLEAN NOT NULL DEFAULT 0, "
+                              "PRIMARY KEY (id, app_type)); PRAGMA journal_mode=WAL;",
+                          nullptr, nullptr, nullptr),
+             SQLITE_OK);
+    const auto add = [&](const char *id, const char *app, const char *name, const QString &sc, int cur) {
+        sqlite3_stmt *st = nullptr;
+        QCOMPARE(sqlite3_prepare_v2(db, "INSERT INTO providers (id, app_type, name, settings_config, is_current) VALUES (?,?,?,?,?)",
+                                    -1, &st, nullptr),
+                 SQLITE_OK);
+        const QByteArray scb = sc.toUtf8();
+        sqlite3_bind_text(st, 1, id, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(st, 2, app, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(st, 3, name, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(st, 4, scb.constData(), int(scb.size()), SQLITE_TRANSIENT);
+        sqlite3_bind_int(st, 5, cur);
+        QCOMPARE(sqlite3_step(st), SQLITE_DONE);
+        sqlite3_finalize(st);
+    };
+    add("official", "claude", "Claude Official", QStringLiteral("{}"), 0);
+    add("hx", "claude", "HX-Api-CC", QStringLiteral("{\"env\":{\"ANTHROPIC_BASE_URL\":\"%1\",\"ANTHROPIC_AUTH_TOKEN\":\"sk-cc\"}}").arg(claudeBase), 1);
+    const auto codexConfig = [](const QString &toml, const char *key) {
+        QJsonObject auth;
+        if (key)
+            auth.insert(QStringLiteral("OPENAI_API_KEY"), QString::fromLatin1(key));
+        return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("auth"), auth}, {QStringLiteral("config"), toml}})
+                                     .toJson(QJsonDocument::Compact));
+    };
+    add("hx", "codex", "HX-Api",
+        codexConfig(QStringLiteral("model_provider = 'hx'\n\n[model_providers.hx]\nname = 'hx'\nbase_url = '%1'\n").arg(codexBase)
+                        .replace(QLatin1Char('\''), QLatin1Char('"')), "sk-cx"), 1);
+    add("off", "codex", "Other", codexConfig(QStringLiteral("base_url = 'https://x.example/v1'").replace(QLatin1Char('\''), QLatin1Char('"')), nullptr), 0);
+    sqlite3_close(db);
 }
 
 } // namespace
