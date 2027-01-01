@@ -59,6 +59,41 @@ QVariant basic(DBusMessageIter *it) {
     }
 }
 
+// image-data (iiibiiay): the raw pixels as a map, or invalid when malformed or too large
+QVariant imageData(DBusMessageIter *it) {
+    if (dbus_message_iter_get_arg_type(it) != DBUS_TYPE_STRUCT)
+        return {};
+    DBusMessageIter s;
+    dbus_message_iter_recurse(it, &s);
+    dbus_int32_t v[6] = {};
+    const int types[6] = {DBUS_TYPE_INT32, DBUS_TYPE_INT32, DBUS_TYPE_INT32, DBUS_TYPE_BOOLEAN, DBUS_TYPE_INT32, DBUS_TYPE_INT32};
+    for (int i = 0; i < 6; ++i) {
+        if (dbus_message_iter_get_arg_type(&s) != types[i])
+            return {};
+        if (types[i] == DBUS_TYPE_BOOLEAN) {
+            dbus_bool_t b = false;
+            dbus_message_iter_get_basic(&s, &b);
+            v[i] = b;
+        } else {
+            dbus_message_iter_get_basic(&s, &v[i]);
+        }
+        dbus_message_iter_next(&s);
+    }
+    if (dbus_message_iter_get_arg_type(&s) != DBUS_TYPE_ARRAY || dbus_message_iter_get_element_type(&s) != DBUS_TYPE_BYTE)
+        return {};
+    DBusMessageIter bytes;
+    dbus_message_iter_recurse(&s, &bytes);
+    const unsigned char *data = nullptr;
+    int n = 0;
+    dbus_message_iter_get_fixed_array(&bytes, &data, &n);
+    if (n <= 0 || n > 8 * 1024 * 1024)
+        return {};
+    return QVariantMap{{QStringLiteral("width"), v[0]},     {QStringLiteral("height"), v[1]},
+                       {QStringLiteral("rowstride"), v[2]}, {QStringLiteral("alpha"), bool(v[3])},
+                       {QStringLiteral("bits"), v[4]},      {QStringLiteral("channels"), v[5]},
+                       {QStringLiteral("data"), QByteArray(reinterpret_cast<const char *>(data), n)}};
+}
+
 // Notify(susssasa{sv}i)
 bool decodeNotify(DBusMessage *msg, NotifyCall &call) {
     if (qstrcmp(dbus_message_get_signature(msg), "susssasa{sv}i") != 0)
@@ -90,11 +125,16 @@ bool decodeNotify(DBusMessage *msg, NotifyCall &call) {
         const QString key = str(&entry);
         dbus_message_iter_next(&entry);
         dbus_message_iter_recurse(&entry, &value);
-        const QVariant v = basic(&value);
+        const bool image = key == QLatin1String("image-data") || key == QLatin1String("image_data") || key == QLatin1String("icon_data");
+        const QVariant v = image ? imageData(&value) : basic(&value);
         if (v.isValid())
-            call.hints.insert(key, v);
+            call.hints.insert(image ? QStringLiteral("image-data") : key, v);
         dbus_message_iter_next(&dict);
     }
+    dbus_message_iter_next(&it);
+    dbus_int32_t timeout = -1;
+    dbus_message_iter_get_basic(&it, &timeout);
+    call.timeout = timeout;
     call.sender = QString::fromUtf8(dbus_message_get_sender(msg) ? dbus_message_get_sender(msg) : "");
     call.serial = dbus_message_get_serial(msg);
     return true;

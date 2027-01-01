@@ -27,6 +27,27 @@ class TstNotify : public QObject {
     Q_OBJECT
 
 private slots:
+    void safeRichTextKeepsOnlySafeMarkup() {
+        using island::safeRichText;
+        QCOMPARE(safeRichText("a <b>b</b> <i>i"), QString("a <b>b</b> <i>i</i>"));
+        QCOMPARE(safeRichText("<a href=\"https://x.org/?a=1&amp;b=2\">看</a>"), QString("<a href=\"https://x.org/?a=1&amp;b=2\">看</a>"));
+        QCOMPARE(safeRichText("<a href=\"javascript:alert(1)\">x</a>"), QString("x"));
+        QCOMPARE(safeRichText("<img src=\"file:///etc/passwd\"/>hi<script>x</script>"), QString("hi"));
+        QCOMPARE(safeRichText("1 < 2 & 3"), QString("1 &lt; 2 &amp; 3"));
+        QCOMPARE(safeRichText("line1\nline2"), QString("line1<br>line2"));
+        QCOMPARE(safeRichText("见 https://github.com/HengXin666。"),
+                 QString("见 <a href=\"https://github.com/HengXin666\">https://github.com/HengXin666</a>。"));
+        QCOMPARE(safeRichText("<span style=\"color:red\">&lt;b&gt;</span>"), QString("&lt;b&gt;"));
+        QCOMPARE(safeRichText("验证码 482910", "482910"), QString("验证码 4****0"));
+    }
+    void bannerTimeouts() {
+        QCOMPARE(island::bannerTimeout(5000, 1, 6000, 10), 5000); // the app's own
+        QCOMPARE(island::bannerTimeout(0, 1, 6000, 10), 0);       // never expires
+        QCOMPARE(island::bannerTimeout(-1, 2, 6000, 10), 0);      // critical stays
+        QCOMPARE(island::bannerTimeout(-1, 1, 6000, 10), 6600);   // the server's, stretched by the text
+        QCOMPARE(island::bannerTimeout(-1, 1, 6000, 5000), 20000);
+    }
+
     void codes_data() {
         QTest::addColumn<QString>("summary");
         QTest::addColumn<QString>("body");

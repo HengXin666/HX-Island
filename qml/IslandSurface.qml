@@ -80,7 +80,7 @@ Item {
         function onRowsMoved() { root.recount() }
         function onModelReset() { root.recount() }
     }
-    readonly property var cards: {
+    readonly property var allCards: {
         rev
         const a = []
         for (let i = 0; i < rows.count; ++i)
@@ -88,6 +88,9 @@ Item {
                 a.push(rows.objectAt(i).card)
         return a
     }
+    // a desktop notification (notify/banner) is a state of the island, not a page or an activity
+    readonly property var cards: allCards.filter(c => c.kind !== "banner")
+    readonly property var bannerCard: allCards.find(c => c.kind === "banner") || null
     readonly property var compactKinds: hub && hub.compact !== undefined ? hub.compact : Island.compactDefault
     // the windows the user is looking at: an activity of theirs is not live (no pill, no bubble) while in front
     readonly property var frontApps: hub && hub.frontApps !== undefined ? hub.frontApps : []
@@ -179,7 +182,7 @@ Item {
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
     readonly property string shown: forcedState !== "" ? forcedState : focusCard ? "focus"
                                   : mode === "expanded" ? "expanded" : dropping ? "drop"
-                                  : main ? "compact" : hinting ? "hint" : "idle"
+                                  : bannerCard ? "banner" : main ? "compact" : hinting ? "hint" : "idle"
     readonly property bool open: shown === "expanded" || shown === "focus"
     readonly property bool expanded: open
     // the providers that only read while the island is open (net rate, proxy traffic, backups, stats) start as the
@@ -195,7 +198,7 @@ Item {
     // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
     // is back at pill size; the small surface is the panel strip, which holds every pill-sized morph (hint, compact,
     // idle, the bubble)
-    readonly property bool wantLarge: open || closing || menu.opened || hover.inside || dropping
+    readonly property bool wantLarge: open || closing || menu.opened || hover.inside || dropping || shown === "banner"
     // the open page asks to stay (保持展开, or a file being dragged out of the shelf): leaving does not collapse
     readonly property bool held: !!expandedLoader.item && (expandedLoader.item.keepOpen || expandedLoader.item.dragging)
     onHeldChanged: if (!held && mode === "expanded" && !hover.inside) leaveTimer.restart()
@@ -374,7 +377,7 @@ Item {
         shapeX: shell.x; shapeY: shell.y; shapeW: shell.width; shapeH: shell.height
         // progress 0: the collapsed height it returns to (the resident bar, or the pill of a live activity)
         restH: root.shown === "compact" || root.shown === "hint" || (root.open && root.main) ? root.pillH : root.idleH
-        pageH: (root.open || root.closing) && expandedLoader.item ? root.openH : Dz.kPH
+        pageH: root.shown === "banner" ? notifyBanner.implicitHeight : (root.open || root.closing) && expandedLoader.item ? root.openH : Dz.kPH
         pageW: Dz.kPW
         pill: root.capsule // 岛仔's 胶囊: off the top edge, round all round, no shoulders
         fill: root.bodyFill
@@ -391,15 +394,15 @@ Item {
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
-        targetWidth: root.bigShape ? Dz.kPW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        targetWidth: root.bigShape ? Dz.kPW : root.shown === "banner" ? notifyBanner.implicitWidth : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
-        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
+        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "banner" ? notifyBanner.implicitHeight : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
         radius: 0
         shadow: false // the outline (DzOutline) draws the body and 岛仔's shadow
         fill: "transparent"
 
         TapHandler {
-            enabled: root.forcedState === "" && !root.open
+            enabled: root.forcedState === "" && !root.open && root.shown !== "banner"
             onTapped: { holdTimer.stop(); root.expandTo("") }
         }
         Row { // idle: the pinned tray items
@@ -464,6 +467,17 @@ Item {
                 anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                 card: root.notice ? null : root.main; role: "trailing"; audio: root.audio; palette: root.palette; shown: compact.visible
             }
+        }
+        NotifyBanner { // banner: a desktop notification in full, the island grown down into it (notify_provider)
+            id: notifyBanner
+            visible: root.shown === "banner" && !root.closing
+            onVisibleChanged: if (visible) root.fadeIn(notifyBanner)
+            width: parent.width
+            height: parent.height
+            clip: true
+            card: root.bannerCard
+            running: root.forcedState === ""
+            onAct: id => { if (root.hub && root.bannerCard) root.hub.activate(root.bannerCard.id, id) }
         }
         ShelfDropHint { // drop: the shelf's drop target
             id: dropHint
@@ -534,7 +548,7 @@ Item {
                 root.pointerEntered()
                 leaveTimer.stop()
                 menuLeaveTimer.stop()
-                if (!root.open && root.hoverHoldMs > 0)
+                if (!root.open && root.hoverHoldMs > 0 && root.shown !== "banner") // a banner: the pointer pauses it
                     holdTimer.restart()
             } else {
                 holdTimer.stop()

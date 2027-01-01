@@ -3,6 +3,7 @@
 // and the inbox and 复制 cards follow what the server says (ids, NotificationClosed, ActionInvoked). Skipped
 // when dbus-daemon is not installed
 #include <QDBusAbstractAdaptor>
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -52,6 +53,17 @@ private:
     FdoAdaptor *m_fdo;
 };
 
+// an app listening for what the notification server tells it
+class Listener : public QObject {
+    Q_OBJECT
+public:
+    QList<QPair<uint, QString>> actions;
+    QList<QPair<uint, uint>> closedIds;
+public slots:
+    void invoked(uint id, const QString &key) { actions.append({id, key}); }
+    void closed(uint id, uint reason) { closedIds.append({id, reason}); }
+};
+
 class TstNotifyBus : public QObject {
     Q_OBJECT
     QProcess m_daemon;
@@ -63,10 +75,10 @@ class TstNotifyBus : public QObject {
     QDBusConnection conn(const QString &name) { return QDBusConnection::connectToBus(QString::fromUtf8(m_address), name); }
 
     uint notify(QDBusConnection app, const QString &appName, const QString &summary, const QString &body,
-                const QVariantMap &hints = {}, uint replaces = 0, const QStringList &actions = {}) {
+                const QVariantMap &hints = {}, uint replaces = 0, const QStringList &actions = {}, int timeout = -1) {
         QDBusMessage m = QDBusMessage::createMethodCall("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
                                                         "org.freedesktop.Notifications", "Notify");
-        m << appName << replaces << QString() << summary << body << actions << hints << -1;
+        m << appName << replaces << QString() << summary << body << actions << hints << timeout;
         // the server lives in this thread: keep its events running while the call waits
         const QDBusReply<uint> r = app.call(m, QDBus::BlockWithGui);
         return r.isValid() ? r.value() : 0;
@@ -152,6 +164,124 @@ private slots:
         p.activate("notify/otp", "copy"); // no GUI here: through Klipper, which is absent on this bus
         QVERIFY(card(p, "notify/otp")->active);
         QTRY_VERIFY_WITH_TIMEOUT(!card(p, "notify/otp").has_value(), 2000); // hid itself
+    }
+
+    // every notification drops down in full: markup made safe, the picture, the app's actions going back to it
+    void bannerCarriesEverything() {
+        NotifyProvider p(conn("island4"), m_address, {.showBody = false, .otpHideMs = 60000, .ignore = {}});
+        QTRY_VERIFY(p.monitoring());
+        QDBusConnection mail = conn("mail4");
+        QDBusArgument img;
+        img.beginStructure();
+        const QByteArray px(2 * 2 * 4, char(0x7f));
+        img << 2 << 2 << 8 << true << 8 << 4 << px;
+        img.endStructure();
+        const QString body = "会议改到 <b>15:00</b><img src=\"x\"/> 详情 <a href=\"https://hx.example/m/1\">链接</a>\n第二行";
+        const uint id = notify(mail, "Thunderbird", "小唐", body,
+                               {{"desktop-entry", "thunderbird"}, {"image-data", QVariant::fromValue(img)}}, 0,
+                               {"default", "", "reply", "回复", "mark-read", "标记已读"}, 5000);
+        QVERIFY(id);
+        QTRY_VERIFY(card(p, "notify/banner").has_value());
+        const auto b = *card(p, "notify/banner");
+        QCOMPARE(b.subtitle, QString("小唐"));
+        QCOMPARE(b.detail.value("rich").toString(),
+                 QString("会议改到 <b>15:00</b> 详情 <a href=\"https://hx.example/m/1\">链接</a><br>第二行"));
+        QVERIFY(b.detail.value("image").toString().startsWith("data:image/png;base64,"));
+        QCOMPARE(b.detail.value("timeoutMs").toInt(), 5000);
+        QVERIFY(b.detail.value("hasDefault").toBool());
+        QCOMPARE(b.actions.size(), 2);
+        QCOMPARE(b.actions[0].id, QString("act:reply"));
+        QCOMPARE(b.actions[0].label, QString("回复"));
+        // the history keeps it even though the banner shows the body (show_body only governs the list)
+        QCOMPARE(card(p, "notify/inbox")->value, QString("1"));
+
+        // 回复: through the server (Plasma's InvokeAction), which tells the app; the banner leaves
+        m_kde->invoked.clear();
+        p.activate("notify/banner", "act:reply");
+        QTRY_COMPARE(m_kde->invoked.size(), 1);
+        QCOMPARE(m_kde->invoked[0], qMakePair(id, QString("reply")));
+        QVERIFY(!card(p, "notify/banner").has_value());
+        p.activate("notify/banner", "act:nonsense"); // nothing to act on
+    }
+
+    void bannerExpiresDismissesAndRespectsDnd() {
+        NotifyProvider p(conn("island5"), m_address, {.showBody = false, .otpHideMs = 60000, .ignore = {}, .dnd = true});
+        QTRY_VERIFY(p.monitoring());
+        QDBusConnection app = conn("app5");
+        notify(app, "Konsole", "命令完成", "make");
+        QTRY_VERIFY(card(p, "notify/inbox").has_value());
+        QVERIFY(!card(p, "notify/banner").has_value()); // Do Not Disturb: the history only
+        const uint crit = notify(app, "电源", "电量严重不足", "4%", {{"urgency", QVariant::fromValue(uchar(2))}});
+        QTRY_VERIFY(card(p, "notify/banner").has_value());
+        QVERIFY(card(p, "notify/banner")->detail.value("critical").toBool());
+        QCOMPARE(card(p, "notify/banner")->detail.value("timeoutMs").toInt(), 0);
+        p.activate("notify/banner", "expire:" + QString::number(crit + 100)); // another banner's countdown
+        QVERIFY(card(p, "notify/banner").has_value());
+        p.activate("notify/banner", "dismiss");
+        QVERIFY(!card(p, "notify/banner").has_value());
+
+        NotifyProvider q(conn("island6"), m_address, {.showBody = false, .otpHideMs = 60000, .ignore = {}});
+        QTRY_VERIFY(q.monitoring());
+        const uint a = notify(app, "Konsole", "一", "1");
+        QTRY_VERIFY(card(q, "notify/banner").has_value());
+        p.activate("notify/banner", "expire"); // the other provider: nothing
+        q.activate("notify/banner", "expire:" + QString::number(a));
+        QVERIFY(!card(q, "notify/banner").has_value());
+        // the app withdraws it (reason 3): the banner goes too
+        const uint b = notify(app, "Konsole", "二", "2");
+        QTRY_VERIFY(card(q, "notify/banner").has_value());
+        emit m_fdo->NotificationClosed(b, 3);
+        QTRY_VERIFY(!card(q, "notify/banner").has_value());
+    }
+
+    // 接管系统通知: with the name taken the island stays a mirror; on a bus where it is free the island is the server,
+    // and the app hears ActionInvoked and NotificationClosed from it
+    void takeoverOnlyWhenFree() {
+        NotifyProvider mirror(conn("island7"), m_address, {.showBody = false, .otpHideMs = 60000, .ignore = {}, .takeover = true});
+        QTRY_VERIFY(mirror.monitoring());
+        QVERIFY(!mirror.serving());
+        QCOMPARE(conn("probe7").interface()->serviceOwner("org.freedesktop.Notifications").value(),
+                 QDBusConnection(conn("server")).baseService());
+
+        QProcess daemon;
+        daemon.start(QStandardPaths::findExecutable("dbus-daemon"), {"--session", "--nofork", "--print-address"});
+        QVERIFY(daemon.waitForReadyRead(5000));
+        const QByteArray addr = daemon.readLine().trimmed();
+        QDBusConnection islandBus = QDBusConnection::connectToBus(QString::fromUtf8(addr), "island8");
+        {
+            NotifyProvider owner(islandBus, addr, {.showBody = false, .otpHideMs = 60000, .ignore = {}, .takeover = true});
+            QTRY_VERIFY(owner.serving());
+            QDBusConnection app = QDBusConnection::connectToBus(QString::fromUtf8(addr), "app8");
+            Listener heard;
+            QVERIFY(app.connect("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+                                "ActionInvoked", &heard, SLOT(invoked(uint, QString))));
+            QVERIFY(app.connect("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+                                "NotificationClosed", &heard, SLOT(closed(uint, uint))));
+            const QDBusReply<QStringList> caps = app.call(QDBusMessage::createMethodCall(
+                "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "GetCapabilities"),
+                QDBus::BlockWithGui);
+            QVERIFY(caps.value().contains("actions"));
+            const uint id = notify(app, "Spectacle", "截图已保存", "/tmp/a.png", {{"desktop-entry", "org.kde.spectacle"}}, 0,
+                                   {"open", "打开"});
+            QVERIFY(id);
+            QTRY_VERIFY(card(owner, "notify/banner").has_value());
+            QCOMPARE(card(owner, "notify/banner")->detail.value("id").toUInt(), id);
+            owner.activate("notify/banner", "act:open");
+            QTRY_COMPARE(heard.actions.size(), 1);
+            QCOMPARE(heard.actions[0], qMakePair(id, QString("open")));
+            QTRY_COMPARE(heard.closedIds.size(), 1);
+            QCOMPARE(heard.closedIds[0], qMakePair(id, 2u));
+            // an expired one is closed with reason 1
+            const uint id2 = notify(app, "Konsole", "完成", "", {}, 0, {}, 3000);
+            QTRY_VERIFY(card(owner, "notify/banner").has_value());
+            owner.activate("notify/banner", "expire:" + QString::number(id2));
+            QTRY_COMPARE(heard.closedIds.size(), 2);
+            QCOMPARE(heard.closedIds[1], qMakePair(id2, 1u));
+        }
+        // the island let go: the name is free again
+        QTRY_VERIFY(!islandBus.interface()->isServiceRegistered("org.freedesktop.Notifications").value());
+        daemon.kill();
+        daemon.waitForFinished(2000);
     }
 
     void ignoredAndTransient() {

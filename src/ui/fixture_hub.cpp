@@ -75,6 +75,13 @@ bool FixtureHub::load(const QString &dir) {
             who.insert(QStringLiteral("icon"), QUrl::fromLocalFile(QDir(dir).absoluteFilePath(whoIcon.mid(8))).toString());
             c.insert(QStringLiteral("requester"), who);
         }
+        // a notification banner's picture: "fixture:<file>" in detail.image
+        QJsonObject banner = c.value(QStringLiteral("detail")).toObject();
+        if (banner.value(QStringLiteral("image")).toString().startsWith(QLatin1String("fixture:"))) {
+            banner.insert(QStringLiteral("image"),
+                          QUrl::fromLocalFile(QDir(dir).absoluteFilePath(banner.value(QStringLiteral("image")).toString().mid(8))).toString());
+            c.insert(QStringLiteral("detail"), banner);
+        }
         // notify rows give ages too
         QJsonArray groups = c.value(QStringLiteral("items")).toArray();
         for (auto g = groups.begin(); g != groups.end(); ++g) {
