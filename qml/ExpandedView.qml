@@ -18,6 +18,8 @@ Item {
     id: root
     objectName: "expandedView"
     property QtObject hub
+    // PageRegistry.visiblePages (page_registry.h): the pages that are on and have content; null: every page that is on
+    property var visiblePages: null
     property QtObject tray
     property list<string> pageIds: []
     property var cardById: ({})
@@ -39,7 +41,7 @@ Item {
         for (const id of pageIds) {
             const s = slotFor(id)
             // the tray drawer (98) is always a page; cards 岛仔 has no page for (99) and pages turned off are not
-            if (s !== 98 && !Island.pageOn(s, hub && hub.pagesEnabled ? hub.pagesEnabled : null))
+            if (s !== 98 && !Island.slotShown(s, hub && hub.pagesEnabled ? hub.pagesEnabled : null, visiblePages))
                 continue
             if (s >= 98) { out.push({ id: id, s: s }); continue }
             const c = cardById[id] || null, prim = Island.primaryKind(s)
@@ -55,7 +57,13 @@ Item {
         const i = ring.indexOf(pageId)
         if (i >= 0) return i
         const s = slotFor(pageId)
-        return Math.max(0, s < 98 ? ring.findIndex(id => slotFor(id) === s) : 0)
+        const same = s < 98 ? ring.findIndex(id => slotFor(id) === s) : -1
+        if (same >= 0 || s >= 98)
+            return Math.max(0, same)
+        // the page is gone (nothing to show any more, or turned off): the nearest page that is still there
+        const slots = ring.map(id => slotFor(id)).filter(x => x < 98)
+        const near = Island.nearestSlot(s, slots, hub && hub.pagesOrder ? hub.pagesOrder : null)
+        return Math.max(0, near >= 0 ? ring.findIndex(id => slotFor(id) === near) : 0)
     }
     readonly property string shownId: focusCard ? "focus" : index < ring.length ? ring[index] : ""
     readonly property int shownSlot: focusCard ? 99 : slotFor(shownId)

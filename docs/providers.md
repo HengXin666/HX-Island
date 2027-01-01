@@ -231,3 +231,31 @@ One card `wireless/devices` (kind `wireless`, value = connected count; no card w
 paired, receiver, source ("蓝牙" | "2.4G 接收器"), lastSeen (ms, 0 unknown)}`; `kind` is headset | earbuds | keyboard |
 mouse | gamepad | speaker | phone | watch | other. `providers.wireless.state_file`
 (default `$XDG_STATE_HOME/hx-island/wireless.json`) keeps when each device was last connected.
+
+## Pages with nothing to show
+
+The island shows a 岛仔 page only when it is on (config.json `pages.enabled`, settings 页面管理) **and** has content:
+data of the user's own. `PageRegistry` (src/ui/page_registry.h, a QML context property) computes this live from the
+hub's rows; `PageRegistry.visiblePages` (page keys in page order) is the one list the pager, the page dots and the
+expanded ring read. A page that loses its content while the island is open leaves the ring and the island moves to
+the nearest page still there in the page order (the later one on a tie; PageFocus and ExpandedView). Settings 页面管理
+shows a page that is on but has no content greyed, 「暂无数据，有数据时自动显示」. The collapsed resident bar already
+draws only items with data (no battery, no weather pill, no quota account, no device: the item is not drawn).
+
+| page | has content when |
+|---|---|
+| 音乐 music | a media / video card: an MPRIS player is there |
+| 专注 focus | the agenda provider's today card (it carries the timer and 专注 N 分钟), or a running focus card |
+| 健康 health | water reminders on (agenda detail.water.enabled) or a reminder card |
+| 置物架 shelf | a shelf or clipboard card with at least one item (dropping a file still opens the drop target) |
+| 待办 tasks | at least one todo today in the agenda card (add one from settings 待办 or `hx-island todo`) |
+| 邮箱 mail | a notify / otp card: there are notifications or a code (the inbox card exists only then) |
+| AI 额度 quota | a quota card with at least one account |
+| 日程 calendar | at least one calendar event today in the agenda card (ICS / CalDAV source) |
+| 天气 weather | a weather card with a reading (a city set and data fetched; not the 未设置城市 card) |
+| 时光岛 time-island | a timeisland card (no provider yet: hidden) |
+| 系统性能 performance | a stat card (HX-Top and the other stat providers); off by default |
+| 无线设备 wireless | a wireless / bluetooth card with at least one device |
+
+The page a card feeds is `pageOfCard` (C++) / `daozaiIndex` (island.js): the card's own kind first, then its template
+or provider; the two tables must stay in step.
