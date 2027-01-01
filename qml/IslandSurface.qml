@@ -100,8 +100,10 @@ Item {
     }
     // re-evaluated when a card's kind, activity or urgency changes, not only when rows come and go
     // every 岛仔 page in its order (island.js pagerEntries): cards plus card-less pages, so each page shows its empty state
+    // PageRegistry (page_registry.h, a context property): pages with nothing to show leave the pager
+    readonly property var visiblePages: typeof PageRegistry !== "undefined" && PageRegistry ? PageRegistry.visiblePages : null
     readonly property var pagerInput: Island.pagerEntries(cards, compactKinds, frontApps, hub && hub.pagesEnabled ? hub.pagesEnabled : null,
-                                                         hub && hub.pagesOrder ? hub.pagesOrder : null)
+                                                         hub && hub.pagesOrder ? hub.pagesOrder : null, visiblePages)
     onPagerInputChanged: pager.sync(pagerInput, tray ? ["tray"] : [])
     readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
@@ -477,6 +479,7 @@ Item {
             onLoaded: root.fadeIn(item)
             sourceComponent: ExpandedView {
                 hub: root.hub
+                visiblePages: root.visiblePages
                 tray: root.tray
                 pageIds: root.pageIds
                 cardById: root.cardById

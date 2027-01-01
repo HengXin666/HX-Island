@@ -1,6 +1,7 @@
 #include "ui/page_focus.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 #include <QDateTime>
 #include <QSettings>
@@ -101,6 +102,23 @@ QString PageSelection::openingPage() const {
     return {};
 }
 
+// the page nearest to page slot `slot` in the page order, the later one on a tie; pages with no slot (extras) last
+QString PageSelection::nearestTo(int slot) const {
+    QString best;
+    int bestD = -1, bestSlot = -1;
+    for (const auto &id : m_order) {
+        if (!has(id) || !m_slot.contains(id))
+            continue;
+        const int s = m_slot.value(id), d = std::abs(s - slot);
+        if (bestD < 0 || d < bestD || (d == bestD && s > bestSlot)) {
+            best = id;
+            bestD = d;
+            bestSlot = s;
+        }
+    }
+    return best;
+}
+
 void PageSelection::settle(qint64 now) {
     // a chosen page whose card is gone longer than the grace is no longer a choice
     if (m_mode == Mode::User) {
@@ -124,12 +142,14 @@ void PageSelection::settle(qint64 now) {
 
     if (!m_open) {
         m_page = openingPage();
+        rememberSlot();
         return;
     }
     // open: the page the user is on stays; a stand-in only while its card is missing, the page back when it returns
     if (has(m_want)) {
         m_wantGoneAt = -1;
         m_page = m_want;
+        rememberSlot();
         return;
     }
     if (!m_want.isEmpty()) {
@@ -139,10 +159,18 @@ void PageSelection::settle(qint64 now) {
             m_want.clear();
     }
     if (!has(m_page)) {
-        m_page = openingPage();
+        // the page went away under the user (its card left, or it has nothing to show any more): the nearest page
+        const QString near = m_pageSlot >= 0 ? nearestTo(m_pageSlot) : QString();
+        m_page = near.isEmpty() ? openingPage() : near;
         if (m_want.isEmpty())
             m_want = m_page;
     }
+    rememberSlot();
+}
+
+void PageSelection::rememberSlot() {
+    if (m_slot.contains(m_page))
+        m_pageSlot = m_slot.value(m_page);
 }
 
 PageFocus::PageFocus(QString settingsFile, QObject *parent) : QObject(parent), m_file(std::move(settingsFile)) {

@@ -30,6 +30,8 @@ SetSection {
             return (ia < 0 ? 100 + keys.indexOf(a.key) : ia) - (ib < 0 ? 100 + keys.indexOf(b.key) : ib)
         })
     }
+    // the island's page registry (page_registry.h), null in settings screenshots without one
+    readonly property var registry: typeof PageRegistry !== "undefined" && PageRegistry ? PageRegistry : null
     readonly property int onCount: rows.filter(p => sec.s.moduleOn(p.key)).length
     function moveRow(from, to) {
         const list = rows.map(p => p.key)
@@ -90,6 +92,8 @@ SetSection {
                 readonly property bool on: sec.s.moduleOn(modelData.key)
                 readonly property bool hidden: sec.s.val("pages.hidden", ({}))[modelData.key] === true
                 readonly property bool canDisable: !on || sec.onCount > 1
+                // on, but nothing to show yet (PageRegistry, page_registry.h): the island leaves it out until it has data
+                readonly property bool empty: on && !!sec.registry && sec.registry.pages.some(p => p.key === modelData.key && !p.hasContent)
                 Layout.fillWidth: true
                 spacing: 8
                 SetSeparator { visible: prow.index > 0 }
@@ -118,8 +122,10 @@ SetSection {
                         x: 28; anchors.verticalCenter: parent.verticalCenter
                         width: line.width - x - 58 - 34 - 92 - 3 * 8 - 4
                         spacing: 2
+                        opacity: prow.empty ? 0.45 : 1
                         SetText { width: parent.width; px: 13; text: prow.modelData.name }
-                        SetText { width: parent.width; px: 11.5; color: SetPal.rowDesc; wrapMode: Text.Wrap; text: prow.modelData.text }
+                        SetText { width: parent.width; px: 11.5; color: SetPal.rowDesc; wrapMode: Text.Wrap
+                                  text: prow.empty ? "暂无数据，有数据时自动显示" : prow.modelData.text }
                     }
                     SetSwitch {
                         x: txt.x + txt.width + 8; anchors.verticalCenter: parent.verticalCenter

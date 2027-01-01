@@ -259,6 +259,12 @@ function daozaiIndex(c) {
     if (!c)
         return 99
     const t = template(c)
+    if (t === "osd")
+        return 99
+    // the card's own kind first (wireless / bluetooth, todo: their template is "stat"), as page_registry.cpp pageOfCard
+    for (let i = 0; i < daozaiPages.length; ++i)
+        if (daozaiPages[i].kinds.indexOf(c.kind) >= 0)
+            return i
     for (let i = 0; i < daozaiPages.length; ++i)
         if (daozaiPages[i].kinds.indexOf(t) >= 0 || daozaiPages[i].kinds.indexOf(c.provider) >= 0)
             return i
@@ -297,22 +303,44 @@ function pagePos(i, order) {
         if (!seen[p.key]) keys.push(p.key)
     return keys.indexOf(daozaiPages[i].key)
 }
-// the pager input: every card ({id, rank, slot}) plus one card-less entry per default-on 岛仔 page with no card, so
-// each page shows (its empty state) even before anything feeds it. slot is the page's place in the page order
-// (pagePos), which PageFocus sorts by
-function pagerEntries(cards, kinds, front, enabled, order) {
+// a 岛仔 page slot the island shows: visible (PageRegistry.visiblePages: on AND has content, page_registry.h) when
+// the registry is there, else on (pageOn; screenshots and tests without a registry)
+function slotShown(i, enabled, visible) {
+    if (i < 0 || i >= daozaiPages.length)
+        return false
+    return visible ? visible.indexOf(daozaiPages[i].key) >= 0 : pageOn(i, enabled)
+}
+// the pager input: every card ({id, rank, slot}) whose page is shown, plus one card-less entry per shown 岛仔 page
+// with no card. A page with nothing to show is not in it at all (visible: PageRegistry.visiblePages, null without a
+// registry). slot is the page's place in the page order (pagePos), which PageFocus sorts by
+function pagerEntries(cards, kinds, front, enabled, order, visible) {
     const out = [], have = {}
     for (const c of cards) {
         if (template(c) === "osd")
             continue
         const s = daozaiIndex(c)
+        if (visible && s < daozaiPages.length && !slotShown(s, enabled, visible))
+            continue
         have[s] = true
         out.push({ id: c.id, rank: liveRank(c, kinds, front), slot: pagePos(s, order) })
     }
     for (let i = 0; i < daozaiPages.length; ++i)
-        if (pageOn(i, enabled) && !have[i])
+        if (slotShown(i, enabled, visible || null) && !have[i])
             out.push({ id: "dz:" + daozaiPages[i].key, rank: -1, slot: pagePos(i, order) })
     return out
+}
+// where the island goes when the page it shows disappears: the shown page nearest to slot i in the page order (the
+// next one on a tie), -1 when none (page_registry.cpp nearestVisible)
+function nearestSlot(i, shownSlots, order) {
+    if (shownSlots.indexOf(i) >= 0 || shownSlots.length === 0)
+        return shownSlots.length ? i : -1
+    const at = pagePos(i, order)
+    let best = -1, bestD = 1e9
+    for (const s of shownSlots) {
+        const p = pagePos(s, order), d = Math.abs(p - at)
+        if (d < bestD || (d === bestD && p > at)) { best = s; bestD = d }
+    }
+    return best
 }
 // the card a page leads with when several feed it (邮箱: the inbox before the code; 置物架: the shelf before the clips)
 function primaryKind(slot) {

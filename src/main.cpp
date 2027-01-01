@@ -19,6 +19,7 @@
 #include "ui/layer_shell.h"
 #include "ui/memory_report.h"
 #include "ui/page_focus.h"
+#include "ui/page_registry.h"
 #include "ui/reminder_controller.h"
 #include "ui/screen_manager.h"
 #include "ui/shooter.h"
@@ -41,6 +42,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickView>
@@ -232,6 +234,11 @@ int main(int argc, char *argv[]) {
 #endif
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);
+    // the pages the island shows: on (页面管理) and with content, live from the hub (page_registry.h). One list for
+    // the pager, the page dots and settings, so a context property every window of this engine sees
+    auto *pageRegistry = new PageRegistry(&engine);
+    pageRegistry->setHub(hub);
+    engine.rootContext()->setContextProperty(QStringLiteral("PageRegistry"), pageRegistry);
 #ifdef ISLAND_REAL_HUB
     // the settings window: the weather card's 去设置, the tray drawer's 设置…, hx-island --settings (also from a
     // second process, over D-Bus); config.json changes (the window's writes, hand edits) apply live

@@ -55,6 +55,11 @@ target_compile_definitions(tst_icons PRIVATE HXUI_ICONS_QML="${hxuiqt_SOURCE_DIR
 island_test(tst_page_focus ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 target_include_directories(tst_page_focus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
+# pages with nothing to show leave the island: content rules, the visible list, the nearest-page fallback
+island_test(tst_page_registry ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_registry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/hub_access.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+target_include_directories(tst_page_registry PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
 # the song bars' band levels from synthetic tones and silence
 island_test(tst_spectrum ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/spectrum.cpp)
 target_include_directories(tst_spectrum PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
