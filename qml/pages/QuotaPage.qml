@@ -1,24 +1,25 @@
-// QuotaPage: the AI quota card (aiquota provider), laid out as 岛仔's quota page: a row of chips, one per service
-// (its mark and name; a dot when it is nearly used up), and the chosen service below. A service with usage windows
-// shows what is left as two rings (5 小时 outside, 每周 inside) with the tightest window's figure in the middle, and one
-// line per window: its colour, its name, when it resets, what is left. A service with a balance (DeepSeek) shows the
-// amount large with what it is made of; one with no numbers says why. The chosen service starts as the one closest
-// to its limit. A window at or past alertPct turns the warning colour; used up is 用尽. Reset times count down from
-// the island's clock, ticking only while the page is shown.
+// QuotaPage: the AI 额度 page, as 岛仔's quota page in the island's 440x110 content area. On top, one chip per service
+// (the shown one in its colour; ‹ › when there are more than fit) and when it was read. Below, for the shown service:
+//   windows  its mark in two rings of its colour (5 小时 outside, 每周 inside) on the left; its name and plan, then one
+//            line per window (a dot, its name, when it resets) in the middle; what is left, large, on the right
+//   balance  its mark on a white disc; 可用余额 with the amount large; 充值 / 赠送 on the right (DeepSeek)
+//   neither  its mark and why there are no numbers
+// The service shown first is the one nearest its limit. A window at or past alertPct turns the warning colour; used up
+// is 用尽. Reset times count down from the island's clock, ticking only while the page is shown.
 //   QuotaPage { card: activity }
 import QtQuick
-import QtQuick.Layouts
 import HxUi
 
-import "island.js" as Island
-
-ColumnLayout {
+Item {
     id: root
     objectName: "quotaPage"
+    implicitWidth: 440 // the island's content area; the frame sizes the page to it
+    implicitHeight: 110
     property var card
+    readonly property var titleParts: ["AI", "额度"]
+    readonly property color accent: "#34c759"
     property real now: Date.now()
-    readonly property var services: card.items || []
-    // the service shown: the one the user picked, else the one nearest its limit
+    readonly property var services: card && card.items ? card.items : []
     property string picked: ""
     readonly property int shownIndex: {
         for (let i = 0; i < services.length; ++i)
@@ -33,15 +34,25 @@ ColumnLayout {
     }
     readonly property var shown: services.length ? services[shownIndex] : ({})
     readonly property var windows: (shown.windows || []).slice(0, 3)
-    readonly property real hot: (shown.alertPct || 80) / 100
-    readonly property color dim: Qt.rgba(1, 1, 1, 0.55)
-    readonly property color faint: Qt.rgba(1, 1, 1, 0.4)
-    // three chips to a row as 岛仔 does; more page sideways with the arrows
+    readonly property bool hasBalance: !!shown.balance
+    // what a balance is made of: "充值 ¥80.00 · 赠送 ¥6.40" as label / value pairs
+    readonly property var parts: {
+        if (!hasBalance || !shown.note)
+            return []
+        const out = []
+        for (const bit of String(shown.note).split("·")) {
+            const m = bit.trim().match(/^(\S+)\s+(.+)$/)
+            if (!m)
+                return []
+            out.push({ l: m[1], v: m[2] })
+        }
+        return out.slice(0, 3)
+    }
     readonly property int perRow: 3
-    readonly property int chipPage: Math.floor(shownIndex / perRow)
-    property int pageShift: 0
-    readonly property int chipStart: Math.max(0, Math.min(services.length - 1, (chipPage + pageShift) * perRow))
-    spacing: Theme.space3
+    property int chipShift: 0
+    readonly property int chipStart: Math.max(0, Math.min(Math.max(0, services.length - perRow),
+                                                          Math.floor(shownIndex / perRow) * perRow + chipShift * perRow))
+    readonly property color grey: "#8e8e93"
 
     Timer {
         interval: 30000
@@ -50,7 +61,7 @@ ColumnLayout {
         onTriggered: root.now = Date.now()
     }
     onVisibleChanged: if (visible) now = Date.now()
-    onShownIndexChanged: pageShift = 0
+    onShownIndexChanged: chipShift = 0
 
     function usedMost(s) {
         let m = s.alert ? 1 : -1
@@ -59,21 +70,7 @@ ColumnLayout {
                 m = Math.max(m, w.used)
         return m
     }
-    function remain(w) { return w.reset ? 1 : w.used >= 0 ? Math.max(0, 1 - w.used) : -1 }
-    function warm(w) { return w.used >= 0 && !w.reset && w.used >= hot }
-    function leftText(w) {
-        const l = remain(w)
-        return l < 0 ? "–" : l <= 0 ? "用尽" : Math.round(l * 100) + "%"
-    }
-    // the mark for a service: Claude Code is Claude's, Codex OpenAI's; an unknown one gets HX-UI-Qt's letter tile
-    function brandOf(s) { return s.id === "codex" ? "openai" : s.id === "claude" ? "claude" : "" }
-    function inkOf(s) {
-        const slug = brandOf(s) || HxBrands.brandFor(s.name || "")
-        if (!slug || !HxBrands.has(slug))
-            return Theme.brand
-        const c = HxBrands.color(slug)
-        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b < 0.15 ? "#ffffff" : c // OpenAI's black on the black island
-    }
+    function leftText(w) { const l = mark.remain(w); return l < 0 ? "–" : l <= 0 ? "用尽" : Math.round(l * 100) + "%" }
     function two(n) { return String(n).padStart(2, "0") }
     function resetText(w) {
         if (w.reset)
@@ -83,41 +80,34 @@ ColumnLayout {
         const d = w.resetsAt - now
         if (d <= 0)
             return "已重置"
-        const m = Math.ceil(d / 60000)
-        if (m < 60)
-            return m + " 分钟后重置"
-        if (m < 24 * 60)
-            return Math.floor(m / 60) + " 小时 " + (m % 60) + " 分后重置"
-        const t = new Date(w.resetsAt)
-        return (t.getMonth() + 1) + " 月 " + t.getDate() + " 日 " + two(t.getHours()) + ":" + two(t.getMinutes()) + " 重置"
+        const t = new Date(w.resetsAt), hm = two(t.getHours()) + ":" + two(t.getMinutes())
+        if (d < 3600 * 1000)
+            return Math.ceil(d / 60000) + " 分钟后重置"
+        if (t.toDateString() === new Date(now).toDateString())
+            return "今天 " + hm + " 重置"
+        return (t.getMonth() + 1) + "月" + t.getDate() + "日 " + hm + " 重置"
     }
     function updatedText(ms) {
         if (!(ms > 0))
             return ""
         const t = new Date(ms)
-        const hm = two(t.getHours()) + ":" + two(t.getMinutes())
-        return t.toDateString() === new Date(now).toDateString() ? hm + " 更新" : (t.getMonth() + 1) + " 月 " + t.getDate() + " 日更新"
+        return t.toDateString() === new Date(now).toDateString() ? two(t.getHours()) + ":" + two(t.getMinutes()) + " 更新"
+             : (t.getMonth() + 1) + "月" + t.getDate() + "日更新"
     }
 
-    PageHeader {
-        Layout.fillWidth: true
-        icon: Island.glyph(root.card)
-        tint: root.card.urgency >= 1 ? Theme.warning : "#ffffff"
-        title: root.card.title || "AI 额度"
-        subtitle: root.card.urgency >= 1 && root.card.value ? root.card.value : root.card.subtitle || ""
-    }
-
-    RowLayout { // the chips; the arrows only when there are more than three services
-        Layout.fillWidth: true
-        visible: root.services.length > 1
-        spacing: Theme.space1
+    // ---- the chips ----
+    Row {
+        id: chips
+        height: 22
+        spacing: 4
         Repeater {
-            model: root.services.length > root.perRow ? [-1] : []
+            model: root.services.length > root.perRow ? [0] : []
             Icon {
                 required property var modelData
-                name: "chevron-left"; size: 16
-                color: root.chipStart > 0 ? root.dim : Qt.rgba(1, 1, 1, 0.15)
-                MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: if (root.chipStart > 0) root.pageShift-- }
+                anchors.verticalCenter: parent.verticalCenter
+                name: "chevron-left"; size: 14; strokeWidth: 2.4
+                color: root.chipStart > 0 ? "#c7c7cc" : "#3a3a3c"
+                MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: if (root.chipStart > 0) root.chipShift-- }
             }
         }
         Repeater {
@@ -128,260 +118,239 @@ ColumnLayout {
                 required property var modelData
                 required property int index
                 readonly property bool on: root.chipStart + index === root.shownIndex
-                readonly property color ink: root.inkOf(modelData)
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.minimumWidth: 0
-                Layout.maximumWidth: 150
-                implicitHeight: 26
-                radius: height / 2
-                color: on ? Qt.rgba(ink.r, ink.g, ink.b, 0.2) : "#161618"
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space2
-                    anchors.rightMargin: Theme.space2
-                    spacing: 5
-                    BrandIcon {
-                        brand: root.brandOf(chip.modelData)
-                        name: chip.modelData.name || ""
-                        size: 14
-                        colored: true
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: chip.modelData.name || ""
-                        color: chip.on ? "#ffffff" : root.dim
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: chip.on ? Font.DemiBold : Font.Normal
-                        elide: Text.ElideRight
-                    }
-                    Rectangle { // nearly used up
-                        visible: root.usedMost(chip.modelData) >= (chip.modelData.alertPct || 80) / 100
-                        implicitWidth: 6; implicitHeight: 6; radius: 3
-                        color: Theme.warning
-                    }
+                readonly property bool nearly: !on && root.usedMost(modelData) >= (modelData.alertPct || 80) / 100
+                width: Math.min(label.implicitWidth, 104) + 22 + (nearly ? 6 : 0)
+                height: 22
+                radius: 11
+                color: on ? Qt.rgba(mark.ink.r, mark.ink.g, mark.ink.b, 0.22) : "transparent"
+                Text {
+                    id: label
+                    x: 11
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 104)
+                    text: chip.modelData.name || ""
+                    color: chip.on ? Qt.lighter(mark.ink, 1.35) : root.grey
+                    font.pixelSize: 12
+                    font.weight: chip.on ? Font.DemiBold : Font.Normal
+                    elide: Text.ElideRight
+                }
+                Rectangle { // nearly used up
+                    visible: chip.nearly
+                    x: parent.width - 13
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 6; height: 6; radius: 3
+                    color: Theme.warning
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.picked = chip.modelData.id }
             }
         }
-        Item { Layout.fillWidth: true; visible: root.services.length < root.perRow } // two chips keep their size
         Repeater {
-            model: root.services.length > root.perRow ? [1] : []
+            model: root.services.length > root.perRow ? [0] : []
             Icon {
                 required property var modelData
                 readonly property bool more: root.chipStart + root.perRow < root.services.length
-                name: "chevron-right"; size: 16
-                color: more ? root.dim : Qt.rgba(1, 1, 1, 0.15)
-                MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: if (parent.more) root.pageShift++ }
+                anchors.verticalCenter: parent.verticalCenter
+                name: "chevron-right"; size: 14; strokeWidth: 2.4
+                color: more ? "#c7c7cc" : "#3a3a3c"
+                MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: if (parent.more) root.chipShift++ }
             }
         }
     }
+    Text { // when it was read
+        anchors.right: parent.right
+        anchors.verticalCenter: chips.verticalCenter
+        width: Math.min(implicitWidth, Math.max(0, root.width - chips.width - 12))
+        horizontalAlignment: Text.AlignRight
+        visible: !root.hasBalance // a balance says it under the amount
+        text: root.updatedText(root.shown.updatedAt)
+        color: root.grey
+        font.pixelSize: 11
+        font.features: { "tnum": 1 }
+        elide: Text.ElideLeft
+    }
 
-    RowLayout { // the chosen service: the rings (or its mark) on the left, its windows or balance on the right
-        Layout.fillWidth: true
+    // ---- the shown service ----
+    Item {
+        id: body
         visible: root.services.length > 0
-        spacing: Theme.space4
+        y: 28
+        width: parent.width
+        height: parent.height - y
 
-        Item {
-            id: dial
-            readonly property color ink: root.inkOf(root.shown)
-            readonly property color inner: Qt.rgba(ink.r, ink.g, ink.b, 0.55) // the second window, a step back
-            readonly property bool rings: root.windows.length > 0
-            // the window closest to its limit gives the figure in the middle
-            readonly property var tight: {
-                let t = null
-                for (const w of root.windows)
-                    if (root.remain(w) >= 0 && (!t || root.remain(w) < root.remain(t)))
-                        t = w
-                return t
-            }
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: 84
-            implicitHeight: 84
-            ProgressRing {
-                objectName: "quotaRing"
-                visible: dial.rings
+        QuotaMark {
+            id: mark
+            visible: root.windows.length > 0
+            x: 4
+            anchors.verticalCenter: parent.verticalCenter
+            service: root.shown
+            size: 78
+            dual: true
+        }
+        Rectangle { // a balance, or no numbers: the mark on a disc
+            visible: root.windows.length === 0
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+            width: 66; height: 66; radius: 33
+            // a balance: 岛仔's pale disc in the service's colour
+            color: root.hasBalance ? Qt.rgba(0.88 + 0.12 * mark.ink.r, 0.88 + 0.12 * mark.ink.g, 0.88 + 0.12 * mark.ink.b, 1) : "#2c2c2e"
+            BrandIcon {
                 anchors.centerIn: parent
-                size: 84; thickness: 7
-                value: root.windows.length ? Math.max(0, root.remain(root.windows[0])) : 0
-                color: root.windows.length && root.warm(root.windows[0]) ? Theme.warning : dial.ink
-                // used up: the empty ring is drawn in the warning colour, so it does not read as "no data"
-                trackColor: root.windows.length && root.remain(root.windows[0]) === 0 ? Theme.warningSoft : Qt.rgba(1, 1, 1, 0.12)
-            }
-            ProgressRing {
-                visible: root.windows.length > 1
-                anchors.centerIn: parent
-                size: 64; thickness: 6
-                value: root.windows.length > 1 ? Math.max(0, root.remain(root.windows[1])) : 0
-                color: root.windows.length > 1 && root.warm(root.windows[1]) ? Theme.warning : dial.inner
-                trackColor: root.windows.length > 1 && root.remain(root.windows[1]) === 0 ? Theme.warningSoft : Qt.rgba(1, 1, 1, 0.12)
-            }
-            Text {
-                visible: dial.rings
-                anchors.centerIn: parent
-                width: 48
-                horizontalAlignment: Text.AlignHCenter
-                text: dial.tight ? root.leftText(dial.tight) : "–"
-                color: dial.tight && root.warm(dial.tight) ? Theme.warning : "#ffffff"
-                font.pixelSize: text.length > 3 ? Theme.fontLarge : Theme.fontStat
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: Theme.fontCaption
-            }
-            Rectangle { // a balance or no numbers: the service's mark on a quiet disc
-                visible: !dial.rings
-                anchors.centerIn: parent
-                width: 72; height: 72; radius: 36
-                color: "#161618"
-                BrandIcon {
-                    anchors.centerIn: parent
-                    brand: root.brandOf(root.shown)
-                    name: root.shown.name || ""
-                    size: 36
-                    colored: true
-                }
+                brand: mark.brand
+                name: root.shown.name || ""
+                size: 38
+                colored: root.hasBalance
+                color: "#ffffff"
             }
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.alignment: Qt.AlignVCenter
-            spacing: Theme.space2
-
-            RowLayout { // name, plan and model; when it was read on the right
-                Layout.fillWidth: true
-                spacing: Theme.space2
-                Text {
-                    objectName: "quotaName"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: {
-                        const s = root.shown
-                        const bits = [s.name || ""]
-                        if (s.plan)
-                            bits.push(String(s.plan).toUpperCase())
-                        if (s.model)
-                            bits.push(s.model)
-                        return bits.join(" · ")
-                    }
-                    color: "#ffffff"
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
+        Column { // windows: name and plan, then a line per window
+            id: mid
+            visible: root.windows.length > 0
+            x: 98
+            width: parent.width - x - 86
+            anchors.verticalCenter: parent.verticalCenter
+            readonly property bool tight: root.windows.length > 2
+            spacing: 2
+            Text {
+                objectName: "quotaName"
+                width: parent.width + 86
+                text: {
+                    const s = root.shown, bits = [s.name || ""]
+                    if (s.plan)
+                        bits.push(/[A-Z]/.test(s.plan) ? s.plan : String(s.plan).toUpperCase()) // "plus" as PLUS, "AI Pro" as it is
+                    return bits.join(" · ")
                 }
-                Text {
-                    Layout.maximumWidth: root.width * 0.3
-                    visible: text !== ""
-                    text: root.windows.length ? "剩余" : ""
-                    color: root.faint
-                    font.pixelSize: Theme.fontCaption
-                    elide: Text.ElideRight
-                }
+                color: "#ffffff"
+                font.pixelSize: 14
+                font.weight: Font.Bold
+                elide: Text.ElideRight
             }
-
-            Repeater { // one line per window: colour, name and reset time, what is left
+            Repeater {
                 model: root.windows
-                RowLayout {
+                Item {
                     id: win
                     objectName: "quotaWindow"
                     required property var modelData
                     required property int index
-                    readonly property bool hotNow: root.warm(modelData)
-                    Layout.fillWidth: true
-                    spacing: Theme.space2
+                    width: mid.width
+                    height: mid.tight ? 18 : 25
                     Rectangle {
-                        Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: 5
-                        implicitWidth: 6; implicitHeight: 6; radius: 3
-                        color: win.hotNow ? Theme.warning : win.index === 0 ? dial.ink : dial.inner
-                        opacity: win.index < 2 ? 1 : 0.4
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        spacing: 1
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            text: win.modelData.label || ""
-                            color: "#ffffff"
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            text: root.resetText(win.modelData)
-                            color: root.dim
-                            font.pixelSize: Theme.fontCaption
-                            font.features: { "tnum": 1 }
-                            elide: Text.ElideRight
-                        }
+                        x: 0; y: 5
+                        width: 6; height: 6; radius: 3
+                        color: mark.warm(win.modelData) ? Theme.warning : mark.ink
+                        opacity: win.index < 2 ? 1 : 0.45
                     }
                     Text {
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.maximumWidth: 72
-                        horizontalAlignment: Text.AlignRight
-                        text: root.leftText(win.modelData)
-                        color: win.hotNow ? Theme.warning : "#ffffff"
-                        font.pixelSize: Theme.fontStat
-                        font.weight: Font.DemiBold
+                        id: winName
+                        x: 11
+                        width: Math.min(implicitWidth, parent.width - x)
+                        text: win.modelData.label || ""
+                        color: "#ffffff"
+                        font.pixelSize: 13
+                        font.weight: Font.Bold
+                        elide: Text.ElideRight
+                    }
+                    Text { // when it resets: under the name, or after it when three windows share the room
+                        x: mid.tight ? winName.x + winName.width + 6 : 11
+                        y: mid.tight ? 1 : 13
+                        width: parent.width - x
+                        text: root.resetText(win.modelData)
+                        color: root.grey
+                        font.pixelSize: 11
                         font.features: { "tnum": 1 }
                         elide: Text.ElideRight
                     }
+                    Text { // what is left, on the right
+                        x: mid.width + 4
+                        width: 82
+                        height: parent.height
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignRight
+                        text: root.leftText(win.modelData)
+                        color: mark.warm(win.modelData) || mark.remain(win.modelData) === 0 ? Theme.warning : "#ffffff"
+                        font.pixelSize: mid.tight ? 17 : 24
+                        font.weight: Font.Bold
+                        font.features: { "tnum": 1 }
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 12
+                    }
                 }
             }
+        }
+        Text {
+            visible: root.windows.length > 0
+            anchors.right: parent.right
+            y: mid.y + 2
+            text: "剩余"
+            color: root.grey
+            font.pixelSize: 11
+        }
 
-            ColumnLayout { // a balance: the amount large, what it is made of below
-                Layout.fillWidth: true
-                visible: !!root.shown.balance
-                spacing: 1
-                Text {
-                    Layout.fillWidth: true
-                    text: root.shown.alert ? "余额不可用" : "可用余额"
-                    color: root.dim
-                    font.pixelSize: Theme.fontCaption
-                    elide: Text.ElideRight
-                }
-                Text {
-                    objectName: "quotaBalance"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: root.shown.balance || ""
-                    color: root.shown.alert ? Theme.warning : "#ffffff"
-                    font.pixelSize: Theme.fontStat
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: Theme.fontSmall
-                    elide: Text.ElideRight
-                }
-            }
-
-            Text { // what the numbers are made of (a balance), or why there are none
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                visible: text !== ""
-                text: root.shown.note || ""
-                color: root.dim
-                font.pixelSize: Theme.fontCaption
-                wrapMode: Text.WrapAnywhere
-                maximumLineCount: root.windows.length || root.shown.balance ? 1 : 3
-                elide: Text.ElideRight
-            }
-
+        Column { // a balance, or why there are no numbers
+            visible: root.windows.length === 0
+            x: 90
+            width: parent.width - x - (root.parts.length ? 118 : 0)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
             Text {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: root.updatedText(root.shown.updatedAt)
-                color: root.faint
-                font.pixelSize: Theme.fontCaption
-                font.features: { "tnum": 1 }
+                width: parent.width
+                text: root.hasBalance ? (root.shown.alert ? "余额不可用" : "可用余额") : (root.shown.name || "")
+                color: root.hasBalance ? root.grey : "#ffffff"
+                font.pixelSize: root.hasBalance ? 12 : 14
+                font.weight: root.hasBalance ? Font.Normal : Font.Bold
                 elide: Text.ElideRight
+            }
+            Text {
+                objectName: "quotaBalance"
+                visible: root.hasBalance
+                width: parent.width
+                height: 34
+                verticalAlignment: Text.AlignVCenter
+                text: root.shown.balance || ""
+                color: root.shown.alert ? Theme.warning : "#ffffff"
+                font.pixelSize: 28
+                font.weight: Font.Bold
+                font.features: { "tnum": 1 }
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 14
+                elide: Text.ElideRight
+            }
+            Text { // the note: why there are no numbers, a balance's make-up that did not split, or when it was read
+                width: parent.width
+                visible: text !== ""
+                text: root.hasBalance && root.parts.length ? root.updatedText(root.shown.updatedAt) : root.shown.note || ""
+                color: root.grey
+                font.pixelSize: 12
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: root.hasBalance ? 1 : 3
+                elide: Text.ElideRight
+            }
+        }
+        Column { // 充值 / 赠送
+            visible: root.parts.length > 0
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: 110
+            spacing: 10
+            Repeater {
+                model: root.parts
+                Item {
+                    required property var modelData
+                    width: 110; height: 16
+                    Text { text: modelData.l; color: root.grey; font.pixelSize: 12 }
+                    Text {
+                        anchors.right: parent.right
+                        width: 80
+                        horizontalAlignment: Text.AlignRight
+                        text: modelData.v
+                        color: "#ffffff"
+                        font.pixelSize: 13
+                        font.weight: Font.Bold
+                        font.features: { "tnum": 1 }
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 9
+                    }
+                }
             }
         }
     }
