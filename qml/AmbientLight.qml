@@ -135,7 +135,7 @@ Item {
     Shape {
         id: halo
         anchors.fill: parent
-        visible: root.style === "halo" && root.live
+        visible: root.style === "halo" && root.live && root.track === "island"
         preferredRendererType: Shape.CurveRenderer
         readonly property real breath: Math.min(1, (0.2 + 0.45 * root.level + 0.75 * root.bass) * (0.45 + root.k))
         readonly property real sc: root.reach / 15
@@ -163,7 +163,7 @@ Item {
     }
     Repeater {
         id: ripples
-        model: root.style === "ripple" && root.live ? 4 : 0
+        model: root.style === "ripple" && root.live && root.track === "island" ? 4 : 0
         Shape {
             id: ring
             required property int index
@@ -186,7 +186,7 @@ Item {
     }
     Shape { // the track itself glows faintly between beats
         anchors.fill: parent
-        visible: root.style === "ripple" && root.live
+        visible: root.style === "ripple" && root.live && root.track === "island"
         preferredRendererType: Shape.CurveRenderer
         opacity: 0.25 + 0.5 * root.bass * root.k
         ShapePath { strokeWidth: 1.6; strokeColor: root.tint(0, 0.8); fillColor: "transparent"
@@ -219,8 +219,97 @@ Item {
         duration: 6000
         running: root.style === "ribbon" && root.live
     }
+    readonly property real breath: Math.min(1, (0.2 + 0.45 * level + 0.75 * bass) * (0.45 + k))
+
+    // ---- a straight track (a screen edge, the bottom strip): one strip along it, local +y pointing inward. The line
+    // runs so that its left-hand side is the inside (top edge left to right, bottom edge right to left) ----
+    Item {
+        id: strip
+        readonly property bool shown: root.track === "line" && root.live && root.style !== "bars" && root.style !== "sparkle"
+        visible: shown
+        x: root.lineFrom.x
+        y: root.lineFrom.y
+        width: Math.hypot(root.lineTo.x - root.lineFrom.x, root.lineTo.y - root.lineFrom.y)
+        transformOrigin: Item.TopLeft
+        rotation: Math.atan2(root.lineTo.y - root.lineFrom.y, root.lineTo.x - root.lineFrom.x) * 180 / Math.PI
+        // the palette along the strip (flowing for ribbon), as a horizontal gradient
+        component Along: Rectangle {
+            id: along
+            property real alpha: 1
+            property real shift: 0
+            function c(i) { return root.tint(root.phaseOffset + i / 6 * root.phaseSpan - shift, alpha) }
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0 / 6; color: along.c(0) }
+                GradientStop { position: 1 / 6; color: along.c(1) }
+                GradientStop { position: 2 / 6; color: along.c(2) }
+                GradientStop { position: 3 / 6; color: along.c(3) }
+                GradientStop { position: 4 / 6; color: along.c(4) }
+                GradientStop { position: 5 / 6; color: along.c(5) }
+                GradientStop { position: 6 / 6; color: along.c(6) }
+            }
+        }
+        // light falling off inward, in one colour
+        component Falloff: Rectangle {
+            id: fall
+            property color tone: "white"
+            property real alpha: 0.6
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(fall.tone.r, fall.tone.g, fall.tone.b, fall.alpha) }
+                GradientStop { position: 0.35; color: Qt.rgba(fall.tone.r, fall.tone.g, fall.tone.b, fall.alpha * 0.4) }
+                GradientStop { position: 1; color: Qt.rgba(fall.tone.r, fall.tone.g, fall.tone.b, 0) }
+            }
+        }
+        // halo 柔光呼吸
+        Falloff {
+            visible: root.style === "halo"
+            width: parent.width
+            height: root.reach * (0.35 + 0.9 * root.breath)
+            tone: root.tint(root.phaseOffset + root.phaseSpan / 2, 1)
+            alpha: 0.25 + 0.6 * root.breath
+        }
+        Along { visible: root.style === "halo"; width: parent.width; height: 2; alpha: 0.35 + 0.6 * root.breath }
+        // ripple 节拍涟漪: a soft band runs inward on each beat
+        Repeater {
+            model: root.style === "ripple" && strip.shown ? 4 : 0
+            Falloff {
+                id: band
+                required property int index
+                property real d: 0
+                width: strip.width
+                height: root.reach * 0.6
+                y: d
+                opacity: 0
+                tone: root.tint(root.phaseOffset + index / 4, 1)
+                alpha: 0.75
+                Connections {
+                    target: root
+                    function onRippleNextChanged() { if ((root.rippleNext - 1) % 4 === band.index) bandRun.restart() }
+                }
+                ParallelAnimation {
+                    id: bandRun
+                    NumberAnimation { target: band; property: "d"; from: 0; to: root.reach * (0.5 + 0.6 * root.k); duration: 900; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: band; property: "opacity"; from: 0.35 + 0.65 * root.k; to: 0; duration: 900; easing.type: Easing.InQuad }
+                }
+            }
+        }
+        Along { visible: root.style === "ripple"; width: parent.width; height: 1.5; alpha: 0.3 + 0.6 * root.bass * root.k }
+        // ribbon 流光: the palette flowing along the edge, thicker when loud
+        Along {
+            visible: root.style === "ribbon"
+            width: parent.width
+            height: Math.max(2, (0.3 * root.level + 0.7 * root.bass) * root.reach * 0.35 * (0.5 + root.k)) * 2.6
+            alpha: 0.18; shift: root.flow
+        }
+        Along {
+            visible: root.style === "ribbon"
+            width: parent.width
+            height: Math.max(1.5, (0.3 * root.level + 0.7 * root.bass) * root.reach * 0.35 * (0.5 + root.k))
+            alpha: 0.9; shift: root.flow
+        }
+    }
     Repeater {
-        model: root.style === "ribbon" && root.live ? Math.max(0, root.points.length - 1) : 0
+        model: root.style === "ribbon" && root.live && root.track === "island" ? Math.max(0, root.points.length - 1) : 0
         Item {
             id: seg
             required property int index
@@ -235,13 +324,13 @@ Item {
             Rectangle { // soft band on the light side
                 x: -0.5; width: Math.hypot(seg.b.x - seg.a.x, seg.b.y - seg.a.y) + 1
                 height: seg.thick * 2.2
-                y: root.track === "island" ? 0 : -height / 2
+                y: root.track === "island" ? -height + 0.5 : -height / 2 // the outline runs clockwise: its light side is local -y
                 color: root.tint(seg.t, 0.22)
             }
             Rectangle { // core
                 x: -0.5; width: Math.hypot(seg.b.x - seg.a.x, seg.b.y - seg.a.y) + 1
                 height: Math.max(1.5, seg.thick * 0.55)
-                y: root.track === "island" ? 0 : -height / 2
+                y: root.track === "island" ? -height + 0.5 : -height / 2 // the outline runs clockwise: its light side is local -y
                 color: root.tint(seg.t, 0.85)
             }
         }
