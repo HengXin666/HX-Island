@@ -192,4 +192,4 @@ target_compile_definitions(tst_ambient_light PRIVATE ISLAND_QML_DIR="${CMAKE_CUR
 island_test(tst_dz_dots)
 target_link_libraries(tst_dz_dots PRIVATE Qt6::Qml)
 target_compile_definitions(tst_dz_dots PRIVATE ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js"
-    DZDOTS_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzdots.js")
+    DZDOTS_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzdots.js" DZANIM_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzanim.js")

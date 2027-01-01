@@ -40,16 +40,18 @@ class TstDzDots : public QObject {
     QStringList ring(const QStringList &ids, const char *cardById, const char *enabled, const char *order) {
         return call("pageRing", {js.toScriptValue(ids), obj(cardById), obj(enabled), obj(order)}).toVariant().toStringList();
     }
-    // daozaiPages is a script const: initTestCase hands it out as allPages
+    // daozaiPages is a script const: initTestCase hands it out as allPages. Without a PageRegistry (these tests) HX 应用
+    // has no card-less page of its own (island.js pagerEntries, #111)
     int visiblePages(const char *enabled) {
         return js.evaluate(QStringLiteral("allPages.filter((p, i) => pageOn(i, ") + QString::fromUtf8(enabled)
-                           + QStringLiteral(")).length")).toInt();
+                           + QStringLiteral(") && i !== hxAppsSlot).length")).toInt();
     }
 
 private slots:
     void initTestCase() {
-        QVERIFY(load(ISLAND_JS, QStringLiteral("\n;this.allPages = daozaiPages;")));
+        QVERIFY(load(ISLAND_JS, QStringLiteral("\n;this.allPages = daozaiPages; this.hxAppsSlot = hxAppsSlot;")));
         QVERIFY(load(DZDOTS_JS));
+        QVERIFY(load(DZANIM_JS)); // 岛仔's Spring, the one the dots step
         QVERIFY(fn("pageRing").isCallable());
         QVERIFY(fn("dockLayout").isCallable());
     }
@@ -131,10 +133,10 @@ private slots:
 
     // 岛仔's dot spring: 4 -> 16 with k 380, ζ 0.86 settles in ~0.4 s with a small overshoot, never a jump
     void dotSpring() {
-        QJSValue s = obj("{pos:4,vel:0,target:16}");
+        QJSValue s = js.evaluate(QStringLiteral("({pos:4,vel:0,target:16,k:DOT_K,c:damping(DOT_K,DOT_ZETA)})"));
         double peak = 4, prev = 4;
         for (int f = 0; f < 60; ++f) { // 1 s at 60 Hz
-            call("springStep", {s, 1.0 / 60, 380, 0.86});
+            call("step", {s, 1.0 / 60});
             const double p = s.property("pos").toNumber();
             QVERIFY2(p - prev < 3.0, "one frame moves the dot < 3 px");
             peak = qMax(peak, p);
@@ -142,6 +144,8 @@ private slots:
         }
         QVERIFY(qAbs(prev - 16) < 0.01);
         QVERIFY(peak < 16.2);
+        QCOMPARE(fn("DOT_K").toNumber(), 380.0);
+        QCOMPARE(fn("DOT_ZETA").toNumber(), 0.86);
         QCOMPARE(call("dotTarget", {2, 2}).toInt(), 16);
         QCOMPARE(call("dotTarget", {1, 2}).toInt(), 4);
     }

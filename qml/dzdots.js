@@ -23,25 +23,8 @@ var DOCK_SIGMA = 30        // fisheye width in px: scale = 1 + A·exp(-(dx/σ)²
 var DOCK_K = 380           // the open/close spring, the dots' own
 var DOCK_ZETA = 0.86
 
-// daozai src/anim.rs Spring::step: clamp dt to 0.1 s, sub-steps ≤ 1/480 s. s = { pos, vel, target }, changed in place
-function springStep(s, dt, k, zeta) {
-    const c = 2 * zeta * Math.sqrt(k)
-    dt = Math.max(0, Math.min(0.1, dt))
-    const n = Math.max(1, Math.ceil(dt * 480))
-    const h = dt / n
-    for (let i = 0; i < n; ++i) {
-        const a = -k * (s.pos - s.target) - c * s.vel
-        s.vel += a * h
-        s.pos += s.vel * h
-    }
-    return s
-}
-function springSettled(s, scale) {
-    const e = (scale || 1) * 0.001
-    return Math.abs(s.pos - s.target) < e && Math.abs(s.vel) < e * 10
-}
-function springSnap(s, v) { s.pos = v; s.target = v; s.vel = 0; return s }
-
+// the springs themselves are 岛仔's Spring from qml/dzanim.js (step / settled / damping, daozai src/anim.rs): a dot
+// is { pos, vel, target, k: DOT_K, c: damping(DOT_K, DOT_ZETA) }
 // daozai src/app.rs:2913 dots_target: the page shown 16, every other 4
 function dotTarget(i, current) { return i === current ? DOT_ON : DOT_W }
 // daozai src/app.rs:6325 on = remap(w, 4, 16): how white a dot is

@@ -13,6 +13,7 @@ import QtQuick
 import HxUi
 
 import "dzdots.js" as D
+import "dzanim.js" as A
 
 Item {
     id: root
@@ -35,21 +36,24 @@ Item {
 
     // ---- springs: one dot width per page (by id, so a page list change keeps each page's own dot), the dock's open
     property var springs: ({})
-    property var dock: ({ pos: 0, vel: 0, target: 0 })
+    // 岛仔's Spring (qml/dzanim.js = daozai src/anim.rs), k 380 ζ 0.86 for every dot (daozai src/app.rs:1403)
+    function spring(v, k, zeta) { return { pos: v, vel: 0, target: v, k: k, c: A.damping(k, zeta) } }
+    function snap(s, v) { s.pos = v; s.target = v; s.vel = 0; return s }
+    property var dock: spring(0, D.DOCK_K, D.DOCK_ZETA)
     property int tick: 0 // bumped every frame the springs move: the bindings below re-read them
     property real last: 0
     function retarget() {
         const next = {}
         for (let i = 0; i < entries.length; ++i) {
             const id = entries[i].id, t = D.dotTarget(i, current)
-            const s = springs[id] || D.springSnap({ pos: 0, vel: 0, target: 0 }, t) // a new page's dot appears settled
+            const s = springs[id] || spring(t, D.DOT_K, D.DOT_ZETA) // a new page's dot appears settled
             s.target = t
-            if (reduced) D.springSnap(s, t)
+            if (reduced) snap(s, t)
             next[id] = s
         }
         springs = next
         dock.target = hovered ? 1 : 0
-        if (reduced) D.springSnap(dock, dock.target)
+        if (reduced) snap(dock, dock.target)
         tick++
         frames.running = true
     }
@@ -70,11 +74,11 @@ Item {
             let moving = false
             for (const id in root.springs) {
                 const s = root.springs[id]
-                D.springStep(s, dt, D.DOT_K, D.DOT_ZETA)
-                if (D.springSettled(s, 16)) D.springSnap(s, s.target); else moving = true
+                A.step(s, dt)
+                if (A.settled(s.pos, s.vel, s.target, 16)) root.snap(s, s.target); else moving = true
             }
-            D.springStep(root.dock, dt, D.DOCK_K, D.DOCK_ZETA)
-            if (D.springSettled(root.dock, 1)) D.springSnap(root.dock, root.dock.target); else moving = true
+            A.step(root.dock, dt)
+            if (A.settled(root.dock.pos, root.dock.vel, root.dock.target, 1)) root.snap(root.dock, root.dock.target); else moving = true
             root.tick++
             if (!moving) running = false
         }
