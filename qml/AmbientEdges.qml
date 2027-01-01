@@ -2,21 +2,24 @@
 // (placement "edges", one light ring: the colours flow from the top edge clockwise) or one strip along the bottom
 // (placement "bottom"). Each strip is an EdgeLightWindow (Wayland layer-shell, input-transparent, no focus); none is
 // mapped unless a song plays and the placement wants it, so an idle island has no extra surface.
-//   AmbientEdges { screen: Window.window.screen; placement: "edges"; card: glowCard; audio: audioLevels; ... }
+// Loaded by IslandSurface only while the placement wants it (the strips' type comes from the app, not from QML), and
+// reads everything from that surface: `host`.
+//   Loader { source: "AmbientEdges.qml"; onLoaded: item.host = surface }
 pragma ComponentBehavior: Bound
 import QtQuick
 import HxIsland.Ambient
 
 Item {
     id: root
-    property var targetScreen: null
-    property string placement: "edges"  // edges | bottom
-    property bool on: false
-    property var card: null
-    property var audio: null
-    property string style: "halo"
-    property real intensity: 0.7
-    property var colors: []
+    property var host: null // the IslandSurface
+    readonly property var targetScreen: host ? host.ambientScreen : null
+    readonly property string placement: host ? host.ambientPlace : "edges" // edges | bottom
+    readonly property bool on: !!host && host.ambientOn
+    readonly property var card: host ? host.glowCard : null
+    readonly property var audio: host ? host.audio : null
+    readonly property string style: !host ? "halo" : host.ambientStyle === "glow" ? "halo" : host.ambientStyle // the glow's halo image is the island's shape
+    readonly property real intensity: host ? host.ambientIntensity : 0.7
+    readonly property var colors: host ? host.ambientColors : []
     property int thickness: 72
     readonly property bool wanted: on && !!card && !!targetScreen && (placement === "edges" || placement === "bottom")
     readonly property real sw: targetScreen ? targetScreen.width : 1

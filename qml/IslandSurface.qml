@@ -350,6 +350,7 @@ Item {
     readonly property string ambientPlace: pref("music.ambient.placement", "island")
     readonly property string ambientStyle: pref("music.ambient.style", "glow")
     readonly property real ambientIntensity: pref("music.ambient.intensity", 0.7)
+    readonly property var ambientScreen: Window.window ? Window.window.screen : null
     readonly property var ambientColors: {
         const src = pref("music.ambient.color", "art")
         if (src === "custom")
@@ -373,15 +374,11 @@ Item {
         pill: root.capsule
         reach: Math.max(4, Math.min(15, root.height - shell.y - shell.height - 1)) // daozai message_light.rs REACH
     }
-    AmbientEdges {
-        on: root.ambientOn && (root.ambientPlace === "edges" || root.ambientPlace === "bottom")
-        targetScreen: root.Window.window ? root.Window.window.screen : null
-        placement: root.ambientPlace
-        card: root.glowCard
-        audio: root.audio
-        style: root.ambientStyle === "glow" ? "halo" : root.ambientStyle // the halo image is the island's shape
-        intensity: root.ambientIntensity
-        colors: root.ambientColors
+    // loaded only when wanted: its strips are layer-shell windows (HxIsland.Ambient, registered by the app)
+    Loader {
+        active: root.ambientOn && (root.ambientPlace === "edges" || root.ambientPlace === "bottom")
+        source: "AmbientEdges.qml"
+        onLoaded: item.host = root
     }
     AmbientGlow {
         z: -2
