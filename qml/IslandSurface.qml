@@ -1,7 +1,7 @@
 // IslandSurface: the island on one screen, one black shape (HxUi IslandShape) on a fully transparent surface, centred
 // in the top panel strip (pillTop px from the screen edge), growing downward only. Four states:
-//   idle      nothing ([island] alwaysShowPill=false, default): only a thin strip at the screen's top edge takes the
-//             pointer; or a small black "camera" pill (alwaysShowPill=true, or pinned tray icons)
+//   idle      岛仔's resident bar ([island] alwaysShowPill=true, default); with alwaysShowPill=false only a thin strip at the screen's top edge takes the
+//             pointer; pinned tray icons replace the bar
 //   hint      the first 2.5 s after start with nothing live: face + 灵动岛 + the time, so the island says what it is.
 //             Hovering never shows it: holding the pointer on the top edge grows the island straight from idle to
 //             expanded in one morph, with no stop at a pill size on the way
