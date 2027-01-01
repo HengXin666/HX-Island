@@ -72,6 +72,21 @@ private slots:
         QCOMPARE(QSet<QString>(r.begin(), r.end()).size(), r.size()); // no page twice
     }
 
+    // lane e1's filter: only the pages PageRegistry.visiblePages lists (on AND with something to show) get a dot, and
+    // the island on a page that just vanished lands on the nearest one left
+    void onlyVisiblePages() {
+        const char *visible = "['music','calendar','weather']";
+        const QJSValue e = call("pagerEntries", {obj("[]"), obj("{}"), obj("[]"), obj("null"), obj("null"), obj(visible)});
+        QStringList ids;
+        for (int i = 0; i < e.property("length").toInt(); ++i)
+            ids << e.property(quint32(i)).property("id").toString();
+        ids << QStringLiteral("dz:mail") << QStringLiteral("tray"); // a page the pager still holds (locked while open)
+        const QStringList r = call("pageRing", {js.toScriptValue(ids), obj("{}"), obj("null"), obj("null"), obj(visible)}).toVariant().toStringList();
+        QCOMPARE(r, (QStringList{"dz:music", "dz:calendar", "dz:weather", "tray"}));
+        // 邮箱 (slot 5) is gone: nearest in the order is 日程 (slot 7 is 2 away from 5, 音乐 0 is 5 away)
+        QCOMPARE(call("ringIndex", {js.toScriptValue(r), QStringLiteral("dz:mail"), obj("{}"), obj("null")}).toInt(), 1);
+    }
+
     // several cards on one page are ONE dot: two players on 音乐, the inbox and a code on 邮箱
     void cardsOfOnePageAreOneDot() {
         const char *cards = "[{id:'mpris/a',kind:'media'},{id:'mpris/b',kind:'media'},"
