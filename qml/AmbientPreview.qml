@@ -20,8 +20,8 @@ Item {
     implicitHeight: 172
     clip: true
 
-    readonly property real islandW: 118
-    readonly property real islandH: 26
+    readonly property real islandW: Math.min(118, width * 0.39)
+    readonly property real islandH: islandW * 26 / 118
     readonly property rect box: Qt.rect((width - islandW) / 2, 0, islandW, islandH)
     readonly property real perimeter: 2 * (width + height)
 
@@ -43,7 +43,7 @@ Item {
         visible: root.placement === "island"
         on: visible
         audio: root.audio; card: root.card; style: root.style; intensity: root.intensity; colors: root.colors
-        track: "island"; islandBox: root.box; reach: 11
+        track: "island"; islandBox: root.box; reach: Math.max(5, islandH * 0.42)
     }
     Repeater { // four edges, one ring
         model: root.placement === "edges" ? 4 : 0
@@ -51,7 +51,7 @@ Item {
             required property int index
             anchors.fill: parent
             audio: root.audio; card: root.card; style: root.style; intensity: root.intensity; colors: root.colors
-            track: "line"; reach: 30
+            track: "line"; reach: Math.max(12, root.height * 0.17)
             readonly property var e: [
                 { f: Qt.point(0, 0), t: Qt.point(root.width, 0), n: Qt.point(0, 1), o: 0, s: root.width },
                 { f: Qt.point(root.width, 0), t: Qt.point(root.width, root.height), n: Qt.point(-1, 0), o: root.width, s: root.height },
@@ -66,7 +66,7 @@ Item {
         visible: root.placement === "bottom"
         on: visible
         audio: root.audio; card: root.card; style: root.style; intensity: root.intensity; colors: root.colors
-        track: "line"; reach: 30
+        track: "line"; reach: Math.max(12, root.height * 0.17)
         lineFrom: Qt.point(root.width, root.height); lineTo: Qt.point(0, root.height); inward: Qt.point(0, -1)
     }
 
