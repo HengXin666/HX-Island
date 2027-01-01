@@ -55,6 +55,8 @@ const providerGlyph = {
     "pxy": "globe",
     "webx": "server",
     "hx-tokei": "clock",
+    "tokei": "clock",
+    "hxidm": "download",
     "top": "activity",
     "sys": "activity",
     "reminder": "bell",
@@ -86,20 +88,22 @@ function glyph(c) {
     if (t === "approval")
         return "shield"
     if (t === "media" && !picture(c.icon))
-        return video(c) ? "film" : face
+        return video(c) ? "film" : "music"
     if (picture(c.icon))
         return c.icon
     const f = fallback(c)
     return (c.icon || "") + (f ? "|" + f : "") || face
 }
 
-// the compact pill's leading spot: the album art when there is one, else the island's face
+// the compact pill's leading spot: the album art, or the app a notification / code is from; nothing otherwise.
+// (it used to fall back to the island's mascot face, which says nothing about the activity: the label's glyph
+// after it already does, #54 u1 audit)
 function lead(c) {
     if (c && template(c) === "voice")
         return mic // voice is the mic + its level, nothing else (no words travel with it)
     if (c && (template(c) === "notify" || template(c) === "otp") && c.icon)
-        return c.icon + "|" + face // the app the notification is from
-    return c && template(c) === "media" && picture(c.icon) ? c.icon : face
+        return c.icon
+    return c && template(c) === "media" && picture(c.icon) ? c.icon : ""
 }
 
 // the compact pill's middle: a glyph and a few words saying what is going on

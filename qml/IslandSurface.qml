@@ -418,7 +418,7 @@ Item {
             order: root.general.resident_order || []
             battery: root.showItem("show_battery") && root.batteryCard
                      ? { pct: Math.round(root.batteryCard.progress * 100), charging: !!(root.batteryCard.detail && root.batteryCard.detail.charging) } : null
-            pet: root.general.pet !== false
+            pet: root.general.pet === true // 吉祥物 not done on Linux (BASELINE §5): off unless set (#54 u1)
             clock: root.showItem("show_clock") ? root.clockNow : ""
             weather: root.showItem("show_weather") && root.weatherPill ? { icon: root.weatherPill.icon, text: root.weatherPill.value, stale: !!(root.weatherPill.detail && root.weatherPill.detail.failed) } : null
             quotas: root.showItem("show_quota") && !root.bellOn ? root.quotaRings : []
@@ -437,7 +437,6 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: 8
             spacing: 8
-            CardIcon { icon: Island.face; size: 22; anchors.verticalCenter: parent.verticalCenter }
             Text { text: "灵动岛"; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Text { text: root.hintTime; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
             CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
