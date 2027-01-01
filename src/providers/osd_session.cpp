@@ -1,6 +1,7 @@
 // The OSD sources on the user's session: volume (pactl), brightness (KDE ScreenBrightness), lock keys (evdev LEDs),
 // the input method (fcitx5). See osd_sources.h
 #include "osd_sources.h"
+#include "../core/provider.h"
 
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -37,6 +38,7 @@ PactlVolume::~PactlVolume() {
 
 void PactlVolume::subscribe() {
     m_sub = new QProcess(this);
+    m_sub->setProcessEnvironment(launchEnvironment());
     m_sub->setStandardErrorFile(QProcess::nullDevice());
     connect(m_sub, &QProcess::readyReadStandardOutput, this, [this] {
         m_backoffMs = 2000; // it is talking to a server
@@ -71,6 +73,7 @@ void PactlVolume::subscribe() {
 
 void PactlVolume::run(const QStringList &args, std::function<void(const QByteArray &)> done) {
     m_query = new QProcess(this);
+    m_query->setProcessEnvironment(launchEnvironment());
     m_query->setStandardErrorFile(QProcess::nullDevice());
     connect(m_query, &QProcess::finished, this, [this, done = std::move(done)](int code, QProcess::ExitStatus st) {
         const QByteArray out = m_query->readAllStandardOutput();

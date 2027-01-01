@@ -28,6 +28,7 @@ namespace island {
 struct PageEntry {
     QString id;
     int rank = -1; // island.js liveRank: >= 0 while a live activity (lower wins), else -1
+    int slot = 99; // the page's place in the page order (island.js pagePos): the pager sorts by it, arrival breaks ties
 };
 
 // The rules above as a plain value, time passed in (tests drive it directly)
@@ -58,10 +59,13 @@ private:
     bool live(const QString &id) const { return m_rank.value(id, -1) >= 0; }
     QString autoCompact() const;
     QString openingPage() const;
+    QString nearestTo(int slot) const;
+    void rememberSlot();
     void settle(qint64 now);
 
     QList<PageEntry> m_cards;
     QHash<QString, int> m_rank;
+    QHash<QString, int> m_slot;
     QStringList m_extra;
     QStringList m_order;
     Mode m_mode = Mode::Auto;
@@ -70,6 +74,7 @@ private:
     QString m_pinned;
     bool m_open = false;
     QString m_page;
+    int m_pageSlot = -1; // the page order slot of the page shown last: where the fallback looks when it goes away
     QString m_want; // open: the page the user is on (stays while a stand-in covers for its missing card)
     qint64 m_wantGoneAt = -1;
     QString m_compact;

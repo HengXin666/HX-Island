@@ -59,13 +59,17 @@ qt_add_executable(hx-island
     src/ui/fixture_hub.cpp src/ui/fixture_hub.h
     src/ui/hub_access.cpp src/ui/hub_access.h
     src/ui/page_focus.cpp src/ui/page_focus.h
+    src/ui/page_registry.cpp src/ui/page_registry.h
     src/ui/spectrum.cpp src/ui/spectrum.h
     src/ui/audio_route.cpp src/ui/audio_route.h
     src/ui/audio_levels.cpp src/ui/audio_levels.h
     src/ui/ambient.cpp src/ui/ambient.h
+    src/ui/ambient_fx.cpp src/ui/ambient_fx.h
     src/ui/art_palette.cpp src/ui/art_palette.h
     src/ui/glow_provider.cpp src/ui/glow_provider.h
     src/ui/layer_shell.cpp src/ui/layer_shell.h
+    src/ui/im_env.cpp src/ui/im_env.h
+    src/ui/edge_light_window.cpp src/ui/edge_light_window.h
     src/ui/surface_window.cpp src/ui/surface_window.h
     src/ui/screen_manager.cpp src/ui/screen_manager.h
     src/ui/reminder_controller.cpp src/ui/reminder_controller.h
@@ -79,6 +83,8 @@ if(NOT ISLAND_FAKE_HUB) # the tray drawer needs islandcore's tray host
         src/ui/fixture_tray.cpp src/ui/fixture_tray.h
         src/ui/tray_cli.cpp src/ui/tray_cli.h
         src/ui/todo_cli.cpp src/ui/todo_cli.h
+        src/ui/settings_controller.cpp src/ui/settings_controller.h
+        src/ui/settings_window.cpp src/ui/settings_window.h
         src/ui/swap_check.cpp src/ui/swap_check.h)
 endif()
 target_include_directories(hx-island PRIVATE src)
@@ -86,19 +92,30 @@ target_compile_options(hx-island PRIVATE -Wall -Wextra)
 target_compile_definitions(hx-island PRIVATE HX_ISLAND_VERSION="${PROJECT_VERSION}")
 
 file(GLOB ISLAND_QML CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js
-    ${CMAKE_CURRENT_SOURCE_DIR}/qml/pages/*.qml) # pages/ is flattened into the module by the alias below
+    ${CMAKE_CURRENT_SOURCE_DIR}/qml/pages/*.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/*.qml) # pages/ and settings/
+                                                                     # are flattened into the module by the alias below
 list(SORT ISLAND_QML)
 foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/qml/Dz.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SetPal.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+# the settings window's sidebar / feature-card icons (岛仔's, see assets/settings-icons/LICENSE), loaded by SetSidebarRow
+# and SetFeatureHeader as "assets/settings-icons/<icon>.png" relative to the module root
+file(GLOB ISLAND_SETTINGS_ICONS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} assets/settings-icons/*.png)
+list(SORT ISLAND_SETTINGS_ICONS)
+# the resident bar's AI service logos and wireless device icons (岛仔's, see assets/ai-icons/LICENSE and
+# assets/device-icons/LICENSE.txt), loaded by ResidentBar as "assets/ai-icons/<provider>.png" / "assets/device-icons/<kind>.png" (岛仔's SVGs rendered at 48 px)
+file(GLOB ISLAND_RESIDENT_ICONS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} assets/ai-icons/*.png assets/device-icons/*.png)
+list(SORT ISLAND_RESIDENT_ICONS)
 # the island's own mark (the blog mascot): face.png in the pill / tray toggle, hx-island.png the window icon
 set_source_files_properties(assets/face-128.png PROPERTIES QT_RESOURCE_ALIAS face.png)
 qt_add_qml_module(hx-island
     URI IslandUi
     VERSION 1.0
     QML_FILES ${ISLAND_QML}
-    RESOURCES assets/face-128.png assets/hx-island.png)
+    RESOURCES assets/face-128.png assets/hx-island.png ${ISLAND_SETTINGS_ICONS} ${ISLAND_RESIDENT_ICONS})
 target_link_libraries(hx-island PRIVATE Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-island)
 
@@ -153,4 +170,15 @@ if(BUILD_TESTING)
         COMMAND hx-island --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures
                 --screenshot-dir ${CMAKE_CURRENT_BINARY_DIR}/shots --screenshot-all)
     set_tests_properties(island_shots PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+    if(NOT ISLAND_FAKE_HUB)
+        # the settings window, every section in both themes from fixtures/settings-config.json, at 1x and 2x
+        add_test(NAME settings_shots
+            COMMAND hx-island --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures --settings-shots ${CMAKE_CURRENT_BINARY_DIR}/shots)
+        add_test(NAME settings_shots_2x
+            COMMAND hx-island --fixtures ${CMAKE_CURRENT_SOURCE_DIR}/fixtures --settings-shots ${CMAKE_CURRENT_BINARY_DIR}/shots)
+        set_tests_properties(settings_shots PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/island-test" TIMEOUT 60)
+        set_tests_properties(settings_shots_2x PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=2;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/island-test" TIMEOUT 60)
+    endif()
 endif()

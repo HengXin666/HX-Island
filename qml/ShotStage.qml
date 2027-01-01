@@ -124,6 +124,16 @@ Rectangle {
         { scene: "otp-stress", state: "compact", h: 130, name: "compact-otp-stress" },
         { scene: "otp-stress", state: "expanded", page: "notify/otp-stress", h: 400, name: "expanded-otp-stress" },
         { scene: "notify-stress", state: "expanded", page: "notify/stress", h: 520, name: "light-expanded-notify-stress", light: true },
+        // a desktop notification dropping down from the island (notify/banner): short, long (four lines, then opened
+        // by a click to the whole body), with a picture, with the app's actions, critical
+        { scene: "banner-short", state: "banner", h: 160, name: "banner-short" },
+        { scene: "banner-long", state: "banner", h: 200, name: "banner-long" },
+        { scene: "banner-long", state: "banner", h: 340, name: "banner-long-open", bannerFull: true },
+        { scene: "banner-image", state: "banner", h: 180, name: "banner-image" },
+        { scene: "banner-image", state: "banner", h: 340, name: "banner-image-open", bannerFull: true },
+        { scene: "banner-actions", state: "banner", h: 180, name: "banner-actions" },
+        { scene: "banner-critical", state: "banner", h: 180, name: "banner-critical" },
+        { scene: "banner-actions", state: "banner", h: 180, name: "light-banner-actions", light: true },
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 360, name: "expanded-shelf" },
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 400, name: "shelf-selected", select: 2 },
         { scene: "shelf", state: "expanded", page: "clip/history", h: 400, name: "expanded-clip" },
@@ -138,9 +148,12 @@ Rectangle {
         // overflow stress: a long place with extreme temperatures (hourly row), eight services, a long model, a big balance
         { scene: "weather-extreme", state: "expanded", page: "weather/extreme", h: 380, name: "expanded-weather-extreme" },
         { scene: "weather-hourly", state: "expanded", page: "weather/hourly", h: 380, name: "expanded-weather-hourly" },
+        { scene: "weather-unset", state: "expanded", page: "weather/unset", h: 260, name: "expanded-weather-unset" },
         { scene: "quota-many", state: "compact", h: 130, name: "compact-quota-many" },
         { scene: "quota-many", state: "expanded", page: "aiquota/many", h: 400, name: "expanded-quota-many" },
         { scene: "quota-model", state: "expanded", page: "aiquota/model", h: 360, name: "expanded-quota-model" },
+        { scene: "quota-local", state: "expanded", page: "aiquota/local", h: 360, name: "expanded-quota-local-sources" },
+        { scene: "quota-local", state: "compact", h: 130, name: "compact-quota-local-sources" },
         { scene: "quota-balance", state: "expanded", page: "aiquota/balance", h: 360, name: "expanded-quota-balance" },
         // system notices over the pill (osd provider): each a moment, then the pill is back to what it showed
         { scene: "osd-volume", state: "compact", h: 130, name: "osd-volume" },
@@ -184,80 +197,12 @@ Rectangle {
         { scene: "agenda-empty", state: "expanded", page: "agenda/today-empty", h: 330, name: "expanded-agenda-empty" },
         { scene: "focus-break", state: "compact", h: 130, name: "compact-focus-break" },
         { scene: "focus-break", state: "expanded", page: "agenda/focus-break", h: 300, name: "expanded-focus-break" },
-        { scene: "meeting-long", state: "focus", h: 360, name: "meeting-long", interrupt: true },
-        // the 岛仔 frame (HX-Island#80 a0): the notch, its top bar, arrows and dots, side by side with ref/*.png
-        { scene: "frame-all", state: "expanded", page: "mpris/hxloli_studio", h: 240, name: "frame-music" },
-        { scene: "frame-all", state: "expanded", page: "agenda/focus", h: 240, name: "frame-focus" },
-        { scene: "frame-all", state: "expanded", page: "agenda/today", h: 240, name: "frame-work" },
-        { scene: "idle", state: "expanded", page: "page:weather", h: 240, name: "frame-empty" },
-        { scene: "frame-all", state: "expanded", page: "tray", h: 240, name: "frame-tray" },
-        { scene: "frame-resident", state: "hint", h: 90, name: "frame-compact" },
-        { scene: "media", state: "compact", h: 90, name: "frame-compact-media" },
-        { scene: "frame-all", state: "expanded", page: "weather/now", h: 240, name: "frame-pages-4", pages: ["music", "focus", "weather", "tray"] },
-        { scene: "otp", state: "expanded", page: "notify/otp", h: 260, name: "frame-transient-otp" },
-        // the workbench (日程 / 待办 / 消息 / 置物架 / 剪贴板 on one page, HX-Island#84), each section, then long words and big numbers
-        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "agenda", h: 240, name: "workbench-agenda" },
-        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "todo", h: 240, name: "workbench-todo" },
-        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "inbox", h: 240, name: "workbench-inbox" },
-        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "shelf", h: 240, name: "workbench-shelf" },
-        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "clip", h: 240, name: "workbench-clip" },
-        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "shelf", h: 240, name: "workbench-shelf-picked", select: 2 },
-        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "agenda", h: 240, name: "workbench-long-agenda" },
-        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "todo", h: 240, name: "workbench-long-todo" },
-        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "inbox", h: 240, name: "workbench-long-inbox" },
-        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "shelf", h: 240, name: "workbench-long-shelf" },
-        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "clip", h: 240, name: "workbench-long-clip" },
-        { scene: "workbench-empty", state: "expanded", page: "agenda/today-empty", section: "agenda", h: 240, name: "workbench-empty" },
-        // music page with its lyric column, and long names (lane p1, #80 / #86)
-        { scene: "media-lyrics", state: "expanded", h: 240, name: "frame-music-lyrics" },
-        { scene: "media-long", state: "expanded", h: 240, name: "frame-music-long" },
-        // transient activities in the frame (lane p5): every line one line, elided, the island never grows
-        { scene: "reminder-long", state: "focus", h: 260, name: "reminder-long", interrupt: true },
-        { scene: "voice", state: "expanded", page: "voice/record", h: 260, name: "frame-transient-voice" },
-        { scene: "voice-long", state: "expanded", page: "voice/long", h: 260, name: "frame-transient-voice-long" },
-        { scene: "otp-stress", state: "expanded", page: "notify/otp-stress", h: 260, name: "frame-transient-otp-stress" },
-        // p4 天气预报 / AI 额度 after 岛仔's weather-overview, weather-sunrise-sunset and ai-quota; long place names
-        { scene: "weather-ref", state: "expanded", page: "weather/ref", h: 240, name: "p4-weather" },
-        { scene: "weather-week", state: "expanded", page: "weather/week", h: 240, name: "p4-weather-week" },
-        { scene: "weather-solar", state: "expanded", page: "weather/solar", h: 240, name: "p4-weather-solar" },
-        { scene: "weather-extreme-week", state: "expanded", page: "weather/extreme-week", h: 240, name: "p4-weather-extreme-week" },
-        { scene: "weather-extreme-solar", state: "expanded", page: "weather/extreme-solar", h: 240, name: "p4-weather-extreme-solar" },
-        { scene: "quota-gemini", state: "expanded", page: "aiquota/gemini", h: 240, name: "p4-quota" },
-        { scene: "quota-deepseek", state: "expanded", page: "aiquota/deepseek", h: 240, name: "p4-quota-balance" },
-        { scene: "quota-gemini", state: "hint", h: 90, name: "p4-compact-quota-weather" },
-        // 番茄专注 / 系统性能 / 系统托盘 (HX-Island#83), side by side with ref focus.png and device-status.png; the
-        // stress shots: 100% CPU and memory, 1023.9 MB/s both ways, a very long proxy node
-        { scene: "focus-idle", state: "expanded", page: "agenda/focus-idle", h: 240, name: "p3-focus-idle" },
-        { scene: "focus", state: "expanded", page: "agenda/focus", h: 240, name: "p3-focus-run" },
-        { scene: "focus-break", state: "expanded", page: "agenda/focus-break", h: 240, name: "p3-focus-break" },
-        { scene: "sys", state: "expanded", page: "page:focus", h: 240, name: "p3-focus-empty" },
-        { scene: "sys", state: "expanded", page: "top/top", h: 240, name: "p3-sys" },
-        { scene: "sys-stress", state: "expanded", page: "top/full", h: 240, name: "p3-sys-stress" },
-        { scene: "sys-off", state: "expanded", page: "top/top", h: 240, name: "p3-sys-off" },
-        { scene: "tabs", state: "expanded", page: "hako/last", h: 260, name: "p3-sys-other" },
-        { scene: "media", state: "expanded", page: "tray", h: 240, name: "p3-tray" },
-        // the music page with what the mpris provider really sends: Studio's sung lines and volume; a blog page in the
-        // browser, no cover, muted, a long title and a long line (lane p6, #94)
-        { scene: "media-studio-real", state: "expanded", h: 240, name: "frame-music-studio-real" },
-        { scene: "media-browser-muted", state: "expanded", h: 240, name: "frame-music-browser-muted" },
-        // lane p7: the resident pill as 岛仔's compact.png (three near-full rings), with the weather, and stressed
-        // (eight services, a 3-digit frost); the transients as their own small islands over the frame's page
-        { scene: "p7-resident-ref", state: "hint", h: 90, name: "p7-resident-ref" },
-        { scene: "p7-resident-weather", state: "hint", h: 90, name: "p7-resident-weather" },
-        { scene: "p7-resident-stress", state: "hint", h: 90, name: "p7-resident-stress" },
-        { scene: "p7-resident-ref", state: "expanded", page: "aiquota/p7-ref", h: 240, name: "p7-frame-quota" },
-        { scene: "otp", state: "expanded", page: "notify/otp", h: 160, name: "p7-solo-otp" },
-        { scene: "meeting", state: "focus", h: 240, name: "p7-solo-meeting", interrupt: true },
-        { scene: "reminder", state: "focus", h: 160, name: "p7-solo-water", interrupt: true },
-        { scene: "voice", state: "expanded", page: "voice/record", h: 160, name: "p7-solo-voice" },
-        { scene: "approval", state: "focus", h: 200, name: "p7-solo-approval" },
-        // 系统性能 as one stop: the tiles and every other source as a row of the list card, stressed
-        { scene: "p7-sys-stress", state: "expanded", page: "top/full", h: 240, name: "p7-sys-stress" }
+        { scene: "meeting-long", state: "focus", h: 360, name: "meeting-long", interrupt: true }
     ]
 
     function shotList() {
         return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
-            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.menu || s.chain || s.select || s.clipOpen || s.section ? 500 : 350 }))
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.bannerFull ? 700 : s.menu || s.chain || s.select || s.clipOpen ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
@@ -270,35 +215,29 @@ Rectangle {
         shotController.card = shot.interrupt ? hub.top : ({})
         island.forcedState = shot.state
         island.forcedPage = shot.page || ""
-        island.hintTime = "09:41" // the resident pill's clock and the top bar's, as in 岛仔's screenshots
-        island.clockNow = new Date(2026, 10, 1, 9, 41)
-        if (hub.pages !== undefined)
-            hub.pages = shot.pages || ["music", "workbench", "focus", "weather", "quota", "stat", "tray"]
+        island.hintTime = shot.state === "hint" ? "00:32" : ""
         height = shot.h
         if (shot.menu)
             Qt.callLater(() => openMenu(shot))
         if (shot.chain)
             Qt.callLater(openChain)
-        if (shot.section)
-            Qt.callLater(() => showSection(shot.section))
         if (shot.select)
             Qt.callLater(() => selectShelf(shot.select))
         if (shot.clipOpen)
             Qt.callLater(() => openClip(shot.clipOpen))
         if (shot.hover)
             Qt.callLater(() => hoverTray(shot.hover))
+        Qt.callLater(() => { // after the scene's card reached it (a new notification closes it)
+            const banner = findByName(island, "notifyBanner")
+            if (banner)
+                banner.full = !!shot.bannerFull
+        })
     }
     // the tray icon under a pointer (its disc, the line under the grid, its tooltip after the delay)
     function hoverTray(key) {
         const page = findByName(island, "trayPage")
         if (page)
             page.shotHoverKey = key
-    }
-    // the workbench on one section, as a tap on its switch does
-    function showSection(id) {
-        const page = findByName(island, "workbenchPage")
-        if (page)
-            page.section = id
     }
     // one clip row opened to its preview, as a tap on its chevron does
     function openClip(key) {

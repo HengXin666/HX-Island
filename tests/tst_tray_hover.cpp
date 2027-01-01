@@ -88,20 +88,23 @@ private slots:
                                    {QStringLiteral("tray"), QVariant::fromValue<QObject *>(&tray)},
                                    {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
         view.setResizeMode(QQuickView::SizeRootObjectToView);
-        view.resize(640, 640);
+        view.resize(480, 640);
         view.loadFromModule("IslandUi", "IslandSurface");
         QQuickItem *island = view.rootObject();
         QVERIFY(island);
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
 
-        QTest::mouseMove(&view, QPoint(320, 2));
+        QTest::mouseMove(&view, QPoint(240, 2));
         QVERIFY(QTest::qWaitFor([&] { return island->property("shown").toString() == QLatin1String("expanded"); }, 3000));
         QQuickItem *ev = nullptr;
         QVERIFY(QTest::qWaitFor([&] { return (ev = find(island, QStringLiteral("expandedView"))) != nullptr; }, 2000));
         QMetaObject::invokeMethod(ev, "pageRequested", Q_ARG(QString, QStringLiteral("tray")));
         QList<QQuickItem *> icons;
-        QVERIFY(QTest::qWaitFor([&] { icons.clear(); collect(island, QStringLiteral("trayIcon"), icons); return icons.size() == 3; }, 2000));
+        QVERIFY2(QTest::qWaitFor([&] { icons.clear(); collect(island, QStringLiteral("trayIcon"), icons); return icons.size() == 3; }, 2000),
+                 qPrintable(QStringLiteral("%1 tray icons, page %2 (%3) of %4").arg(icons.size())
+                                .arg(ev->property("shownId").toString(), ev->property("kind").toString(),
+                                     ev->property("ring").toStringList().join(u' '))));
         QTest::qWait(400); // the shape settles
 
         const QStringList want = {QStringLiteral("chrome_status_icon_1"), QStringLiteral("QQ"), QStringLiteral("HX-Pxy · 规则模式")};

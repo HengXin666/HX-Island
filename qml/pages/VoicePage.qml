@@ -1,40 +1,42 @@
-// VoicePage: dictation in progress, a transient activity (it pops over the island while the key is held, gets no
-// page dot). 岛仔's notice strip (TransientBar): the red mic at the left (完成 in the accent), the words so far bold and white on one
-// line (the newest words stay in view, the start elides), 正在听写 · who grey under them, the speaking indicator
-// (VoiceLevel) and 取消 / 完成 as capsules at the right.
+// VoicePage: dictation in progress: red audio glyph and title, the words so far in white, a wide speaking indicator
+// (VoiceLevel), and the actions (完成 pill, 取消 label).
 //   VoicePage { card: activity; hub: Hub }
 import QtQuick
+import QtQuick.Layouts
 import HxUi
 
-Item {
+ColumnLayout {
     id: root
     property var card
     property QtObject hub
-    readonly property bool isTransient: true // "transient" is a reserved word in QML: the frame reads isTransient
-    readonly property var titleParts: ["正在", "听写"] // = island.js transientTitle
-    readonly property color accent: Theme.brand
-    readonly property string words: card ? card.value || "" : ""
-    implicitWidth: 414
-    implicitHeight: 55
+    spacing: Theme.space3
 
-    TransientBar {
-        anchors.fill: parent
+    PageHeader {
+        Layout.fillWidth: true
         icon: "hx:mic"
-        accent: root.accent
-        iconTint: "#ff5a5a"
-        title: root.words !== "" ? root.words : (root.card ? root.card.title || "正在听写" : "")
-        titleElide: root.words !== "" ? Text.ElideLeft : Text.ElideRight
-        titleColor: root.words !== "" ? "#ffffff" : Qt.rgba(1, 1, 1, 0.6)
-        caption: root.card ? [root.words !== "" ? root.card.title || "" : "", root.card.subtitle || ""].filter(s => s !== "").join(" · ") : ""
-        actions: root.card ? root.card.actions || [] : []
-        actionsShare: 0.42
+        tint: "#ff5a5a"
+        title: root.card.title || ""
+        subtitle: root.card.subtitle || ""
+    }
+    Text {
+        Layout.fillWidth: true
+        visible: text !== ""
+        text: root.card.value || ""
+        color: "#ffffff"
+        font.pixelSize: Theme.fontLarge
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideLeft
+    }
+    VoiceLevel {
+        Layout.alignment: Qt.AlignHCenter
+        level: root.card.level
+        bars: 34; barWidth: 3; maxHeight: 30
+        color2: Theme.brand
+    }
+    ActionBar {
+        Layout.fillWidth: true
+        actions: root.card.actions || []
         onTriggered: id => root.hub.activate(root.card.id, id)
-
-        VoiceLevel {
-            anchors.verticalCenter: parent.verticalCenter
-            level: root.card ? root.card.level || 0 : 0
-            bars: 9; barWidth: 3; maxHeight: 22
-            color2: Theme.brand
-        }
     }
 }

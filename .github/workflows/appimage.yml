@@ -40,14 +40,16 @@ jobs:
           fi
           echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
 
-      - name: System packages (build tools, wayland/xkb for LayerShellQt, xcb/wayland runtime libs, PipeWire, CJK fonts)
+      # the xcb runtime libs only let linuxdeploy-plugin-qt resolve the xcb platform plugin it always deploys;
+      # build-appimage.sh strips it and everything X11 from the AppDir again (no X11 in the AppImage)
+      - name: System packages (build tools, wayland/xkb for LayerShellQt and fcitx5-qt, runtime libs, PipeWire, CJK fonts)
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build file patchelf xz-utils fonts-noto-cjk \
             libgl1-mesa-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev wayland-protocols \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
             libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
-            libpipewire-0.3-dev libdbus-1-dev
+            libpipewire-0.3-dev libdbus-1-dev libsqlite3-dev
 
       - uses: jurplel/install-qt-action@v4
         with:
@@ -89,6 +91,18 @@ jobs:
           out="$(APPIMAGE_EXTRACT_AND_RUN=1 "${app}" --version)"
           echo "${out}"
           case "${out}" in *"${VERSION}"*) ;; *) echo "::error::--version did not print ${VERSION}"; exit 1 ;; esac
+          # the settings window's input method on a Plasma Wayland session with QT_IM_MODULE=fcitx: Wayland text-input
+          # first, fcitx as fallback, never xcb (there is no compositor here, only the [ime] line before QGuiApplication counts)
+          ime="$(env -u QT_QPA_PLATFORM APPIMAGE_EXTRACT_AND_RUN=1 WAYLAND_DISPLAY=hx-ci-none XDG_SESSION_TYPE=wayland \
+            QT_IM_MODULE=fcitx timeout 30 "${app}" 2>&1 | grep -m1 '\[ime\]' || true)"
+          echo "${ime}"
+          case "${ime}" in *"[ime] wayland;fcitx"*) ;; *) echo "::error::Wayland input method path not selected"; exit 1 ;; esac
+          rm -rf squashfs-root && "${app}" --appimage-extract >/dev/null
+          ls squashfs-root/usr/plugins/platforms squashfs-root/usr/plugins/platforminputcontexts
+          test -e squashfs-root/usr/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so \
+            || { echo "::error::no fcitx5 plugin in the AppImage"; exit 1; }
+          if find squashfs-root -name 'libqxcb*' -o -name 'libQt6XcbQpa*' | grep -q .; then echo "::error::xcb in the AppImage"; exit 1; fi
+          rm -rf squashfs-root
           # renders through the bundled Qt, QML and HX-UI-Qt only: a missing QML module fails here
           APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen \
             "${app}" --fixtures fixtures --screenshot-dir appimage-shots --screenshot-all

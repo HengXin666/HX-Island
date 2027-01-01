@@ -1,0 +1,11 @@
+model = "gpt-5"
+model_provider = "magpie"
+
+[model_providers.custom]
+name = "custom"
+base_url = "https://ai.example.org/v1"
+
+[model_providers.magpie]
+name = "magpie"
+base_url = "http://127.0.0.1:3425/v1"
+wire_api = "responses"

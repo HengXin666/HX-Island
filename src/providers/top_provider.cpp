@@ -1,9 +1,12 @@
-// top provider: on expand, CPU from a /proc/stat window and memory from /proc/meminfo; problem count only when a native `hx-top` CLI is on PATH
+// top provider: on expand, CPU from a /proc/stat window and memory from /proc/meminfo; problem count from the `hx-top`
+// CLI on PATH, else the newest ~/Apps/HX-Top*.AppImage (at most once a minute)
 #include <QTimer>
 #include "top_provider.h"
+#include "../core/provider.h"
 #include "../core/icons.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -73,14 +76,24 @@ int parseProblemCount(const QByteArray &json) {
 QString TopProvider::resolveCommand(const QString &configured) {
     if (!configured.isEmpty())
         return expandPath(configured);
-    // Only a native CLI: starting the whole AppImage on every expand costs hundreds of MB for a second
-    return QStandardPaths::findExecutable(QStringLiteral("hx-top"));
+    const QString native = QStandardPaths::findExecutable(QStringLiteral("hx-top"));
+    if (!native.isEmpty())
+        return native;
+    // No native CLI (the owner runs HX-Top as ~/Apps/HX-Top-<ver>-x86_64.AppImage): its `--json` CLI is the same
+    // binary and needs no display (HX-Top AGENTS.md src/core); sampled less often (isAppImage) since each run mounts
+    // the image
+    const QString image = newestMatch(QStringLiteral("~/Apps"), QStringLiteral("HX-Top*.AppImage"));
+    return !image.isEmpty() && QFileInfo(image).isExecutable() ? image : QString();
+}
+
+bool TopProvider::isAppImage(const QString &command) {
+    return command.endsWith(QLatin1String(".AppImage"), Qt::CaseInsensitive);
 }
 
 TopProvider::TopProvider(const Config &cfg, QObject *parent) : Provider(parent) {
     m_command = resolveCommand(cfg.string(id(), QStringLiteral("command")));
     m_app = newestMatch(QStringLiteral("~/Apps"), QStringLiteral("HX-Top*.AppImage"));
-    m_minGapMs = cfg.integer(id(), QStringLiteral("min_gap_ms"), 10000);
+    m_minGapMs = cfg.integer(id(), QStringLiteral("min_gap_ms"), isAppImage(m_command) ? 60000 : 10000);
 }
 
 void TopProvider::setExpanded(bool expanded) {
@@ -98,6 +111,7 @@ void TopProvider::sample() {
         return;
     }
     m_proc = new QProcess(this);
+    m_proc->setProcessEnvironment(launchEnvironment());
     m_proc->setStandardErrorFile(QProcess::nullDevice());
     connect(m_proc, &QProcess::errorOccurred, m_proc, [proc = m_proc.data()](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart)

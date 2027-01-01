@@ -35,10 +35,6 @@ public:
 
     static constexpr int kFocusQuietMs = 400;
 
-signals:
-    // UPower's display device charge (percent), -1 on a desktop; the island's battery ring, not a notice
-    void batteryChanged(int percent);
-
 private:
     void start(const Config &cfg);
     void put(const OsdEvent &e);

@@ -149,7 +149,9 @@ qdbus6 org.kde.plasmashell /PlasmaShell evaluateScript "$(cat plasmoid/tools/che
 
 ## 配置
 
-两个文件: 卡片从哪来写在 `~/.config/hx-island/config.json` (islandcore), 窗口怎么摆写在 `~/.config/HXLoLi/hx-island.conf` (界面). 都只在启动时读一次
+两个文件: 卡片从哪来写在 `~/.config/hx-island/config.json` (islandcore), 窗口怎么摆写在 `~/.config/HXLoLi/hx-island.conf` (界面). config.json 改了岛马上用 (变了的 provider 重建), hx-island.conf 只在启动时读
+
+常用的键不用手改: 设置窗口 (托盘页右下的「设置…」, 天气页的「去设置」, 或 `hx-island --settings [general|pages|weather|aiquota|providers|about]`; 岛在运行时只是让它打开窗口, 不会再起一个岛) 有 通用 (悬停切换页面), 页面管理 (开关, 拖动排序), 天气 (搜城市, 按 IP 定位默认关, 单位), AI 额度 (DeepSeek key 文件等), 提供者 (逐个开关), 关于. 天气没设城市时不发任何请求
 
 <details open>
 <summary><b><code>~/.config/hx-island/config.json</code></b>: 启用哪些 provider, 顺序, 收起时显示什么</summary>
@@ -185,7 +187,7 @@ qdbus6 org.kde.plasmashell /PlasmaShell evaluateScript "$(cat plasmoid/tools/che
 | `[island] layer` | `overlay` | `overlay` 盖在最大化窗口和面板上; `top` 让全屏窗口盖住它 |
 | `[island] exclusiveZone` | `-1` | `placement=below` 时: -1 不理面板的 strut, 0 让合成器把表面推到面板下面 |
 | `[island] allScreens` | `false` | 每块屏都有岛 (这时鼠标最后碰过的那块屏也算当前屏) |
-| `[island] alwaysShowPill` | `false` | 没有正在发生的事时也留一颗小黑丸 |
+| `[island] alwaysShowPill` | `true` | 空闲时显示岛仔的常驻栏 (时钟/电量/天气…); `false` 则空闲时只留顶边细条 |
 | `[island] hoverHoldMs` | `300` | 悬停多久展开, 0 只能点开 |
 | `[island] pinnedPage` | | 固定的那一页, 由界面里的图钉写入 |
 | `[panel] thickness` | `50` | 顶部面板的厚度 |

@@ -26,7 +26,9 @@ struct NotifyCall {
     QString summary;
     QString body;
     QStringList actions; // key, label, key, label ...
-    QVariantMap hints;   // basic values only (strings, numbers, booleans); image data is skipped
+    QVariantMap hints;   // basic values (strings, numbers, booleans); "image-data" (and its old names) as the map
+                         // {width, height, rowstride, alpha, bits, channels, data} when at most 8 MiB
+    int timeout = -1;    // expire_timeout ms: -1 the server decides, 0 never
 };
 
 class NotifyMonitor : public QObject {

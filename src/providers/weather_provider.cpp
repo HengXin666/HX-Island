@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QSaveFile>
@@ -32,7 +33,22 @@ QString fall(int code) { return code >= 71 && code <= 86 ? QStringLiteral("雪")
 } // namespace
 
 WeatherProvider::WeatherProvider(const Config &cfg, QObject *parent) : Provider(parent) {
+    const QJsonObject sec = cfg.section(id());
     m_city = cfg.string(id(), QStringLiteral("city")).trimmed();
+    const QJsonValue lat = sec.value(QLatin1String("lat")), lon = sec.value(QLatin1String("lon"));
+    const bool coords = lat.isDouble() && lon.isDouble() && qAbs(lat.toDouble()) <= 90 && qAbs(lon.toDouble()) <= 180 &&
+                        !(lat.toDouble() == 0 && lon.toDouble() == 0);
+    if (coords) {
+        m_where = Where::Coords;
+        m_lat = lat.toDouble();
+        m_lon = lon.toDouble();
+    } else if (!m_city.isEmpty()) {
+        m_where = Where::City;
+    } else if (cfg.boolean(id(), QStringLiteral("ip_locate"), false)) {
+        // opt-in only: behind a proxy or TUN the IP is the exit's, so this finds the exit's city (#69)
+        m_where = Where::Ip;
+    }
+    m_fahrenheit = cfg.string(id(), QStringLiteral("units")) == QLatin1String("fahrenheit");
     m_pill = cfg.boolean(id(), QStringLiteral("pill"), false);
     m_cacheFile = expandPath(cfg.string(id(), QStringLiteral("cache_file"), QStringLiteral("$XDG_CACHE_HOME/hx-island/weather.json")));
     m_forecastUrl = cfg.string(id(), QStringLiteral("forecast_url"), QStringLiteral("https://api.open-meteo.com/v1/forecast"));
@@ -53,14 +69,34 @@ WeatherProvider::WeatherProvider(const Config &cfg, QObject *parent) : Provider(
     loadCache();
 }
 
+QString WeatherProvider::placeKey() const {
+    switch (m_where) {
+    case Where::Coords:
+        return QString::number(m_lat, 'f', 4) + QLatin1Char(',') + QString::number(m_lon, 'f', 4);
+    case Where::City:
+        return m_city;
+    case Where::Ip:
+        return QStringLiteral("ip");
+    case Where::Unset:
+        break;
+    }
+    return {};
+}
+
 void WeatherProvider::setExpanded(bool expanded) {
-    if (expanded && m_phase == Phase::Idle && nowMs() >= m_nextAllowed)
+    // no place: nothing is sent, not even a lookup (the card asks the user to set a city)
+    if (expanded && m_where != Where::Unset && m_phase == Phase::Idle && nowMs() >= m_nextAllowed)
         start();
 }
 
 void WeatherProvider::start() {
     m_phase = Phase::Locating;
-    if (!m_city.isEmpty()) {
+    if (m_where == Where::Coords) {
+        if (!m_place || m_place->source != placeKey())
+            m_place = WeatherPlace{m_city, m_lat, m_lon, placeKey(), nowMs()};
+        return fetchForecast();
+    }
+    if (m_where == Where::City) {
         if (m_place && m_place->source == m_city)
             return fetchForecast();
         get(geocodeUrl(m_geocodeUrl, m_city), [this](bool ok, const QByteArray &body) {
@@ -100,7 +136,7 @@ void WeatherProvider::locate(const QStringList &urls) {
 
 void WeatherProvider::fetchForecast() {
     m_phase = Phase::Fetching;
-    get(forecastUrl(m_forecastUrl, *m_place), [this](bool ok, const QByteArray &body) {
+    get(forecastUrl(m_forecastUrl, *m_place, m_fahrenheit), [this](bool ok, const QByteArray &body) {
         QString why;
         auto f = parseForecast(body, &why);
         if (!f) {
@@ -144,6 +180,8 @@ void WeatherProvider::get(const QUrl &url, std::function<void(bool, const QByteA
 }
 
 void WeatherProvider::loadCache() {
+    if (m_where == Where::Unset)
+        return; // an old cache (an IP place from before #69) is not shown: the card asks for a city instead
     QFile f(m_cacheFile);
     if (!f.open(QIODevice::ReadOnly))
         return;
@@ -153,7 +191,8 @@ void WeatherProvider::loadCache() {
     m_place = c->place;
     m_forecast = parseForecast(c->forecast);
     m_fetchedAt = c->fetchedAt;
-    const bool samePlace = m_city.isEmpty() ? c->place.source == QLatin1String("ip") : c->place.source == m_city;
+    const bool samePlace = c->place.source == placeKey() && c->unit == (m_fahrenheit ? QStringLiteral("fahrenheit")
+                                                                                      : QStringLiteral("celsius"));
     // a cache for another place (the city changed) is shown until the first read, which may start at once
     m_nextAllowed = samePlace ? m_fetchedAt + m_minGapMs : 0;
     const qint64 now = nowMs();
@@ -166,7 +205,8 @@ void WeatherProvider::saveCache(const QByteArray &body) const {
     QSaveFile f(m_cacheFile);
     if (!f.open(QIODevice::WriteOnly))
         return;
-    f.write(weatherCacheJson({*m_place, body, m_fetchedAt}));
+    f.write(weatherCacheJson({*m_place, body, m_fetchedAt,
+                              m_fahrenheit ? QStringLiteral("fahrenheit") : QStringLiteral("celsius")}));
     f.commit();
 }
 
@@ -209,6 +249,21 @@ void WeatherProvider::activate(const QString &cardId, const QString &actionId) {
 
 QList<Card> WeatherProvider::cards() const {
     QList<Card> out;
+    if (m_where == Where::Unset) {
+        Card c;
+        c.id = kNowId;
+        c.provider = id();
+        c.kind = QStringLiteral("weather");
+        c.title = QStringLiteral("天气");
+        c.subtitle = QStringLiteral("未设置城市");
+        c.icon = QStringLiteral("map-pin");
+        c.urgency = 0;
+        c.detail = {{QStringLiteral("unset"), true}};
+        c.actions = {Action{QStringLiteral("settings:weather"), QStringLiteral("去设置"), QStringLiteral("map-pin"),
+                            QStringLiteral("primary")}};
+        out << c;
+        return out;
+    }
     if (m_forecast && m_place) {
         const WeatherNow &n = m_forecast->now;
         Card c;

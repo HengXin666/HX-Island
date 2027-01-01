@@ -72,13 +72,10 @@ void UPowerWatch::takeDaemon(const QVariantMap &p) {
 }
 
 void UPowerWatch::takeDisplay(const QVariantMap &p) {
-    const int before = m_percent;
     if (p.contains(QStringLiteral("IsPresent")) && !p.value(QStringLiteral("IsPresent")).toBool())
         m_percent = -1; // a desktop: no battery to speak of
     else if (p.contains(QStringLiteral("Percentage")))
         m_percent = qRound(p.value(QStringLiteral("Percentage")).toDouble());
-    if (m_percent != before)
-        emit percentChanged(m_percent);
     const auto it = p.find(QStringLiteral("WarningLevel"));
     if (it == p.end())
         return;

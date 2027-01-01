@@ -2,7 +2,7 @@
 # Builds dist/HX-Island-<version>-<arch>.AppImage, dist/hx-appimage-install.sh (HX-UI-Qt's) and dist/SHA256SUMS:
 # hx-island (Release, real hub) linked against
 # LayerShellQt 6.6 built from source for the bundled Qt (>= 6.10) (packaging/build-layershellqt.sh), Qt deployed by linuxdeploy +
-# linuxdeploy-plugin-qt (Quick, QuickControls2 Basic, DBus, Network, wayland/xcb/offscreen platforms), the wayland
+# linuxdeploy-plugin-qt (Quick, QuickControls2 Basic, DBus, Network, wayland/offscreen platforms; no xcb, the owner forbids X11), the wayland
 # shell integrations (xdg-shell and LayerShellQt's layer-shell) copied by hand, packed by appimagetool. The song bars
 # link libpipewire-0.3 from the host (never bundled: the client library must match the host's daemon and SPA plugins).
 # Tools are pinned and sha256-checked (same releases as HX-Hako's gui/packaging/build-appimage.sh).
@@ -13,6 +13,8 @@
 #   BUILD_DIR, DIST_DIR    default build/appimage and dist
 #   ISLAND_APPIMAGE_TOOLS  cache dir for the downloaded tools (default $BUILD_DIR/tools)
 #   QMAKE                  qmake of the Qt to deploy (default: $QT_ROOT_DIR/bin/qmake, qmake6 or qmake)
+#   FCITX5_QT_PREFIX       an install of the fcitx5-qt plugin built against that Qt (default: build it into
+#                          $BUILD_DIR/fcitx5-qt with packaging/build-fcitx5-qt.sh; ISLAND_NO_FCITX=1 skips it)
 #   LAYERSHELLQT_PREFIX    an install of LayerShellQt built against that Qt (default: build it into
 #                          $BUILD_DIR/layershellqt); ISLAND_SYSTEM_LAYERSHELLQT=1 uses whatever CMake finds
 #   ISLAND_APPDIR_ONLY=1   stop after the AppDir is deployed and checked (no appimagetool)
@@ -98,6 +100,42 @@ deploy_wayland_integrations() {
     done
 }
 
+# No X11 in the AppImage (the owner: 禁止用 X11): linuxdeploy-plugin-qt always deploys the xcb platform plugin with
+# QtGui, so it and everything only it needs are removed again. Wayland and offscreen stay
+strip_x11() {
+    local f
+    rm -f "${APPDIR}"/usr/plugins/platforms/libqxcb*.so
+    rm -rf "${APPDIR}/usr/plugins/xcbglintegrations"
+    # linuxdeploy copies each library's copyright into usr/share/doc/<package>
+    rm -rf "${APPDIR}"/usr/share/doc/libxcb* "${APPDIR}"/usr/share/doc/libx11* "${APPDIR}"/usr/share/doc/libxkbcommon-x11*
+    for f in "${APPDIR}"/usr/lib/libQt6XcbQpa.so* "${APPDIR}"/usr/lib/libxcb*.so* "${APPDIR}"/usr/lib/libX*.so* \
+        "${APPDIR}"/usr/lib/libxkbcommon-x11.so* "${APPDIR}"/usr/lib/libSM.so* "${APPDIR}"/usr/lib/libICE.so*; do
+        [[ -e "${f}" ]] && { echo "drop ${f#"${APPDIR}"/}"; rm -f "${f}"; }
+    done
+    return 0
+}
+
+# The settings window's input method: Qt's wayland plugin speaks text-input-v3 itself (hx-island asks for
+# QT_IM_MODULES="wayland;fcitx", src/ui/im_env.h); the fcitx5 plugin, built against the bundled Qt without X11, is
+# the fallback when the compositor offers no text-input. Optional: without it the wayland path still works
+deploy_fcitx() {
+    local prefix="$1" qtlibs="$2" plugin lib
+    plugin="$(find "${prefix}" -name libfcitx5platforminputcontextplugin.so -print -quit 2>/dev/null || true)"
+    if [[ -z "${plugin}" ]]; then
+        echo "warning: no fcitx5 plugin in ${prefix}: the AppImage relies on Wayland text-input only" >&2
+        return 0
+    fi
+    mkdir -p "${APPDIR}/usr/plugins/platforminputcontexts"
+    cp -L "${plugin}" "${APPDIR}/usr/plugins/platforminputcontexts/"
+    patchelf --set-rpath '$ORIGIN/../../lib' "${APPDIR}/usr/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so"
+    # it links QtWidgets (its candidate window), which the island itself does not
+    for lib in libQt6Widgets.so.6; do
+        [[ -e "${APPDIR}/usr/lib/${lib}" ]] && continue
+        cp -L "${qtlibs}/${lib}" "${APPDIR}/usr/lib/"
+        patchelf --set-rpath '$ORIGIN' "${APPDIR}/usr/lib/${lib}"
+    done
+}
+
 # The AppDir must be self-contained for Qt and LayerShellQt: every ELF resolves libQt6*/libLayerShellQt* inside it
 # (rpath, no LD_LIBRARY_PATH), and the plugins hx-island needs on Plasma Wayland are where qt.conf points
 verify_appdir() {
@@ -113,6 +151,16 @@ verify_appdir() {
     done
     compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null \
         || { echo "missing: usr/plugins/platforms/libqwayland*.so" >&2; missing=1; }
+    bad="$(find "${APPDIR}/usr/lib" "${APPDIR}/usr/plugins" \( -name 'libqxcb*' -o -name 'libQt6XcbQpa*' -o -name 'libxcb*' \
+        -o -name 'libX11*' -o -path '*xcbglintegrations*' \) -print)"
+    [[ -z "${bad}" ]] || { echo "X11 left in the AppDir:" >&2; echo "${bad}" >&2; missing=1; }
+    if [[ -e "${APPDIR}/usr/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so" ]]; then
+        echo "input method: wayland text-input, fcitx5 plugin as fallback"
+    elif [[ "${ISLAND_NO_FCITX:-0}" == 1 ]]; then
+        echo "input method: wayland text-input only (ISLAND_NO_FCITX=1)"
+    else
+        echo "missing: usr/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so" >&2; missing=1
+    fi
     bad="$(grep -cE '^(Plugins|Qml2Imports|QmlImports)' "${APPDIR}/usr/bin/qt.conf" || true)"
     [[ "${bad}" -ge 2 ]] || { echo "qt.conf does not name Plugins and QML imports:" >&2; cat "${APPDIR}/usr/bin/qt.conf" >&2; missing=1; }
     while IFS= read -r -d '' f; do
@@ -190,7 +238,7 @@ main() {
     log "linuxdeploy (Qt plugins, QML from qml/ and HX-UI-Qt)"
     local platforms="" hxui_src hxui_qml
     # Qt 6.10 merged wayland-egl and wayland-generic into libqwayland.so
-    for p in libqwayland.so libqwayland-egl.so libqwayland-generic.so libqxcb.so libqoffscreen.so; do
+    for p in libqwayland.so libqwayland-egl.so libqwayland-generic.so libqoffscreen.so; do
         [[ -f "${plugdir}/platforms/${p}" ]] && platforms="${platforms:+${platforms};}${p}"
     done
     hxui_src="${FETCHCONTENT_SOURCE_DIR_HXUIQT:-${BUILD_DIR}/qt/_deps/hxuiqt-src}"
@@ -214,6 +262,14 @@ main() {
             --plugin qt
     )
     deploy_wayland_integrations "${plugdir}" "${qt_libs}" "${lsq_plugin}"
+    strip_x11
+    if [[ "${ISLAND_NO_FCITX:-0}" != 1 ]]; then
+        local fcitx_prefix="${FCITX5_QT_PREFIX:-${BUILD_DIR}/fcitx5-qt}"
+        if [[ -z "$(find "${fcitx_prefix}" -name libfcitx5platforminputcontextplugin.so -print -quit 2>/dev/null)" ]]; then
+            QMAKE="${qmake}" ECM_PREFIX="${lsq_prefix}" "${HERE}/build-fcitx5-qt.sh" "${fcitx_prefix}"
+        fi
+        deploy_fcitx "${fcitx_prefix}" "${qt_libs}"
+    fi
     rm -f "${APPDIR}/hx-island.png" "${APPDIR}/.DirIcon"
     cp "${ROOT}/assets/hx-island.png" "${APPDIR}/hx-island.png"
     ln -s hx-island.png "${APPDIR}/.DirIcon"

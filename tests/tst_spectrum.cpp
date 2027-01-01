@@ -161,6 +161,98 @@ private slots:
         QVERIFY(b.bass > 0.7f);
         QVERIFY(t.bass < 0.1f);
     }
+
+    // 氛围光 (#v1): the fine bands are log-spaced, cover 40 Hz .. 16 kHz, never empty, never overlap
+    void fineEdgesAreLogSpacedAndStrictlyIncreasing() {
+        for (int rate : {44100, 48000, 96000}) {
+            const auto e = logBandEdges(rate, Spectrum::kSize, kFineBands, kFineLoHz, kFineHiHz);
+            QCOMPARE(int(e.size()), kFineBands + 1);
+            for (int b = 0; b < kFineBands; ++b)
+                QVERIFY2(e[b] < e[b + 1], qPrintable(QStringLiteral("rate %1 band %2").arg(rate).arg(b)));
+            QVERIFY(e.front() >= 1);
+            QVERIFY(e.back() <= Spectrum::kSize / 2);
+            const float binHz = float(rate) / Spectrum::kSize;
+            QVERIFY(e.back() * binHz > 12000.f); // reaches the air band
+            // log spacing: the top band is much wider than the bottom one
+            QVERIFY(e[kFineBands] - e[kFineBands - 1] > 4 * (e[1] - e[0]));
+        }
+        // more bands than bins still yields one bin per band
+        const auto tight = logBandEdges(8000, 64, 60, 40.f, 4000.f);
+        for (std::size_t b = 0; b + 1 < tight.size(); ++b)
+            QVERIFY(tight[b] < tight[b + 1]);
+        QVERIFY(tight.back() <= 32);
+    }
+
+    void toneLightsItsFineBand_data() {
+        QTest::addColumn<float>("hz");
+        QTest::newRow("60 Hz") << 60.f;
+        QTest::newRow("440 Hz") << 440.f;
+        QTest::newRow("2 kHz") << 2000.f;
+        QTest::newRow("9 kHz") << 9000.f;
+    }
+    void toneLightsItsFineBand() {
+        QFETCH(float, hz);
+        const int rate = 48000;
+        Spectrum s(rate);
+        Spectrum::Frame last;
+        const auto v = tone(hz, 0.5f, rate);
+        s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { last = f; });
+        const auto e = logBandEdges(rate, Spectrum::kSize, kFineBands, kFineLoHz, kFineHiHz);
+        const int bin = int(std::lround(hz * Spectrum::kSize / rate));
+        int expected = 0;
+        for (int b = 0; b < kFineBands; ++b)
+            if (bin >= e[b] && bin < e[b + 1])
+                expected = b;
+        const int peak = int(std::max_element(last.fine.begin(), last.fine.end()) - last.fine.begin());
+        QVERIFY2(std::abs(peak - expected) <= 1, qPrintable(QStringLiteral("peak %1 expected %2").arg(peak).arg(expected)));
+        QVERIFY(last.fine[peak] > 0.5f);
+    }
+
+    void silenceClearsFineBands() {
+        Spectrum s(48000);
+        Spectrum::Frame last;
+        const auto v = tone(300.f, 0.5f, 24000);
+        s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { last = f; });
+        const std::vector<float> quiet(48000 * 3, 0.f);
+        s.push(quiet.data(), quiet.size(), [&](const Spectrum::Frame &f) { last = f; });
+        for (float f : last.fine)
+            QCOMPARE(f, 0.f);
+        QVERIFY(!last.beat);
+    }
+
+    // a 120 BPM kick on a steady pad: about one beat per kick, none on the pad alone
+    void kicksBeatAndPadDoesNot() {
+        const int rate = 48000;
+        Spectrum s(rate);
+        int beats = 0;
+        std::vector<float> pad = tone(1000.f, 0.15f, rate * 4);
+        s.push(pad.data(), pad.size(), [&](const Spectrum::Frame &f) { beats += f.beat; });
+        QCOMPARE(beats, 0);
+        beats = 0;
+        std::vector<float> song = tone(1000.f, 0.15f, rate * 4);
+        for (int k = 0; k < 8; ++k) { // a 60 Hz kick every 0.5 s, 120 ms long, decaying
+            const int at = k * rate / 2;
+            for (int i = 0; i < rate * 12 / 100; ++i)
+                song[at + i] += 0.8f * std::exp(-float(i) / (rate * 0.04f))
+                                * std::sin(2.f * std::numbers::pi_v<float> * 60.f * float(i) / float(rate));
+        }
+        s.push(song.data(), song.size(), [&](const Spectrum::Frame &f) { beats += f.beat; });
+        QVERIFY2(beats >= 6 && beats <= 9, qPrintable(QString::number(beats)));
+    }
+
+    void beatDetectorHasRefractoryAndFloor() {
+        BeatDetector b(1000.f / 30.f);
+        int n = 0;
+        for (int i = 0; i < 30; ++i) // quiet bass: never
+            n += b.push(i % 2 ? 0.1f : 0.02f);
+        QCOMPARE(n, 0);
+        b.reset();
+        // a hit every frame for a second: at most one per refractory window
+        for (int i = 0; i < 30; ++i)
+            n += b.push(i % 2 ? 0.9f : 0.2f);
+        QVERIFY(n >= 1);
+        QVERIFY(n <= int(1000.f / BeatDetector::kRefractoryMs) + 1);
+    }
 };
 
 QTEST_GUILESS_MAIN(TstSpectrum)

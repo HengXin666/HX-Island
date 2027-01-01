@@ -1,0 +1,11 @@
+{"object":"list","data":[
+ {"provider":"workbuddy","name":"WorkBuddy","kind":"subscription","plan":"Free plan","user":"someone@example.com","windows":[],
+  "error":"WorkBuddy refused this account's sign-in (401). Sign in to it again in magpie: Providers → WorkBuddy → this account's Sign in again.",
+  "lastServedAt":"Sun 2026-12-27 5:44 PM (UTC+08:00)","pin":"workbuddy/aaaa"},
+ {"provider":"workbuddy-ai","name":"WorkBuddy AI","kind":"subscription","plan":"Free plan","user":"other@example.com",
+  "windows":[{"name":"Credits","used":40,"remaining":60,"display":"40 / 100","limit":100,"unit":"credits","aside":true,"resetsAt":"Sun 2027-01-31 11:59 PM (UTC+08:00)"},
+             {"name":"Total credits","used":20,"remaining":80,"display":"25 / 125","limit":125,"unit":"credits","resetsAt":"Sun 2027-01-31 11:59 PM (UTC+08:00)"}],
+  "asOf":"Wed 2026-12-30 1:30 AM (UTC+08:00)","readError":"proxyconnect tcp: dial tcp 127.0.0.1:2334: connect ECONNREFUSED",
+  "readAt":"Wed 2026-12-30 1:30 AM (UTC+08:00)","pin":"workbuddy-ai/bbbb"},
+ {"provider":"hx-api","name":"HX-Api-wb","icon":"file:relay.webp","windows":[],"balance":"$9513.40","readAt":"Sat 2026-11-07 3:25 PM (UTC+08:00)"}
+]}

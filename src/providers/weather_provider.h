@@ -1,5 +1,8 @@
 // weather provider: Open-Meteo's current weather and 7 days, read only when the island expands (at most every
-// 15 min, failures back off), cached on disk; a one-shot "rain soon" card from the cached hourly forecast
+// 15 min, failures back off), cached on disk; a one-shot "rain soon" card from the cached hourly forecast.
+// Where: lat / lon from config (the settings window's city search writes them with the city's name), else the
+// city geocoded, else by IP only when ip_locate is on. With none of these it sends nothing at all and its card says
+// 未设置城市 with an action that opens the settings window (hub action "settings:weather")
 #pragma once
 
 #include <QPointer>
@@ -29,6 +32,8 @@ public:
     // the earliest moment the next read may start (tests)
     qint64 nextAllowedAt() const { return m_nextAllowed; }
     bool busy() const { return m_phase != Phase::Idle; }
+    // no place configured and IP locating off: the provider makes no request (tests)
+    bool unset() const { return m_where == Where::Unset; }
     // when the rain card is due, 0 when none is armed (tests)
     qint64 rainDueAt() const { return m_rainTimer.isActive() ? m_rainDue : 0; }
 
@@ -37,6 +42,7 @@ signals:
 
 private:
     enum class Phase { Idle, Locating, Fetching };
+    enum class Where { Unset, Coords, City, Ip };
     struct RainAlert {
         RainSpell spell;
         bool shown = false;
@@ -51,8 +57,14 @@ private:
     void saveCache(const QByteArray &body) const;
     void armRain(qint64 now);
     void onRainTimer();
+    // the place this config means, as WeatherPlace::source: "lat,lon" (4 decimals), the city, "ip", or ""
+    QString placeKey() const;
 
+    Where m_where = Where::Unset;
     QString m_city;
+    double m_lat = 0;
+    double m_lon = 0;
+    bool m_fahrenheit = false;
     bool m_pill = false;
     QString m_cacheFile;
     QString m_forecastUrl;

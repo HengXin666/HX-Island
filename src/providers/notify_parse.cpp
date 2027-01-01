@@ -60,6 +60,130 @@ QString plainText(const QString &markup) {
     return s.simplified();
 }
 
+namespace {
+
+QString decodeEntities(QString s) {
+    s.replace(QLatin1String("&lt;"), QLatin1String("<"));
+    s.replace(QLatin1String("&gt;"), QLatin1String(">"));
+    s.replace(QLatin1String("&quot;"), QLatin1String("\""));
+    s.replace(QLatin1String("&apos;"), QLatin1String("'"));
+    s.replace(QLatin1String("&#39;"), QLatin1String("'"));
+    s.replace(QLatin1String("&nbsp;"), QLatin1String(" "));
+    s.replace(QLatin1String("&amp;"), QLatin1String("&"));
+    return s;
+}
+
+// escaped text with bare links turned into <a>, line breaks as <br>
+QString textRun(const QString &raw, bool inLink) {
+    static const QRegularExpression url(QStringLiteral("https?://[^\\s<>\"']+[^\\s<>\"'.,;:!?)\\]}，。！？）]"));
+    QString out;
+    qsizetype at = 0;
+    if (!inLink) {
+        for (auto it = url.globalMatch(raw); it.hasNext();) {
+            const auto m = it.next();
+            out += raw.mid(at, m.capturedStart() - at).toHtmlEscaped();
+            const QString link = m.captured().toHtmlEscaped();
+            out += QStringLiteral("<a href=\"%1\">%1</a>").arg(link);
+            at = m.capturedEnd();
+        }
+    }
+    out += raw.mid(at).toHtmlEscaped();
+    out.replace(QLatin1String("\r\n"), QLatin1String("<br>"));
+    out.replace(QLatin1Char('\n'), QLatin1String("<br>"));
+    return out;
+}
+
+} // namespace
+
+QString safeRichText(const QString &input, const QString &code) {
+    static const QRegularExpression tag(QStringLiteral("<(/?)([A-Za-z][A-Za-z0-9]*)([^<>]*)>"));
+    static const QRegularExpression href(QStringLiteral("href\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))"),
+                                         QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression hidden(QStringLiteral("<(script|style)\\b[^>]*>.*?</\\1\\s*>"),
+                                           QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+    QString markup = input;
+    markup.remove(hidden); // what a browser would not show is not text either
+    QString out;
+    QStringList open; // b i u a, innermost last
+    qsizetype at = 0;
+    const auto text = [&](const QString &raw) {
+        QString t = decodeEntities(raw);
+        if (!code.isEmpty())
+            t = maskIn(t, code);
+        out += textRun(t, open.contains(QLatin1String("a")));
+    };
+    for (auto it = tag.globalMatch(markup); it.hasNext();) {
+        const auto m = it.next();
+        text(markup.mid(at, m.capturedStart() - at));
+        at = m.capturedEnd();
+        const bool closing = !m.captured(1).isEmpty();
+        const QString name = m.captured(2).toLower();
+        if (name == QLatin1String("br")) {
+            out += QLatin1String("<br>");
+        } else if (name == QLatin1String("b") || name == QLatin1String("i") || name == QLatin1String("u") ||
+                   name == QLatin1String("a")) {
+            if (closing) {
+                const qsizetype idx = open.lastIndexOf(name);
+                if (idx < 0)
+                    continue;
+                while (open.size() > idx)
+                    out += QStringLiteral("</%1>").arg(open.takeLast());
+            } else if (name == QLatin1String("a")) {
+                const auto h = href.match(m.captured(3));
+                QString link = h.hasMatch() ? decodeEntities(h.captured(1) + h.captured(2) + h.captured(3)).trimmed() : QString();
+                const QString lower = link.toLower();
+                if (open.contains(name) || !(lower.startsWith(QLatin1String("http://")) || lower.startsWith(QLatin1String("https://")) ||
+                                             lower.startsWith(QLatin1String("mailto:"))))
+                    continue; // no link: its text stays plain
+                out += QStringLiteral("<a href=\"%1\">").arg(link.toHtmlEscaped());
+                open.append(name);
+            } else if (!open.contains(name)) {
+                out += QStringLiteral("<%1>").arg(name);
+                open.append(name);
+            }
+        }
+        // every other tag (img, span, script, style ...) is dropped; its text stays as text
+    }
+    text(markup.mid(at));
+    while (!open.isEmpty())
+        out += QStringLiteral("</%1>").arg(open.takeLast());
+    return out;
+}
+
+int bannerTimeout(int expireTimeout, int urgency, int lingerMs, qsizetype textLength) {
+    if (urgency >= 2 || expireTimeout == 0)
+        return 0;
+    if (expireTimeout > 0)
+        return expireTimeout;
+    return int(std::min<qint64>(20'000, lingerMs + 60 * qint64(textLength)));
+}
+
+Card bannerCard(const Banner &b, int queued) {
+    Card c;
+    c.id = QStringLiteral("notify/banner");
+    c.provider = QStringLiteral("notify");
+    c.kind = QStringLiteral("banner");
+    c.title = b.notice.appName;
+    c.subtitle = b.notice.summary;
+    c.value = b.notice.body;
+    c.icon = b.notice.icon;
+    c.app = b.notice.desktopEntry;
+    c.urgency = 1; // never the reminder surface (urgency 3) or a pill activity: the banner is its own state
+    c.active = true;
+    c.updatedAt = b.notice.at;
+    for (const auto &[key, label] : b.actions)
+        c.actions.append(Action{QStringLiteral("act:") + key, label, {}, QStringLiteral("plain")});
+    c.detail = {{QStringLiteral("id"), qlonglong(b.notice.id)},
+                {QStringLiteral("rich"), b.rich},
+                {QStringLiteral("image"), b.image},
+                {QStringLiteral("timeoutMs"), b.timeoutMs},
+                {QStringLiteral("critical"), b.urgency >= 2},
+                {QStringLiteral("hasDefault"), b.hasDefault},
+                {QStringLiteral("queued"), queued},
+                {QStringLiteral("at"), b.notice.at}};
+    return c;
+}
+
 std::optional<Otp> findOtp(const QString &summary, const QString &body) {
     const QString text = plainText(summary) + QLatin1Char('\n') + plainText(body);
     QList<std::pair<qsizetype, qsizetype>> keys;
@@ -215,6 +339,7 @@ std::optional<Card> inboxCard(const NoticeBook &book, bool showBody, int rows) {
             list.append(QVariantMap{{QStringLiteral("id"), n.id},
                                     {QStringLiteral("summary"), n.summary},
                                     {QStringLiteral("body"), showBody ? n.body : QString()},
+                                    {QStringLiteral("rich"), showBody ? n.rich : QString()},
                                     {QStringLiteral("at"), n.at}});
         c.items.append(QVariantMap{{QStringLiteral("app"), g.app},
                                    {QStringLiteral("name"), g.appName},

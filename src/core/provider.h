@@ -3,7 +3,9 @@
 
 #include <QList>
 #include <QObject>
+#include <QProcessEnvironment>
 #include <QString>
+#include <QUrl>
 
 #include "card.h"
 
@@ -33,5 +35,26 @@ signals:
 
 // Splits command like a shell (quotes honoured), expands a leading ~ and starts it detached
 bool launchDetached(const QString &command);
+
+// The environment the island was started with, before main() set anything for itself (QSG_RENDER_LOOP,
+// QT_QUICK_CONTROLS_STYLE, QT_QPA_PLATFORM, QT_IM_MODULE(S)). Every process the island starts gets this one, so
+// apps opened from it come up with the user's own style, render loop, platform and input method (#117).
+// captureLaunchEnvironment() runs first thing in main(); before it, the current environment is used.
+void captureLaunchEnvironment();
+void captureLaunchEnvironment(const QProcessEnvironment &env); // tests
+QProcessEnvironment launchEnvironment();
+// QProcess::startDetached(program, args) with launchEnvironment()
+bool startDetachedClean(const QString &program, const QStringList &args);
+
+// Qt.openUrlExternally / QDesktopServices::openUrl start xdg-open with the island's own environment: route
+// http(s), file and mailto through xdg-open with launchEnvironment() instead
+class CleanUrlOpener : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    static void install(QObject *owner);
+public slots:
+    void open(const QUrl &url);
+};
 
 } // namespace island

@@ -8,6 +8,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
+
+#include "../core/provider.h"
 #include <QSaveFile>
 
 #include "caldav_client.h"
@@ -51,7 +53,7 @@ int minutesOf(const QString &hhmm, int fallback) {
 
 AgendaProvider::AgendaProvider(const Config &cfg, QObject *parent, Clock clock)
     : Provider(parent), m_clock(clock ? std::move(clock) : Clock(&nowMs)), m_engine(QStringLiteral("agenda/remind/"), this),
-      m_open([](const QString &url) { QProcess::startDetached(QStringLiteral("xdg-open"), {url}); }) {
+      m_open([](const QString &url) { startDetachedClean(QStringLiteral("xdg-open"), {url}); }) {
     const QString me = id();
     m_todosFile = expandPath(cfg.string(me, QStringLiteral("todos_file"), QStringLiteral("$XDG_CONFIG_HOME/hx-island/todos.json")));
     m_stateFile = expandPath(cfg.string(me, QStringLiteral("state_file"), QStringLiteral("$XDG_STATE_HOME/hx-island/agenda.json")));

@@ -2,6 +2,8 @@
 #include <QTest>
 
 #include "providers/notify_parse.h"
+#include "providers/notify_server.h"
+#include "providers/notify_provider.h"
 
 using island::findOtp;
 using island::Notice;
@@ -27,6 +29,49 @@ class TstNotify : public QObject {
     Q_OBJECT
 
 private slots:
+    // the desktop-entry hint comes from any sender: no path out of the applications dirs, no quote (#117)
+    void desktopEntryIsAnIdOnly() {
+        for (const char *bad : {"../../../tmp/evil", "a/b", "..evil", "x\"y", "", ".hidden", "a b"})
+            QCOMPARE(island::desktopLaunchCommand(QString::fromUtf8(bad)), QString());
+    }
+    // takeover: persistent notifications nobody closes (timeout 0, no banner) do not pile up in the open set (#117)
+    void serverOpenSetIsCapped() {
+        island::NotifyServer server(QDBusConnection(QStringLiteral("none")));
+        QList<QPair<uint, uint>> closed;
+        connect(&server, &island::NotifyServer::NotificationClosed, this, [&](uint id, uint reason) { closed.append({id, reason}); });
+        uint last = 0;
+        for (int i = 0; i < island::NotifyServer::kMaxOpen + 44; ++i)
+            last = server.Notify(QStringLiteral("app"), 0, QString(), QStringLiteral("s"), QString(), {}, {}, 0);
+        QCOMPARE(server.openCount(), island::NotifyServer::kMaxOpen);
+        QVERIFY(server.isOpen(last));
+        QVERIFY(!server.isOpen(1));
+        QCOMPARE(closed.size(), 44);
+        QCOMPARE(closed.first(), qMakePair(1u, 1u));
+        server.close(last, 2);
+        QVERIFY(!server.isOpen(last));
+        QCOMPARE(server.openCount(), island::NotifyServer::kMaxOpen - 1);
+    }
+    void safeRichTextKeepsOnlySafeMarkup() {
+        using island::safeRichText;
+        QCOMPARE(safeRichText("a <b>b</b> <i>i"), QString("a <b>b</b> <i>i</i>"));
+        QCOMPARE(safeRichText("<a href=\"https://x.org/?a=1&amp;b=2\">看</a>"), QString("<a href=\"https://x.org/?a=1&amp;b=2\">看</a>"));
+        QCOMPARE(safeRichText("<a href=\"javascript:alert(1)\">x</a>"), QString("x"));
+        QCOMPARE(safeRichText("<img src=\"file:///etc/passwd\"/>hi<script>x</script>"), QString("hi"));
+        QCOMPARE(safeRichText("1 < 2 & 3"), QString("1 &lt; 2 &amp; 3"));
+        QCOMPARE(safeRichText("line1\nline2"), QString("line1<br>line2"));
+        QCOMPARE(safeRichText("见 https://github.com/HengXin666。"),
+                 QString("见 <a href=\"https://github.com/HengXin666\">https://github.com/HengXin666</a>。"));
+        QCOMPARE(safeRichText("<span style=\"color:red\">&lt;b&gt;</span>"), QString("&lt;b&gt;"));
+        QCOMPARE(safeRichText("验证码 482910", "482910"), QString("验证码 4****0"));
+    }
+    void bannerTimeouts() {
+        QCOMPARE(island::bannerTimeout(5000, 1, 6000, 10), 5000); // the app's own
+        QCOMPARE(island::bannerTimeout(0, 1, 6000, 10), 0);       // never expires
+        QCOMPARE(island::bannerTimeout(-1, 2, 6000, 10), 0);      // critical stays
+        QCOMPARE(island::bannerTimeout(-1, 1, 6000, 10), 6600);   // the server's, stretched by the text
+        QCOMPARE(island::bannerTimeout(-1, 1, 6000, 5000), 20000);
+    }
+
     void codes_data() {
         QTest::addColumn<QString>("summary");
         QTest::addColumn<QString>("body");

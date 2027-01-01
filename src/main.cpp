@@ -15,18 +15,24 @@
 #include "ui/audio_levels.h"
 #include "ui/fixture_hub.h"
 #include "ui/glow_provider.h"
+#include "ui/im_env.h"
 #include "ui/island_config.h"
 #include "ui/layer_shell.h"
+#include "ui/edge_light_window.h"
 #include "ui/memory_report.h"
 #include "ui/page_focus.h"
+#include "ui/page_registry.h"
 #include "ui/reminder_controller.h"
 #include "ui/screen_manager.h"
 #include "ui/shooter.h"
 
 #ifdef ISLAND_REAL_HUB
 #include "core/bootstrap.h"
+#include "core/provider.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
+#include "ui/settings_controller.h"
+#include "ui/settings_window.h"
 #include "ui/swap_check.h"
 #include "ui/todo_cli.h"
 #include "ui/tray_cli.h"
@@ -40,9 +46,8 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QQmlContext>
 #include <QQmlEngine>
-#include <QStandardPaths>
-#include <QUrl>
 #include <QQuickItem>
 #include <QQuickView>
 #include <QTimer>
@@ -68,6 +73,10 @@ void setupEnvironment(const IslandConfig &cfg, bool shooting) {
     // HX-UI-Qt imports QtQuick.Controls.Basic itself; Basic loads no style images or fonts
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
+    // 岛仔 sizes its text in px (theme.rs); QML writes px as pointSize * 0.75, which only holds at 96 logical dpi, so pin
+    // the font dpi: a forced font DPI in KDE (forceFontDPI) no longer shifts the island's type (#118)
+    if (qEnvironmentVariableIsEmpty("QT_FONT_DPI"))
+        qputenv("QT_FONT_DPI", "96");
     if (shooting)
         qputenv("HXUI_REDUCED_MOTION", "1"); // every Behavior lands on its end state at once
 }
@@ -111,11 +120,7 @@ QVariantMap settingsOf(const IslandConfig &cfg) {
             {QStringLiteral("pillTop"), cfg.pillTop(ScreenManager::kPillHeight)},
             {QStringLiteral("inPanel"), cfg.inPanel},
             {QStringLiteral("hoverHoldMs"), cfg.hoverHoldMs},
-            {QStringLiteral("frameLog"), qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0},
-            // the top bar's gear opens the island's config folder (config.json, hx-island.conf)
-            {QStringLiteral("configUrl"),
-             QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-                                 + QStringLiteral("/hx-island")).toString()}};
+            {QStringLiteral("frameLog"), qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0}};
 }
 
 // The tray drawer's model: fixtures/tray.json with --fixtures, else the session bus host; null when [tray] is off
@@ -139,6 +144,17 @@ QObject *makeTray(QQmlEngine &engine, const IslandConfig &cfg, const AppOptions 
     return nullptr;
 #endif
 }
+
+#ifdef ISLAND_REAL_HUB
+// --fixtures runs never touch the user's config: the settings window edits a temp copy of fixtures/settings-config.json
+QString fixtureConfig(const QString &fixturesDir) {
+    const QString tmp = QDir::temp().filePath(QStringLiteral("hx-island-fixture-config.json"));
+    QFile::remove(tmp);
+    QFile::copy(QDir(fixturesDir).filePath(QStringLiteral("settings-config.json")), tmp);
+    QFile::setPermissions(tmp, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return tmp;
+}
+#endif
 
 int runShots(QGuiApplication &app, QQmlEngine &engine, const QVariantMap &props, const AppOptions &opt) {
     auto *view = new QQuickView(&engine, nullptr);
@@ -168,6 +184,8 @@ int main(int argc, char *argv[]) {
     // freed pages (several MB on the real machine after a few expands)
     mallopt(M_ARENA_MAX, 1);
 #endif
+    // before anything below exports island-only variables: children get the user's own environment (#117)
+    captureLaunchEnvironment();
 #ifdef ISLAND_REAL_HUB
     if (argc > 1 && qstrcmp(argv[1], "tray") == 0)
         return runTrayCli(argc, argv);
@@ -185,8 +203,15 @@ int main(int argc, char *argv[]) {
     for (int i = 1; i < argc; ++i)
         shooting = shooting || qstrcmp(argv[i], "--screenshot-all") == 0;
     setupEnvironment(cfg, shooting);
+    // text fields (settings window) get the compositor's input method over Wayland text-input, never X11
+    const ImEnvDecision ime = applyImEnvironment();
 
     QGuiApplication app(argc, argv);
+    // the platform is chosen (the IM list stays, Qt re-reads it when the compositor re-announces text-input);
+    // commands the island starts get the environment captured at the top of main(), not these values
+    for (const auto &[name, value] : ime.set)
+        if (name == "QT_QPA_PLATFORM")
+            qunsetenv(name.constData());
     QGuiApplication::setApplicationName(QStringLiteral("hx-island"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("HX-Island"));
     QGuiApplication::setApplicationVersion(QStringLiteral(HX_ISLAND_VERSION));
@@ -195,6 +220,7 @@ int main(int argc, char *argv[]) {
     // QIcon(file) reads the PNG only when something asks for a pixmap (a task switcher, a portal dialog)
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/IslandUi/assets/hx-island.png")));
     QGuiApplication::setQuitOnLastWindowClosed(false);
+    CleanUrlOpener::install(&app);
     const AppOptions opt = parseOptions(app.arguments());
 #ifdef ISLAND_REAL_HUB
     if (opt.fixtures.isEmpty() && !opt.shooting())
@@ -205,19 +231,72 @@ int main(int argc, char *argv[]) {
         disableLayerShell();
 
     hxui::init(app);
+#ifdef ISLAND_REAL_HUB
+    if (opt.settings && opt.fixtures.isEmpty() && opt.settingsShots.isEmpty()) {
+        switch (askRunningIslandToOpenSettings(opt.settingsSection)) {
+        case SettingsAsk::Opened:
+            return 0;
+        case SettingsAsk::Refused:
+            std::fprintf(stderr, "hx-island: 正在运行的岛没有接受打开设置 (旧版本?), 重启岛后再试\n");
+            return 1;
+        case SettingsAsk::NoIsland:
+            break; // start the island with the window open
+        }
+    }
+#endif
     QQmlEngine engine;
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
     engine.addImageProvider(QStringLiteral("glow"), new GlowProvider);
     applyTheme(engine, cfg, opt.theme);
+#ifdef ISLAND_REAL_HUB
+    if (!opt.settingsShots.isEmpty()) {
+        SettingsWindow shots(&engine, fixtureConfig(opt.fixtures.isEmpty() ? QStringLiteral("fixtures") : opt.fixtures));
+        return shots.shoot(opt.settingsShots) ? 2 : 0;
+    }
+#endif
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);
+    // the pages the island shows: on (页面管理) and with content, live from the hub (page_registry.h). One list for
+    // the pager, the page dots and settings, so a context property every window of this engine sees
+    auto *pageRegistry = new PageRegistry(&engine);
+    pageRegistry->setHub(hub);
+    engine.rootContext()->setContextProperty(QStringLiteral("PageRegistry"), pageRegistry);
+#ifdef ISLAND_REAL_HUB
+    // the settings window: the weather card's 去设置, the tray drawer's 设置…, hx-island --settings (also from a
+    // second process, over D-Bus); config.json changes (the window's writes, hand edits) apply live
+    SettingsWindow *settingsWindow = nullptr;
+    if (!opt.shooting()) {
+        const QString configPath = fixtures ? fixtureConfig(opt.fixtures) : Config::defaultPath();
+        settingsWindow = new SettingsWindow(&engine, configPath, &app);
+        if (!fixtures)
+            (new SettingsService(settingsWindow))->exportOnBus();
+        const auto open = [settingsWindow](const QString &section) { settingsWindow->open(section); };
+        if (fixtures) {
+            QObject::connect(fixtures, &FixtureHub::settingsRequested, settingsWindow, open);
+        } else if (auto *real = qobject_cast<ProviderHub *>(hub)) {
+            QObject::connect(real, &ProviderHub::settingsRequested, settingsWindow, open);
+            auto *watcher = new ConfigWatcher(Config::load(configPath), configPath, &app);
+            QObject::connect(watcher, &ConfigWatcher::changed, real,
+                             [real](const Config &next, const Config &previous) { applyConfig(real, next, previous); });
+        }
+        if (opt.settings)
+            QTimer::singleShot(0, settingsWindow, [settingsWindow, section = opt.settingsSection] { settingsWindow->open(section); });
+    }
+#endif
     QObject *tray = makeTray(engine, cfg, opt);
     // screenshots never read or write the user's pin
     const QString pagerFile = opt.shooting() ? QDir::temp().filePath(QStringLiteral("hx-island-shots-pager.conf")) : QString();
     if (!pagerFile.isEmpty())
         QFile::remove(pagerFile);
     auto *pager = new PageFocus(pagerFile, &engine);
+#ifdef ISLAND_REAL_HUB
+    if (settingsWindow) // 打开 on a feature card in the settings window: the island shows that page when it opens
+        QObject::connect(settingsWindow->controller(), &SettingsController::pageRequested, pager,
+                         [pager](const QString &key) { pager->choose(QStringLiteral("dz:") + key); });
+#endif
+    // the music ambient light's strips on the screen edges (#v1): layer-shell surfaces, Wayland only
+    qmlRegisterType<EdgeLightWindow>("HxIsland.Ambient", 1, 0, "EdgeLightWindow");
     auto *palette = new ArtPalette(&engine);
     auto *audio = new AudioLevels(&engine);
     QVariantMap props{{QStringLiteral("hub"), QVariant::fromValue(hub)},
@@ -232,6 +311,10 @@ int main(int argc, char *argv[]) {
         return runShots(app, engine, props, opt);
     }
 
+#ifdef ISLAND_REAL_HUB
+    // the settings window's values, read live by the island (音乐 > 氛围光: music.ambient.*)
+    props.insert(QStringLiteral("prefs"), QVariant::fromValue<QObject *>(settingsWindow ? settingsWindow->controller() : nullptr));
+#endif
     ReminderController reminder(hub);
     props.insert(QStringLiteral("controller"), QVariant::fromValue<QObject *>(&reminder));
     ScreenManager screens(&engine, props, &reminder, cfg);

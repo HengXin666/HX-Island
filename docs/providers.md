@@ -21,7 +21,7 @@
 | notify | `notify/inbox` notify (按应用的未读), `notify/otp` otp (验证码) | 监视连接上的 Notify 调用, 通知服务的回复与 NotificationClosed / ActionInvoked; 通知服务换主人 (NameOwnerChanged); 验证码卡的单次隐藏定时器 | - |
 | shelf | `shelf/files` shelf (有文件时才有) | 无 (只在拖入, 点按时动) | 展开时查一次每个文件还在不在 |
 | clip | `clip/history` clip (Klipper 在或有固定时) | Klipper `clipboardHistoryUpdated` 只置脏标记; 服务出现 / 消失 (NameOwnerChanged) | 展开时若脏就读一次 `getClipboardHistoryMenu` |
-| aiquota | `aiquota/all` quota (Claude Code / Codex / DeepSeek 额度) | statusline 文件与 Codex sessions 目录的 inotify (1.5 s 合并); 下一个重置时刻的单次定时器 | DeepSeek 配了 key 文件时查一次余额 (两次至少隔 60 s) |
+| aiquota | `aiquota/all` quota (Claude Code / Codex / DeepSeek / 喜鹊账号 / CC Switch 与中转 额度) | statusline 文件与 Codex sessions 目录的 inotify (1.5 s 合并); 下一个重置时刻的单次定时器; 本机来源只在启动时问一次, 没有后台定时器 | DeepSeek 配了 key 文件时查一次余额, 本机来源重问一次 (两次至少隔 60 s) |
 | osd | `osd/notice` osd (系统提示, 最新一条) | pactl subscribe 的输出行, ScreenBrightness / fcitx CurrentIM / UPower / BlueZ 信号, evdev LED 事件; 卡片的单次定时器 (1.5 s, 电源与蓝牙 3 s); pactl 退出后的单次重启 (2 s 翻倍到 5 min), 插键盘后的单次重扫 | - |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
@@ -79,7 +79,7 @@
 ## top
 
 - 只在展开时跑, 两次至少隔 10 s. CPU 取 `/proc/stat` 两次求差, 内存读 `/proc/meminfo`
-- 问题数只在有原生 `hx-top` 命令 (配置的 `top.command` 或 PATH) 时取: 跑 `--json problems --sample-ms 1000`, 它的 1 s 采样窗口就是 CPU 窗口. 不回退到 AppImage: 每次展开冷启动整个 AppImage 要几百 MB, 不值; 没有命令时窗口 500 ms, 卡片不显示问题数
+- 问题数: 跑 `hx-top --json problems --sample-ms 1000` (配置的 `top.command`, 否则 PATH 上的 `hx-top`, 否则最新的 `~/Apps/HX-Top*.AppImage`: 同一个二进制, `--json` 不要显示器), 它的 1 s 采样窗口就是 CPU 窗口; 用 AppImage 时两次至少隔 60 s (每次要挂载镜像). 都没有时窗口 500 ms, 卡片不显示问题数
 - 有问题 urgency 1; 打开最新的 HX-Top AppImage
 
 ## dbus
@@ -100,13 +100,15 @@
 
 ## weather
 
-- 地点: `city` 写了就用 Open-Meteo 地理编码 (`language=zh`, 中文城市名可以) 取第一条; 没写按 IP 定位, 先 `ipwho.is` 再 `free.freeipapi.com`, IP 地点 6 h 内不再查. 走普通的 Qt 网络 (系统代理 / TUN 照常生效), 所以开着 hx-pxy TUN 时 IP 定位得到的是出口所在地, 这时写 `city`
+- 地点, 按顺序: `lat` / `lon` 写了就直接用 (设置窗口搜城市选中后写 `city` 显示名 + `lat` / `lon`, 不再地理编码); 只写了 `city` 就用 Open-Meteo 地理编码 (`language=zh`, 中文城市名可以) 取第一条; 都没写时只有 `ip_locate: true` 才按 IP 定位 (先 `ipwho.is` 再 `free.freeipapi.com`, IP 地点 6 h 内不再查). IP 定位默认关 (#69): 走普通的 Qt 网络 (系统代理 / TUN 照常生效), 开着代理时得到的是出口所在地, 而且每次都向第三方发一个定位请求
+- 没设地点 (没有 `lat` / `lon`, `city` 空, `ip_locate` 关): 不发任何请求 (地理编码, 定位, 预报都不发), 也不显示旧的 IP 缓存; 卡片 `weather/now` 的 `detail` 只有 `unset: true`, subtitle「未设置城市」, 动作 `settings:weather`「去设置」. 天气页显示「未设置城市」和「去设置」; 这个动作不进 provider, hub 发 `settingsRequested("weather")`, 岛打开设置窗口的「天气」
+- 单位 `units`: `celsius` (默认) 或 `fahrenheit` (预报请求加 `temperature_unit=fahrenheit`); 缓存记着单位, 换了单位等同换了地点
 - 预报: 一次 `GET /v1/forecast` (`timeformat=unixtime`, `timezone=auto`): current 温度, 体感, 湿度, 风速风向, WMO 天气码, 是否白天; daily 七天的最高最低, 天气码, 最大降水概率, 日出日落; hourly 未来 24 h 的降水概率, 降水量, 天气码
 - 只在展开时读 (与 top 一样, 启动时不读); 两次至少隔 `min_gap_ms` (15 min); 失败 (断网, 超时 10 s, Open-Meteo 的 `{"error": true}` 如每日限额) 后间隔按 15, 30, 60 min 翻倍, 最多 2 h; 成功清零
-- 缓存 `$XDG_CACHE_HOME/hx-island/weather.json`: 地点和 Open-Meteo 原样的回复, 带读取时刻; 启动时只读缓存出卡 (不联网), 页面写「几点更新」, 上次读失败时标出来. 换了 `city` 时旧缓存照显示, 第一次展开马上重读
+- 缓存 `$XDG_CACHE_HOME/hx-island/weather.json`: 地点, 单位和 Open-Meteo 原样的回复, 带读取时刻; 启动时只读缓存出卡 (不联网), 页面写「几点更新」, 上次读失败时标出来. 换了 `city` / `lat` / `lon` / `units` 时旧缓存照显示, 第一次展开马上重读
 - 卡片 `weather/now`: kind `weather`, urgency 0 (只在展开里), value 温度, icon 天气图标 (HX-UI-Qt 的 Lucide 天气图标), `detail` 见 contract.md
 - 下雨提醒 `weather/rain`: 每次读到预报 (以及启动时 3 h 内的缓存) 在逐小时预报里找 12 h 内第一个降水概率 >= `rain_threshold` (50 %) 且有雨雪的小时; 现在已经在下就不提醒. 只挂一个单次定时器, 在开始前 `rain_lead_min` (60 min) 出卡 (已经不到 60 min 就马上出), 雨开始一小时后同一个定时器收卡. kind reminder, active, urgency 1: 收起的岛显示伞和「14:00 前后有雨」, 不自动展开, 不出声; 「知道了」关掉, 同一场雨之后不再提醒
-- `pill: true`: 提示小黑丸 (和 `alwaysShowPill` 的空闲小黑丸) 在时间旁显示天气图标和温度, 用的是缓存里的值, 不为它联网
+- `pill: true`: 提示小黑丸  在时间旁显示天气图标和温度, 用的是缓存里的值, 不为它联网
 
 ## notify
 
@@ -117,6 +119,12 @@
 - 卡片 `notify/inbox` (kind notify, urgency 1): 最新那个应用的图标和名字, value 是总未读, `items` 是每个应用 `{app, name, icon, unread, rows}`, rows 是最近 3 条 `{id, summary, body, at}`; body 默认为空 (`show_body: true` 才给), 验证码在 summary / body 里一律打码 (`4****0`); `detail.bodyHidden` 为真时页头写「正文已隐藏」
 - 点一个应用: 它最新一条带 `default` 动作的通知走 Plasma 的 `org.kde.NotificationManager.InvokeAction(id, "default")` (应用自己打开对应会话); 没有这个动作或不是 Plasma 时按 desktop entry 启动 (`kioclient exec` / `gio launch` / `gtk-launch`, 单实例应用会把已有窗口叫出来); 之后这个应用记为已读. Wayland 下应用拿不到激活令牌时 KWin 可能只让任务栏闪一下
 - 验证码: summary + body 里离关键字 (验证码 校验码 动态码 确认码 code OTP passcode PIN ...) 40 个字以内的 4 到 8 位数字, 或带数字的大写字母数字串; 价格, 日期里的年份, 时间, 手机号不算. 出 `notify/otp` (kind otp, urgency 2, value 是完整的码), 动作 `copy` (复制) 和 `dismiss`; `otp_hide_s` 秒 (默认 60, 可设 30 / 300) 后自己消失, `detail.hideSec` 带上这个秒数, 页面从 updatedAt 倒数「N 秒后隐藏」 (只在页面在屏上时每秒走一次). 复制: 岛进程里用 QClipboard (点击刚发生, Wayland 允许设剪贴板), 带 `x-kde-passwordManagerHint: secret` 不进 Klipper 历史; 没有 GUI 时走 Klipper `setClipboardContents`
+- 横幅 `notify/banner` (kind banner, 不是页面也不是收起的活动, 是岛的一个状态): 每条通知都从刘海往下长出来 (同一条轮廓和肩膀, 岛仔 notice 宽 334, 展开后 419), 显示应用图标和名字, summary, **完整正文** (`detail.rich`: `safeRichText` 把标记转成安全的 StyledText, 只留 b i u br 和 http/https/mailto 链接, 其余标签丢掉只留文字, script/style 连内容一起丢, 裸链接自动可点; 验证码照样打码), 图片 (`image-data` 转成 256 px 以内的 PNG data URL, 或 `image-path`), 以及通知自带的动作 (`act:<key>`, 有 `default` 时多一个「打开」)
+- 横幅时长: 应用给了 expire_timeout 就用它; 0 或紧急 (urgency 2) 一直留着直到点掉; 否则 `banner_s` (默认 6 秒) 加每字 60 ms, 最多 20 秒. 指针停在上面或点开时暂停倒计时, 页面倒数到 0 发 `expire:<id>`. 点横幅展开全文 (超过 260 px 在里面滚动)
+- 动作回到应用: 镜像模式 (Plasma 是通知服务) 走 `org.kde.NotificationManager.InvokeAction(id, key)`, Plasma 再发 ActionInvoked 给应用; 接管模式由岛自己发 `ActionInvoked` 和 `NotificationClosed(id, 2)`. 「关闭」只在岛上收起 (镜像模式下不去关 Plasma 的弹窗)
+- 勿扰: Plasma 的 `Inhibited` 属性 (只读, 听 PropertiesChanged) 或 `dnd: true` 时只有紧急通知出横幅, 其余只进消息页. 新通知直接顶掉旧横幅 (旧的在消息页里), 紧急横幅在前时新的排队, 数量显示为 +N
+- 接管系统通知 (`takeover: true`, 默认关): 只在 `org.freedesktop.Notifications` 没人占时 (DontQueue, DontAllowReplacement) 注册成通知服务, 不排队不抢; Plasma 在跑时岛仍是镜像, 两边都会弹. 要只看岛上的, 先在 Plasma 里关掉通知弹窗 (或不让它占这个名字), 岛不改 Plasma 的任何设置. 岛退出时放掉名字
+- 消息页: 仍按应用分组列未读, 动作 `dismiss:<id>` 关掉一条, `clear` 全部已读; `show_body` 打开时行里带 `rich`
 - 收起的岛: 验证码排在授权之后 (`key` 图标, 「验证码 4****0」), 未读排在最后 (应用图标, 应用名, 未读数); 验证码卡即使那个应用在前台也弹出
 
 ## shelf
@@ -140,12 +148,18 @@
 
 ## aiquota
 
-- 只读本机文件, 不读任何登录令牌, 不请求 Claude / OpenAI 的额度接口 (同岛仔)
+- 官方 Claude / Codex: 只读本机文件, 不读任何登录令牌, 不请求 Claude / OpenAI 的额度接口 (同岛仔). 不假设只有官方账号: 本机的喜鹊, CC Switch 和 Claude Code / Codex 指向的中转各自是一个来源 (见下面「本机来源」)
 - Claude Code: 它只把 5 小时 / 每周额度交给 statusLine 命令的 stdin (`rate_limits.five_hour` / `seven_day`: `used_percentage`, `resets_at` 秒), 不写别的文件; 岛读 statusline 脚本落盘的那份 JSON, `claude_status_files` 里谁有额度用谁, 都有取较新的. 默认 `~/.config/token-tracker/tt-status.json` (机主的 token-tracker 已经在写) 和 `$XDG_STATE_HOME/hx-island/claude-status.json` (自己的 statusline 脚本 `tee` 一份过来即可). 不是官方订阅 (API key, 本地中转) 时 statusline 没有 rate_limits, 页面写明原因
 - Codex: `codex_dir/sessions/YYYY/MM/DD/rollout-*.jsonl`, 最新的 8 个文件各读尾部 256 KB, 取最后一个 `event_msg` / `token_count` 里 `rate_limits.primary` / `secondary` 非空的 (`used_percent`, `window_minutes`, `resets_at`); 只认还没过重置时刻的记录; 最新会话走第三方 `model_provider` (如 magpie) 时注明没有官方额度. 文件按 size + mtime 缓存, 没变不重读
 - 监视: statusline 文件和它的目录 (常被改名替换), `sessions/`, 最新 rollout 文件和它的日 / 月 / 年目录 (新的一天出新目录); 不监视 `~/.codex` 根 (history.jsonl 一直在写)
 - 窗口过了 `resets_at` 就当 0% (已重置), 直到工具再报; 单次定时器挂在最近的重置时刻 (或进入「快重置」的时刻), 不轮询
 - 收起的岛 (urgency 1): 某个窗口用到 `alert_pct` (默认 80) % 以上, 或用过一半且 `soon_min` (默认 30) 分钟内重置, 或 DeepSeek 余额不可用; 黑丸写剩下多少「Codex 5 小时剩 14%」(用完写「已用尽」), 环也是剩余, 快用完时为警告色
+- 本机来源 (`src/providers/aiquota_local.*`, `local` 默认 true; false 全关). 每个账号 / 中转一张页签, 带来源 (`origin`: 喜鹊 / CC Switch / Claude Code 设置 / Codex 设置), 打码的账号 (`al…r@gmail.com`, 中转写域名), logo 和状态行:
+  - 喜鹊 magpie (`magpie_dir`, 默认 `~/.config/magpie`): `gateway.json` 的 `addr` (只认回环地址, 机主的是 `127.0.0.1:3425`) 上 `GET /v1/magpie/quotas` (不带任何 key), 返回 `{data: [{provider, name, icon, plan, user, windows: [{name, used (百分比), limit, resetsAt, aside, balanceText, unit}], balance, error, readError, readAt}]}` — 就是喜鹊自己额度页上它在路由的账号. 有 limit 或 used 的窗口画环 (非 aside 的在前), 只有 balanceText 的窗口 / 账号的 `balance` 是余额; `error` (如登录被拒) 原话放进说明, 不算告警; `readError` 标「喜鹊读取失败 · 显示上次的额度」. 喜鹊没在跑 (连不上) 时读它的缓存 `quotas.json` (`{"<provider>/<user>": {quota: {...}}}`), 标「喜鹊未运行 · 缓存」. 时间是喜鹊的 `Mon 2026-12-28 2:48 AM (UTC+08:00)` 格式. logo: `icon` 为 `file:<名>` 时用 `magpie_dir/icons/<名>`, 为品牌键 (`workbuddy-color`, `kiro`) 时用岛自带的 `assets/ai-icons/<品牌>.png`, 都没有用喜鹊自己的图标 (`image://appicon/magpie`)
+  - CC Switch (`ccswitch_db`, 默认 `~/.cc-switch/cc-switch.db`, sqlite 只读打开): `providers` 表里 `is_current = 1` 的 claude / codex 供应商, 名字用机主起的 (`HX-Api-CC`), 地址来自 `settings_config` (claude: `env.ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`; codex: `config` TOML 里 `model_provider` 那一节的 `base_url` + `auth.OPENAI_API_KEY`). 官方供应商没有 base URL, 不算中转
+  - Claude Code `claude_dir/settings.json` 的 `env.ANTHROPIC_BASE_URL`, Codex `codex_dir/config.toml` 的 `model_provider` (不是 `openai` 时) 那一节 `base_url` (key 只取该节 `env_key` 指的环境变量; 绝不拿 `auth.json` 的官方 `OPENAI_API_KEY` 发给中转, 没有 key 就显示「未配置密钥」). 这是 CLI 现在真正走的地方; 指向喜鹊的 (端口同 `gateway.json`) 不另算, 额度就是喜鹊那几张. CLI 走喜鹊或中转时, 没有数字的官方 Claude / Codex 页签不显示
+  - 中转的额度: 同主机同 key 只问一次, 用 CLI 本来就发给它的 key, 只发给配置它的那个主机: 先 `GET <根>/api/usage/token` (new-api / one-api: `total_granted` / `total_used` / `total_available`, 500000 = $1, `unlimited_quota`), 不是这个形状再 `GET /v1/dashboard/billing/subscription` + `/v1/dashboard/billing/usage` (OpenAI 式: `hard_limit_usd`, `total_usage` 分). 5xx / 连不上写「中转站无法访问 (HTTP 502)」并保留这次运行里上一次的数字, 404 写「这个中转站没有公开额度接口」. 回环地址的中转 (别的本地网关) 不走代理, 远程的走桌面代理
+  - 什么时候问: 启动一次, 展开时 (两次至少隔 60 s), 没有后台定时器; CC Switch 的库, 设置文件和喜鹊缓存都在线程池里读, 不占 GUI 线程; 喜鹊那一问是本机回环, 中转是一次 HTTPS. key 不进日志, 不进卡片, 失败只记状态码
 - DeepSeek / OpenAI 兼容余额: 只有配置了 `deepseek_key_file` (文件第一行是 key) 才查, 展开时 `GET deepseek_url` (默认 `https://api.deepseek.com/user/balance`), key 只放在请求头里, 失败只记 HTTP 状态码
 
 ## osd
@@ -162,17 +176,32 @@
 
 ## 配置 `~/.config/hx-island/config.json`
 
-文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
+文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. 岛监视这个文件 (`ConfigWatcher`: 文件和它的目录, 最后一次变化后 200 ms, 内容真的变了且能解析才算): 开关变了的 provider 停掉或启动, 节里有键变了的 provider 用新配置重建, 其他的照常跑, `order` / `compact` / `general` 就地更新.
 
-`compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛不显示 (窗口侧 `[island] alwaysShowPill=true` 留一颗小黑丸). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
+设置窗口 (`src/ui/settings_controller.cpp`, `qml/settings/`) 每改一个控件就写一次: 重新读文件, 只改那个键, 整个文件用 QSaveFile 原子替换 (0600), 它不认识的键和手写的键都保留. 它写的键: `general.hover_switch` (展开后在页面图标上停约 200 ms 切页, 默认关), `pages.order` (页 key 的数组, 即 island.js `daozaiPages` 的 key; 岛的页序按它排, 没列的和不认识的 key 按岛仔默认顺序排在后面, 空或没写 = 岛仔默认顺序) / `pages.enabled` (`{页 key: bool}`, 没写 = 岛仔默认开关), 两者都实时生效, `providers.<id>.enabled`, `providers.weather.city` + `lat` + `lon` (城市搜索选中的), `ip_locate`, `units`, `pill`, `providers.aiquota.deepseek_key_file` / `deepseek_url` / `alert_pct` / `soon_min` / `codex_dir` / `claude_dir`. 打开它: 托盘页的「设置…」, 卡片动作 `settings:<分区>`, `hx-island --settings [分区]`; 岛在运行时第二个进程调会话总线上岛自己的 `org.hx.Island1` `/org/hx/Island1/Settings` `org.hx.Island1.Settings.Open(s 分区)` 后退出 (调用失败也不起第二个岛), 窗口只有一个, 关掉就销毁. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
 
-`pages` 是展开岛的页 (岛仔式翻页, 至多 8 页): `order` 翻页顺序, `enabled` 开哪些 (数组, 或 `{页: false}` 只关某几页), `hoverSwitch` 悬停页点 200 ms 切页 (默认关). 页名: `music` 音乐播放, `workbench` 工作台 (日程/待办/消息/置物架/剪贴板), `focus` 番茄专注, `weather` 天气预报, `quota` AI 额度, `stat` 系统性能 (统计/代理/任务), `tray` 系统托盘. 没有卡片的页显示空状态; 审批、语音、验证码、到点提醒是临时活动, 弹在当前页上, 不占页点
+岛仔 1:1 设置窗口 (#74) 另写这些键, 一次写多个用 `SettingsController::setValues` (一次原子写, null 删键). 目前岛只读 `general.hover_switch`, `pages.order`, `pages.enabled`, `appearance.shape` (`notch` 刘海, 默认, 贴屏幕顶边带外翻的肩; `capsule` 胶囊, 悬在顶边下方, 四角全圆; 实时生效) 和 `providers.*`; 下面其余的键先存着, 岛侧还没读 (窗口里照样显示存下的值):
+
+| 分区 | 键 |
+| --- | --- |
+| 通用 | `general.autostart` `language` `settings_theme` (system / light / dark, 设置窗口自己的主题) `expand` `expand_speed` `hide_fullscreen` `game_guard` `auto_avoid` `avoid_browsers` `render_compat` `wide_strip` `timezone` `period` `show_clock` `show_seconds` `show_battery` `show_weather` `show_quota` `show_wireless` `show_performance` `resident_date` `resident_order` (常驻项 key 的数组, null = 默认) |
+| 外观 / 位置 | `appearance.shape` `size` `minimal`; `position.display` `offset` `panel_mode` `panel_fit` |
+| 页面管理 | `pages.order` `pages.enabled` `pages.hidden` (关闭并隐藏的页 key) |
+| 音乐 | `music.island_lyrics` `expanded_lyrics` `lyrics_offset` `browser_media` |
+| 专注 / 健康 | `providers.agenda.focus_work_min` `focus_break_min` `water_*`; `health.sit_enabled` `sit_min` `nap_quiet` `nap_from` `nap_to` |
+| 待办 / 日程 | `tasks.caldav_sync` `caldav_auto`; `calendar.auto_sync`; `providers.agenda.ics` `caldav_url` `meeting_lead_min` |
+| 通知 / 邮箱 | `notify.enabled` `system` `show_body` `sound` `glow` `linger_s` `apps.<wechat / wecom / dingtalk / feishu>`; `mail.code_popup` `codes_only` `sync_actions`; `providers.otp.enabled` `otp_hide_s` |
+| 天气 | `providers.weather.city` `lat` `lon` `ip_locate` `cities` (收藏的城市) |
+| 时光岛 / 性能 / 无线 | `time_island.shortcut`; `performance.page` `bar` `temperature`; `wireless.style` `pick` |
+
+`compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛显示岛仔的常驻栏 (窗口侧 `[island] alwaysShowPill=false` 可隐藏). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
 
 ```json
 {
+  "general": {"hover_switch": false},
+  "pages": {"order": [], "enabled": {}},
   "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify", "shelf", "clip", "aiquota", "osd"],
   "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"],
-  "pages": {"order": ["music", "workbench", "focus", "weather", "quota", "stat", "tray"], "enabled": {"tray": true}, "hoverSwitch": false},
   "providers": {
     "mpris": {"enabled": true},
     "pxy": {"enabled": true, "ports": [19090, 19390], "app": "~/Apps/HX-Pxy.AppImage"},
@@ -187,16 +216,70 @@
                "caldav_url": "", "caldav_credentials_file": "$XDG_CONFIG_HOME/hx-island/caldav-credentials",
                "caldav_min_gap_min": 15, "meeting_lead_min": 5, "focus_work_min": 25, "focus_break_min": 5,
                "water_enabled": false, "water_goal": 8, "water_interval_min": 40, "water_from": "09:00", "water_to": "22:00"},
-    "weather": {"enabled": true, "city": "", "pill": false, "min_gap_ms": 900000, "rain_threshold": 50, "rain_lead_min": 60,
+    "weather": {"enabled": true, "city": "", "ip_locate": false, "units": "celsius", "pill": false, "min_gap_ms": 900000, "rain_threshold": 50, "rain_lead_min": 60,
                 "cache_file": "$XDG_CACHE_HOME/hx-island/weather.json"},
     "notify": {"enabled": true, "show_body": false, "otp_hide_s": 60, "ignore": []},
     "shelf": {"enabled": true, "file": "$XDG_DATA_HOME/hx-island/shelf.json"},
     "clip": {"enabled": true, "limit": 30, "pins_file": "$XDG_DATA_HOME/hx-island/clip-pins.json"},
     "aiquota": {"enabled": true, "claude_status_files": ["~/.config/token-tracker/tt-status.json", "$XDG_STATE_HOME/hx-island/claude-status.json"],
                 "claude_dir": "~/.claude", "codex_dir": "~/.codex", "alert_pct": 80, "soon_min": 30,
-                "deepseek_key_file": "", "deepseek_url": "https://api.deepseek.com/user/balance"},
+                "deepseek_key_file": "", "deepseek_url": "https://api.deepseek.com/user/balance",
+                "local": true, "magpie_dir": "~/.config/magpie", "ccswitch_db": "~/.cc-switch/cc-switch.db"},
     "osd": {"enabled": true, "linger_ms": 1500, "volume": true, "brightness": true, "locks": true,
             "input_method": true, "power": true, "bluetooth": true, "pactl": "pactl"}
   }
 }
 ```
+
+## wireless (BlueZ + UPower, read-only)
+
+Reads the owner's Bluetooth and 2.4G devices over the **system** bus as a plain client: BlueZ `ObjectManager.GetManagedObjects`
+plus `InterfacesAdded` / `InterfacesRemoved` and `PropertiesChanged` on `org.bluez.Device1` (Alias, Address, Icon, Class,
+Appearance, Paired, Connected) and `org.bluez.Battery1.Percentage`; UPower `EnumerateDevices` / `DeviceAdded` /
+`DeviceRemoved` and `PropertiesChanged` for batteries BlueZ does not expose (matched by `NativePath` = the BlueZ path) and
+for 2.4G receivers (UPower mouse / keyboard / gamepad … whose `NativePath` is not a BlueZ path). Never pairs, connects or
+disconnects. Nearby devices that are neither paired nor connected are not listed.
+
+One card `wireless/devices` (kind `wireless`, value = connected count; no card when there is no device at all) with
+`detail.devices`, connected first, then the history (paired, not connected; newest `lastSeen` first):
+`{id, name, address, kind, battery (0-100, -1 unknown or not connected), charging (only when UPower knows), connected,
+paired, receiver, source ("蓝牙" | "2.4G 接收器"), lastSeen (ms, 0 unknown)}`; `kind` is headset | earbuds | keyboard |
+mouse | gamepad | speaker | phone | watch | other. `providers.wireless.state_file`
+(default `$XDG_STATE_HOME/hx-island/wireless.json`) keeps when each device was last connected.
+
+## Pages with nothing to show
+
+The island shows a 岛仔 page only when it is on (config.json `pages.enabled`, settings 页面管理) **and** has content:
+data of the user's own. `PageRegistry` (src/ui/page_registry.h, a QML context property) computes this live from the
+hub's rows; `PageRegistry.visiblePages` (page keys in page order) is the one list the pager, the page dots and the
+expanded ring read. A page that loses its content while the island is open leaves the ring and the island moves to
+the nearest page still there in the page order (the later one on a tie; PageFocus and ExpandedView). Settings 页面管理
+shows a page that is on but has no content greyed, 「暂无数据，有数据时自动显示」. The collapsed resident bar already
+draws only items with data (no battery, no weather pill, no quota account, no device: the item is not drawn).
+
+| page | has content when |
+|---|---|
+| 音乐 music | a media / video card: an MPRIS player is there |
+| 专注 focus | the agenda provider's today card (it carries the timer and 专注 N 分钟), or a running focus card |
+| 健康 health | water reminders on (agenda detail.water.enabled) or a reminder card |
+| 置物架 shelf | a shelf or clipboard card with at least one item (dropping a file still opens the drop target) |
+| 待办 tasks | at least one todo today in the agenda card (add one from settings 待办 or `hx-island todo`) |
+| 邮箱 mail | a notify / otp card: there are notifications or a code (the inbox card exists only then) |
+| AI 额度 quota | a quota card with at least one account |
+| 日程 calendar | at least one calendar event today in the agenda card (ICS / CalDAV source) |
+| 天气 weather | a weather card with a reading (a city set and data fetched; not the 未设置城市 card) |
+| 时光岛 time-island | a timeisland card (no provider yet: hidden) |
+| 系统性能 performance | a stat card (HX-Top and the other stat providers); off by default |
+| 无线设备 wireless | a wireless / bluetooth card with at least one device |
+| HX 应用 hx-apps | at least one of the owner's HX apps runs: a card from pxy, webx (not its reminders), hako, top, `dbus:hxidm`, `dbus:tokei` |
+
+HX 应用 takes 岛仔's 工作台 slot (OFFICE_PAGE 12, first in the default page order) and lists every running HX app as a
+工作台 card (`qml/pages/HxAppsPage.qml`): HX-Pxy node · latency, ↑/↓ and the 系统代理 switch; HX-IDM downloads with
+progress and speed (全部暂停); HX-Tokei today; HX-Hako last backup (现在备份); HX-webx services; HX-Top CPU, memory and
+problem count. Each app's cards feed this page (island.js `hxAppOf` / page_registry.cpp `hxAppOf`), so HX-IDM's
+progress card is no longer a 专注 page and its failure card no longer a 健康 reminder; HX-Top's card stays the
+系统性能 overview too. Rows use the app's own icon from the icon theme (hx-pxy, hx-idm, hx-tokei, hx-hako,
+com.hengxin666.HXTop), falling back to a glyph.
+
+The page a card feeds is `pageOfCard` (C++) / `daozaiIndex` (island.js): the card's own kind first, then its template
+or provider; the two tables must stay in step.

@@ -11,6 +11,14 @@ function(island_test name)
 endfunction()
 
 island_test(tst_hub fake_provider.h)
+# config.json round trip (settings window writes), pages keys, the live watcher and applyConfig
+island_test(tst_config)
+# the settings window's controller: key writes, the city search against a loopback geocoder, the page list
+island_test(tst_settings ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/settings_controller.cpp)
+target_include_directories(tst_settings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+# the window side's defaults: the resident bar shows when hx-island.conf is absent (#118)
+island_test(tst_island_config ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/island_config.cpp)
+target_include_directories(tst_island_config PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 island_test(tst_reminders)
 island_test(tst_webx)
 island_test(tst_pxy)
@@ -50,12 +58,28 @@ target_link_libraries(tst_icons PRIVATE Qt6::Quick)
 target_compile_definitions(tst_icons PRIVATE HXUI_ICONS_QML="${hxuiqt_SOURCE_DIR}/src/generated/Icons.qml"
     ISLAND_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 
+# the input method environment: Wayland text-input first, the requested module as fallback, never xcb
+island_test(tst_im_env ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/im_env.cpp)
+target_include_directories(tst_im_env PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
 # the island never changes page by itself (selection state machine, pin persisted)
 island_test(tst_page_focus ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 target_include_directories(tst_page_focus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
+# pages with nothing to show leave the island: content rules, the visible list, the nearest-page fallback
+island_test(tst_page_registry ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_registry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/hub_access.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+target_include_directories(tst_page_registry PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+# HX 应用 (岛仔's 工作台 slot): the owner's HX apps' cards feed it, C++ and island.js route alike
+island_test(tst_hx_apps ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_registry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/hub_access.cpp)
+target_include_directories(tst_hx_apps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_hx_apps PRIVATE Qt6::Qml)
+target_compile_definitions(tst_hx_apps PRIVATE ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js")
+
 # the song bars' band levels from synthetic tones and silence
-island_test(tst_spectrum ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/spectrum.cpp)
+island_test(tst_spectrum ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/spectrum.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ambient_fx.cpp)
 target_include_directories(tst_spectrum PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
 # the song's play / pause button clicked through the real island against a fake MPRIS player on a private bus.
@@ -68,6 +92,12 @@ foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     get_filename_component(t ${f} NAME_WE)
     if(n MATCHES "\\.qml$")
+        # the app's singletons (Dz, SetPal: QT_QML_SINGLETON_TYPE in the top CMakeLists) are singletons here too, or
+        # every Dz.k* reads undefined
+        get_source_file_property(_single ${f} DIRECTORY ${PROJECT_SOURCE_DIR} QT_QML_SINGLETON_TYPE)
+        if(_single)
+            string(APPEND _qmldir "singleton ")
+        endif()
         string(APPEND _qmldir "${t} 1.0 ${n}\n")
     endif()
     add_custom_command(OUTPUT ${_islandqml}/${n} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${f} ${_islandqml}/${n}
@@ -137,8 +167,45 @@ hxui_link(tst_front_apps)
 target_compile_definitions(tst_front_apps PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml"
     ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js")
 
+# the island's silhouette: qml/dzshape.js gives 岛仔's outline rows (daozai src/shape.rs), one seamless outline
+island_test(tst_dz_shape)
+target_link_libraries(tst_dz_shape PRIVATE Qt6::Qml)
+target_compile_definitions(tst_dz_shape PRIVATE DZSHAPE_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzshape.js")
+
+# the resident bar: qml/dzbar.js places the collapsed island's items where daozai src/bar_layout.rs does
+island_test(tst_dz_bar)
+target_link_libraries(tst_dz_bar PRIVATE Qt6::Qml)
+target_compile_definitions(tst_dz_bar PRIVATE DZBAR_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzbar.js")
+
 # AI quota: Claude Code statusline / Codex rollout fixtures parsed, the card and pill rule, file changes wake it
 island_test(tst_aiquota)
 target_compile_definitions(tst_aiquota PRIVATE AIQUOTA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/aiquota")
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SQLITE3_T REQUIRED IMPORTED_TARGET sqlite3) # the test writes a fake CC Switch database
+target_link_libraries(tst_aiquota PRIVATE PkgConfig::SQLITE3_T)
 # system notices: event -> card, the sources' change detection, the card leaving by itself
 island_test(tst_osd)
+
+# wireless: BlueZ + UPower as a read-only client, against fakes on a private dbus-daemon (skipped without dbus-daemon)
+island_test(tst_wireless)
+
+# 音乐氛围光 (#v1): the ambient light captures sound only while a song plays and the effect is on
+island_test(tst_ambient_light)
+target_link_libraries(tst_ambient_light PRIVATE Qt6::Quick)
+target_compile_definitions(tst_ambient_light PRIVATE ISLAND_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../qml")
+
+# the expanded island's page dots: one per page of island.js pageRing, in its order, a turn moves one; qml/dzdots.js
+# springs and lays them out as daozai src/app.rs does and opens the page dock (fisheye, hover dwell)
+island_test(tst_dz_dots)
+target_link_libraries(tst_dz_dots PRIVATE Qt6::Qml)
+target_compile_definitions(tst_dz_dots PRIVATE ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js"
+    DZDOTS_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzdots.js" DZANIM_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzanim.js")
+
+# children of the island get the environment it started with (QSG_RENDER_LOOP, controls style, IM, QPA) (#117)
+island_test(tst_launch_env)
+target_include_directories(tst_launch_env PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+# the resident clock's text and its next tick (qml/dzclock.js)
+island_test(tst_dz_clock)
+target_link_libraries(tst_dz_clock PRIVATE Qt6::Qml)
+target_compile_definitions(tst_dz_clock PRIVATE DZCLOCK_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzclock.js")

@@ -1,9 +1,8 @@
 // AmbientGlow: the playing song's light shining out of the island: three soft halos in the album art's colours
 // (ArtPalette) behind the black shape, each lit by one band of the sound (AudioLevels.glow from Spectrum's light
 // envelopes: under = low, left = mid, right = high). A hit brightens its halo and pushes it outward; a quiet band
-// is dark, silence is dark; a song without a cover glows a dim grey at about a third of the strength. Each halo is
-// one cached nine-patch image (image://glow), so a frame only moves and fades three images. It stays inside the
-// surface: `roomX` / `roomY` are the px free beside and below the shape.
+// is dark, silence is dark. Each halo is one cached nine-patch image (image://glow), so a frame only moves and
+// fades three images. It stays inside the surface: `roomX` / `roomY` are the px free beside and below the shape.
 // Asks for levels only while it has a playing song and its window is on screen; draws nothing when paused.
 //   AmbientGlow { shape: shell; card: playingSong; audio: audioLevels; palette: artPalette; roomX: 30; roomY: 7 }
 import QtQuick
@@ -18,13 +17,10 @@ Item {
     property real roomX: 30
     property real roomY: 16
     readonly property bool wanted: !!card && !!audio && !!shape && (!Window.window || Window.window.visible)
-    // no cover to take colours from: a dim neutral light, so a song without art does not flood the island in brand
-    readonly property var artColors: wanted && palette ? palette.colors(card.icon || "") : []
-    readonly property bool fromArt: artColors.length >= 3
-    readonly property real strength: fromArt ? 1 : 0.35
     readonly property var colors: {
-        const grey = Theme.mutedForeground.toString()
-        return fromArt ? artColors : [grey, grey, grey]
+        const c = wanted && palette ? palette.colors(card.icon || "") : []
+        const accent = Theme.brand.toString()
+        return c.length >= 3 ? c : [accent, accent, accent]
     }
     readonly property var glow: audio ? audio.glow : []
     readonly property int bleedX: Math.max(1, Math.min(16, Math.floor(roomX * 0.5)))
@@ -42,6 +38,9 @@ Item {
     visible: opacity > 0
 
     onWantedChanged: if (audio) audio.request(root, wanted, wanted ? card.id || "" : "")
+    // the playing card switched to another player while lit: follow its sink (#117)
+    readonly property string sourceId: card ? card.id || "" : ""
+    onSourceIdChanged: if (wanted && audio && audio.request) audio.request(root, true, sourceId)
     Component.onCompleted: if (wanted) audio.request(root, true, card.id || "")
     Component.onDestruction: if (audio) audio.request(root, false)
 
@@ -55,7 +54,7 @@ Item {
             y: -root.bleedY - growY + (root.glow[4 * index + 2] || 0) * root.ky
             width: root.width + 2 * (root.bleedX + growX)
             height: root.height + 2 * (root.bleedY + growY)
-            opacity: (root.glow[4 * index] || 0) * root.strength
+            opacity: root.glow[4 * index] || 0
             source: "image://glow/" + String(root.colors[index]).slice(1) + "?r=" + root.r + "&x=" + root.bleedX + "&y=" + root.bleedY
             border.left: root.r + root.bleedX
             border.right: root.r + root.bleedX

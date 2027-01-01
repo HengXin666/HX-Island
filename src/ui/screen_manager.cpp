@@ -32,6 +32,15 @@ ScreenManager::ScreenManager(QQmlEngine *engine, QVariantMap props, ReminderCont
         reported_ = name.toString();
         syncActive();
     });
+    // 全屏时隐藏 (general.hide_fullscreen, default on): off keeps the island over fullscreen windows
+    hub::onProperty(hub_, "general", this, [this](const QVariant &general) {
+        const QVariant v = general.toMap().value(QStringLiteral("hide_fullscreen"));
+        const bool hide = !v.isValid() || v.toBool();
+        if (hide == hideFullscreen_)
+            return;
+        hideFullscreen_ = hide;
+        syncShown();
+    });
     hub::onProperty(hub_, "fullscreenOutputs", this, [this](const QVariant &names) {
         fullscreen_ = names.toStringList();
         syncShown();
@@ -147,7 +156,7 @@ void ScreenManager::syncActive() {
 void ScreenManager::syncShown() {
     const bool interrupt = reminder_->showing();
     for (auto it = slots_.cbegin(); it != slots_.cend(); ++it) {
-        const bool hide = !interrupt && fullscreen_.contains(it.key()->name());
+        const bool hide = !interrupt && hideFullscreen_ && fullscreen_.contains(it.key()->name());
         if (hide == hidden_.contains(it.key()->name()) && (hide || it.value()->isVisible()))
             continue;
         if (hide) {

@@ -75,6 +75,13 @@ bool FixtureHub::load(const QString &dir) {
             who.insert(QStringLiteral("icon"), QUrl::fromLocalFile(QDir(dir).absoluteFilePath(whoIcon.mid(8))).toString());
             c.insert(QStringLiteral("requester"), who);
         }
+        // a notification banner's picture: "fixture:<file>" in detail.image
+        QJsonObject banner = c.value(QStringLiteral("detail")).toObject();
+        if (banner.value(QStringLiteral("image")).toString().startsWith(QLatin1String("fixture:"))) {
+            banner.insert(QStringLiteral("image"),
+                          QUrl::fromLocalFile(QDir(dir).absoluteFilePath(banner.value(QStringLiteral("image")).toString().mid(8))).toString());
+            c.insert(QStringLiteral("detail"), banner);
+        }
         // notify rows give ages too
         QJsonArray groups = c.value(QStringLiteral("items")).toArray();
         for (auto g = groups.begin(); g != groups.end(); ++g) {
@@ -141,14 +148,6 @@ bool FixtureHub::load(const QString &dir) {
             compact_.append(k.toString());
         emit compactChanged();
     }
-    if (root.value(QStringLiteral("pages")).isArray()) {
-        QStringList pages;
-        for (const QJsonValue &k : root.value(QStringLiteral("pages")).toArray())
-            pages.append(k.toString());
-        setPages(pages);
-    }
-    if (root.contains(QStringLiteral("battery")))
-        setBattery(root.value(QStringLiteral("battery")).toInt(-1));
     const QJsonArray scenes = root.value(QStringLiteral("scenes")).toArray();
     for (const QJsonValue &v : scenes) {
         const QJsonObject s = v.toObject();
@@ -242,6 +241,10 @@ void FixtureHub::answer(const QString &id, const QString &text) {
 
 void FixtureHub::activate(const QString &id, const QString &action) {
     qInfo("[fixtures] activate %s %s", qPrintable(id), qPrintable(action));
+    if (action.startsWith(QLatin1String("settings:"))) {
+        emit settingsRequested(action.mid(9));
+        return;
+    }
     for (int i = 0; i < rows_.size(); ++i) {
         if (rows_[i].value(QStringLiteral("id")).toString() != id)
             continue;

@@ -36,6 +36,8 @@ public:
 
     // hx-top from PATH, else the newest ~/Apps/HX-Top*.AppImage
     static QString resolveCommand(const QString &configured);
+    // the command is HX-Top's AppImage (sampled at most once a minute, not every 10 s)
+    static bool isAppImage(const QString &command);
 
 private:
     void sample();

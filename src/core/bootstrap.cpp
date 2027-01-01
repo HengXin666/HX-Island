@@ -18,6 +18,7 @@
 #include "../providers/voice_provider.h"
 #include "../providers/weather_provider.h"
 #include "../providers/webx_provider.h"
+#include "../providers/wireless_provider.h"
 
 namespace island {
 
@@ -54,7 +55,43 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new AiQuotaProvider(cfg, parent);
     if (id == QLatin1String("osd"))
         return new OsdProvider(cfg, parent);
+    if (id == QLatin1String("wireless"))
+        return new WirelessProvider(QDBusConnection::systemBus(),
+                                    expandPath(cfg.string(id, QStringLiteral("state_file"),
+                                                          QStringLiteral("$XDG_STATE_HOME/hx-island/wireless.json"))),
+                                    parent);
     return nullptr;
+}
+
+} // namespace
+
+namespace {
+
+QStringList allIds(const Config &config) {
+    QStringList ids = config.order;
+    for (const auto &known : Config::defaults().order)
+        if (!ids.contains(known))
+            ids.append(known);
+    return ids;
+}
+
+// the cross-provider wiring: dbus feeds the hub (and osd) what the KWin script reports
+void wire(ProviderHub *hub) {
+    DbusProvider *dbus = nullptr;
+    OsdProvider *osd = nullptr;
+    for (Provider *p : hub->providers()) {
+        if (auto *o = qobject_cast<OsdProvider *>(p))
+            osd = o;
+        if (auto *d = qobject_cast<DbusProvider *>(p))
+            dbus = d;
+    }
+    if (!dbus)
+        return;
+    QObject::connect(dbus, &DbusProvider::activeOutputRequested, hub, &ProviderHub::setActiveOutput, Qt::UniqueConnection);
+    QObject::connect(dbus, &DbusProvider::fullscreenOutputsRequested, hub, &ProviderHub::setFullscreenOutputs, Qt::UniqueConnection);
+    QObject::connect(dbus, &DbusProvider::frontAppsRequested, hub, &ProviderHub::setFrontApps, Qt::UniqueConnection);
+    if (osd) // fcitx reports each window's input method as focus moves: not a switch to show
+        QObject::connect(dbus, &DbusProvider::frontAppsRequested, osd, &OsdProvider::focusMoved, Qt::UniqueConnection);
 }
 
 } // namespace
@@ -62,34 +99,43 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
 ProviderHub *createHub(const Config &config, QObject *parent) {
     auto *hub = new ProviderHub(parent);
     hub->setCompact(config.compact);
-    hub->setPages(config.pages);
-    hub->setPageHoverSwitch(config.pageHoverSwitch);
-    QStringList ids = config.order;
-    for (const auto &known : Config::defaults().order)
-        if (!ids.contains(known))
-            ids.append(known);
-    DbusProvider *dbus = nullptr;
-    OsdProvider *osd = nullptr;
-    for (const auto &id : std::as_const(ids)) {
+    hub->setHoverSwitch(config.hoverSwitch());
+    hub->setIslandShape(config.islandShape());
+    hub->setGeneral(config.general.toVariantMap());
+    hub->setPagesEnabled(config.pages.value(QStringLiteral("enabled")).toObject().toVariantMap());
+    hub->setPagesOrder(config.pageOrder());
+    for (const auto &id : allIds(config)) {
         if (!config.enabled(id))
             continue;
-        if (Provider *p = makeProvider(id, config, hub)) {
-            if (auto *o = qobject_cast<OsdProvider *>(p))
-                osd = o;
-            if (auto *d = qobject_cast<DbusProvider *>(p)) {
-                dbus = d;
-                QObject::connect(d, &DbusProvider::activeOutputRequested, hub, &ProviderHub::setActiveOutput);
-                QObject::connect(d, &DbusProvider::fullscreenOutputsRequested, hub, &ProviderHub::setFullscreenOutputs);
-                QObject::connect(d, &DbusProvider::frontAppsRequested, hub, &ProviderHub::setFrontApps);
-            }
+        if (Provider *p = makeProvider(id, config, hub))
             hub->addProvider(p, config.orderOf(id));
+    }
+    wire(hub);
+    return hub;
+}
+
+void applyConfig(ProviderHub *hub, const Config &next, const Config &previous) {
+    hub->setCompact(next.compact);
+    hub->setHoverSwitch(next.hoverSwitch());
+    hub->setIslandShape(next.islandShape());
+    hub->setGeneral(next.general.toVariantMap());
+    hub->setPagesEnabled(next.pages.value(QStringLiteral("enabled")).toObject().toVariantMap());
+    hub->setPagesOrder(next.pageOrder());
+    for (const auto &id : allIds(next)) {
+        Provider *p = hub->provider(id);
+        if (p && (!next.enabled(id) || next.section(id) != previous.section(id))) {
+            qInfo("[config] %s: %s", qPrintable(id), next.enabled(id) ? "rebuilt" : "off");
+            hub->removeProvider(p);
+            p = nullptr;
+        }
+        if (!p && next.enabled(id)) {
+            if ((p = makeProvider(id, next, hub)))
+                hub->addProvider(p, next.orderOf(id));
+        } else if (p) {
+            hub->setProviderOrder(p, next.orderOf(id));
         }
     }
-    if (osd) // the battery ring in the island's top bar and resident pill
-        QObject::connect(osd, &OsdProvider::batteryChanged, hub, &ProviderHub::setBattery);
-    if (dbus && osd) // fcitx reports each window's input method as focus moves: not a switch to show
-        QObject::connect(dbus, &DbusProvider::frontAppsRequested, osd, &OsdProvider::focusMoved);
-    return hub;
+    wire(hub);
 }
 
 void registerHubSingleton(ProviderHub *hub, const char *uri) {

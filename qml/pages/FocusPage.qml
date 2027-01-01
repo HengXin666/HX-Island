@@ -1,242 +1,130 @@
-// FocusPage: 番茄专注, laid out as 岛仔's focus page (docs/images/focus.png) inside the frame's content area: at the
-// left the phase's ring (a soft halo, the progress arc, the stopwatch glyph in it), at the right the time left as the
-// big mm:ss with the reset button beside it and what the phase is under it, then the capsules 专注 / start-stop /
-// 休息. Work is red, a break green. The page is there while idle too: the card is agenda/today then and the run its
-// detail.focus (phase "idle": the full work length, nothing counts down). The countdown moves once a second while
-// the page is on screen and a run is going only.
-//   FocusPage { card: cards["agenda/focus"] or {}; cardById: cards; hub: Hub }
+// FocusPage: 岛仔's 番茄专注 page 1:1 (daozai src/pages.rs page_focus): on the left a 7-wide gradient ring
+// (RED_TOP -> RED, green while resting) on a dark track with a soft glow and the stopwatch in it; on the right the
+// big mm:ss (HERO+1 bold) with the phase under it (专注时间 / 休息) and the round reset button; under those the
+// 专注 / ▶ / 休息 capsules. Our run comes from agenda/focus (card.detail); the buttons send the card's actions.
+//   FocusPage { card: activity; hub: Hub }
 import QtQuick
-import QtQuick.Shapes
 import HxUi
 
-import "agenda.js" as Agenda
 import "island.js" as Island
+import "agenda.js" as Agenda
 
 Item {
     id: root
     objectName: "focusPage"
-    property var card: ({})
-    property var cardById: ({}) // the frame's cards: agenda/today holds the idle run while no focus card is up
+    property var card
     property QtObject hub
-    readonly property var titleParts: ["番茄", "专注"]
-    readonly property color accent: resting ? Theme.success : Island.pageDefs.focus.accent
-    // agenda/focus carries the run as its detail, agenda/today as detail.focus (the frame's empty stop gives {})
-    readonly property var source: card && card.id ? card : cardById["agenda/today"] || ({})
-    readonly property var run: {
-        const d = source.detail || ({})
-        return d.phase !== undefined ? d : d.focus || ({})
-    }
-    readonly property bool running: run.phase === "work" || run.phase === "break"
+    // page contract (ROUTE.md): the top bar draws the title and the header buttons
+    readonly property string pageTitle: "番茄"
+    readonly property string pageTitleAccent: "专注"
+    readonly property color pageTitleAccentColor: rED_TOP
+    readonly property var headerActions: [{ id: "settings", label: "设置" }]
+
+    readonly property color rED: Qt.rgba(242/255, 48/255, 70/255, 1)        // daozai src/theme.rs:13 RED
+    readonly property color rED_TOP: Qt.rgba(253/255, 104/255, 92/255, 1)   // daozai src/theme.rs:14 RED_TOP
+    readonly property color sOFT_GREEN: Qt.rgba(118/255, 196/255, 151/255, 1) // daozai src/theme.rs:21 SOFT_GREEN
+    readonly property color gRAY: Qt.rgba(178/255, 178/255, 186/255, 1)     // daozai src/theme.rs:27 GRAY
+    readonly property color bTN: Qt.rgba(40/255, 40/255, 43/255, 1)         // daozai src/theme.rs:29 BTN
+    readonly property real hERO: 29                                     // daozai src/theme.rs:66 size::HERO
+    readonly property real bODY: 11.5                                   // daozai src/theme.rs:67 size::BODY
+    readonly property real sMALL: 11                                    // daozai src/theme.rs:68 size::SMALL
+    readonly property real rx: 79; readonly property real ry: 74; readonly property real rr: 32 // daozai src/pages.rs:420
+
+    readonly property real ox: 0
+    readonly property real oy: 0
+    readonly property real u: width / 419
+    function dx(v) { return (v - ox) * u }
+    function dy(v) { return (v - oy) * u }
+    function fs(v) { return v * u }
+
+    readonly property var run: (card && card.detail) || ({})
     readonly property bool resting: run.phase === "break"
-    readonly property real total: (run.totalMin || run.workMin || 25) * 60000
-    readonly property real leftMs: running ? Agenda.leftMs(run, clock) : total
-    readonly property real progress: running ? Math.max(0, Math.min(1, 1 - leftMs / total)) : 0
+    readonly property color inkTop: resting ? sOFT_GREEN : rED_TOP
+    readonly property color inkBottom: resting ? Qt.darker(sOFT_GREEN, 1.25) : rED
+    readonly property real leftMs: Agenda.leftMs(run, clock) || 0
+    readonly property real total: (run.totalMin || 0) * 60000
+    readonly property real progress: total > 0 ? 1 - leftMs / total : ((card && card.progress >= 0) ? card.progress : 0)
     property real clock: Date.now()
-    // the page's measures, from 岛仔's focus page scaled to this content area (ring 97 of 110, figures 40)
-    readonly property real ringSize: Math.min(height, 97)
-    readonly property int heroSize: Island.style.hero - 4
-    readonly property int pillH: 31
-    readonly property color pill: Island.style.button
-    readonly property color solid: resting ? Theme.success : "#f23046" // the start button: 岛仔 theme.rs RED
 
-    implicitWidth: 440
-    implicitHeight: 110
+    implicitWidth: 419
+    implicitHeight: 140 * u
 
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.visible && root.running && root.run.endsAt > 0
-        onTriggered: root.clock = Date.now()
+    function act(id) { if (root.hub && id) root.hub.activate(root.card.id, id) }
+    function hasAction(id) { return (root.card.actions || []).some(a => a.id === id) }
+
+    Timer { interval: 1000; repeat: true; running: root.visible && root.run.endsAt > 0; onTriggered: root.clock = Date.now() }
+
+    Rectangle { // glow, r 48 (pages.rs:430)
+        x: root.dx(root.rx - 44); y: root.dy(root.ry - 44); width: root.u * 88; height: width; radius: width / 2
+        color: Qt.rgba(root.inkBottom.r, root.inkBottom.g, root.inkBottom.b, 0.22)
     }
-    // the agenda provider takes the focus actions on either of its cards
-    function act(id) {
-        if (root.hub)
-            root.hub.activate(root.source.id || "agenda/today", id)
-    }
-
-    // ---- left: the ring -------------------------------------------------------------------------------------
-    Item {
+    Canvas {
         id: ring
         objectName: "focusRing"
-        width: root.ringSize
-        height: root.ringSize
-        x: Math.max(0, Math.round((left.width - width) / 2))
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: -3
-        readonly property real stroke: 11
-        readonly property real r: width / 2 - 4 - stroke / 2 // the arc's centre line, inside the halo
-        Rectangle { // the halo: a thin faint ring of the phase's colour around the track
-            anchors.fill: parent
-            radius: width / 2
-            color: "transparent"
-            border.width: 5
-            border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.2)
-        }
-        Rectangle { // the dark disc the glyph sits on
-            anchors.centerIn: parent
-            width: 2 * ring.r - ring.stroke; height: width
-            radius: width / 2
-            color: Qt.rgba(root.accent.r * 0.12, root.accent.g * 0.12, root.accent.b * 0.12, 1)
-        }
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath { // the track: the whole circle in the phase's colour, the arc brighter over it
-                strokeColor: root.running ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.35) : root.accent
-                strokeWidth: ring.stroke
-                fillColor: "transparent"
-                PathAngleArc {
-                    centerX: ring.width / 2; centerY: ring.height / 2
-                    radiusX: ring.r; radiusY: ring.r
-                    startAngle: 0; sweepAngle: 360
-                }
-            }
-            ShapePath {
-                strokeColor: Qt.lighter(root.accent, 1.15)
-                strokeWidth: ring.stroke
-                fillColor: "transparent"
-                capStyle: ShapePath.RoundCap
-                PathAngleArc {
-                    centerX: ring.width / 2; centerY: ring.height / 2
-                    radiusX: ring.r; radiusY: ring.r
-                    startAngle: -90; sweepAngle: root.running ? 360 * Math.max(0.005, root.progress) : 0
-                }
-            }
-        }
-        Icon {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: 1
-            name: "timer"
-            size: Math.round(ring.width * 0.46)
-            strokeWidth: 2.4
-            color: "#ffffff"
-        }
-    }
-    Item { id: left; width: Math.round(root.width * 0.3); height: parent.height }
-
-    // ---- right: time, caption, capsules -----------------------------------------------------------------------
-    Item {
-        id: right
-        x: left.width + Math.round(root.width * 0.03)
-        width: root.width - x - 8
-        height: parent.height
-
-        Text {
-            id: time
-            objectName: "focusCountdown"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 38 - baselineOffset // the digits stand on y 38, whatever the font's ascent
-            width: Math.min(implicitWidth, parent.width - 2 * (reset.width + 8))
-            horizontalAlignment: Text.AlignHCenter
-            text: Agenda.mmss(root.leftMs)
-            color: root.resting ? root.accent : "#ffffff"
-            font.pixelSize: root.heroSize
-            font.weight: Font.Bold
-            font.features: { "tnum": 1 }
-            elide: Text.ElideRight
-        }
-        Rectangle { // reset: ends the run, the timer is back at the full work length
-            id: reset
-            objectName: "focusReset"
-            anchors.left: time.right
-            anchors.leftMargin: 12
-            y: time.y + time.baselineOffset - 28 // centred on the digits
-            width: 27; height: 27; radius: 13.5
-            color: resetTap.pressed ? "#3a3a3e" : resetHover.hovered ? "#323236" : Island.style.card
-            Icon { anchors.centerIn: parent; name: "rotate-ccw"; size: 15; strokeWidth: 2.6; color: "#e6e6e6" }
-            HoverHandler { id: resetHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { id: resetTap; onTapped: if (root.running) root.act("focus-stop") }
-            Accessible.role: Accessible.Button
-            Accessible.name: "重置"
-        }
-        Text {
-            objectName: "focusPhase"
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: time.baseline
-            anchors.topMargin: 3
-            height: 18
-            lineHeightMode: Text.FixedHeight
-            lineHeight: 18
-            verticalAlignment: Text.AlignVCenter
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: root.resting ? "休息时间" : "专注时间"
-            color: Island.style.dim
-            font.pixelSize: Island.style.body
-            elide: Text.ElideRight
-        }
-
-        Row { // 专注 · start / stop · 休息, centred under the time
-            id: pills
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
-            spacing: 12
-            readonly property real side: Math.max(56, Math.min(109, (right.width - play.width - 2 * spacing) / 2))
-            Capsule {
-                objectName: "focusWork"
-                width: pills.side
-                label: "专注"
-                tint: Theme.destructive
-                selected: !root.resting
-                onTapped: if (root.run.phase !== "work") root.act("focus-start")
-            }
-            Rectangle {
-                id: play
-                objectName: "focusStart"
-                width: 45; height: root.pillH; radius: height / 2
-                color: playTap.pressed ? Qt.darker(root.solid, 1.15) : playHover.hovered ? Qt.lighter(root.solid, 1.08) : root.solid
-                Shape {
-                    anchors.centerIn: parent
-                    width: 24; height: 24
-                    scale: 16 / 24
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: "#ffffff"
-                        strokeColor: "transparent"
-                        PathSvg { path: root.running ? "M6 6h12v12H6z" : "M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" }
-                    }
-                }
-                HoverHandler { id: playHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { id: playTap; onTapped: root.act(root.running ? "focus-stop" : root.resting ? "focus-break" : "focus-start") }
-                Accessible.role: Accessible.Button
-                Accessible.name: root.running ? "结束" : "开始"
-            }
-            Capsule {
-                objectName: "focusBreak"
-                width: pills.side
-                label: "休息"
-                tint: Theme.success
-                selected: root.resting
-                onTapped: if (!root.resting) root.act("focus-break")
+        x: root.dx(root.rx - root.rr - 4); y: root.dy(root.ry - root.rr - 4)
+        width: root.u * (2 * root.rr + 8); height: width
+        readonly property real p: Math.max(0, Math.min(1, root.progress))
+        onPChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        Connections { target: root; function onRestingChanged() { ring.requestPaint() } }
+        onPaint: {
+            const g = getContext("2d"); g.reset()
+            const k = root.u, c = width / 2, r = root.rr * k
+            g.lineWidth = 7 * k
+            g.strokeStyle = root.resting ? Qt.rgba(root.inkTop.r * 0.18, root.inkTop.g * 0.18, root.inkTop.b * 0.18, 1) : Qt.rgba(58/255, 22/255, 26/255, 1)
+            g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke()
+            if (p > 0.001) {
+                const grad = g.createLinearGradient(0, c - r, 0, c + r)
+                grad.addColorStop(0, root.inkTop); grad.addColorStop(1, root.inkBottom)
+                g.strokeStyle = grad; g.lineCap = "round"
+                g.beginPath(); g.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); g.stroke()
             }
         }
     }
-
-    // a capsule: dark grey with a white label, tinted with its phase's colour while that phase is the one shown
-    component Capsule: Rectangle {
-        id: cap
-        property string label
-        property color tint
-        property bool selected
-        signal tapped()
-        height: root.pillH
-        radius: height / 2
-        readonly property color base: selected ? Qt.tint(root.pill, Qt.rgba(tint.r, tint.g, tint.b, 0.24)) : root.pill
-        color: capTap.pressed ? Qt.lighter(base, 1.25) : capHover.hovered ? Qt.lighter(base, 1.12) : base
-        Text {
-            anchors.centerIn: parent
-            width: parent.width - 12
-            horizontalAlignment: Text.AlignHCenter
-            text: cap.label
-            color: cap.selected ? Qt.tint("#ffffff", Qt.rgba(cap.tint.r, cap.tint.g, cap.tint.b, 0.5)) : "#ffffff"
-            font.pixelSize: Island.style.body + 1
-            font.weight: Font.Bold
-            elide: Text.ElideRight
+    Icon { // stopwatch 15.5 (pages.rs:451)
+        x: root.dx(root.rx) - width / 2; y: root.dy(root.ry + 0.5) - height / 2
+        name: "timer"
+        size: root.u * 34
+        color: "#ffffff"
+    }
+    Text { // 25:00 (pages.rs:455)
+        objectName: "focusCountdown"
+        x: root.dx(264) - width / 2; y: root.dy(61) - baselineOffset
+        text: Agenda.mmss(root.leftMs)
+        color: root.resting ? root.sOFT_GREEN : "#ffffff"
+        font.pixelSize: root.fs(root.hERO + 1); font.weight: Font.Bold; font.features: { "tnum": 1 }
+    }
+    Text { // 专注时间 (pages.rs:456)
+        x: root.dx(264) - width / 2; y: root.dy(79) - baselineOffset
+        text: root.resting ? "休息" : "专注时间"
+        color: root.gRAY; font.pixelSize: root.fs(root.sMALL)
+    }
+    Rectangle { // reset, r 11 at (329,50) (pages.rs:462)
+        x: root.dx(318); y: root.dy(39); width: root.u * 22; height: width; radius: width / 2
+        color: Qt.rgba(28/255, 28/255, 30/255, 1)
+        Icon { anchors.centerIn: parent; name: "rotate-ccw"; size: root.u * 13; color: Qt.rgba(230/255, 230/255, 230/255, 1) }
+        TapHandler { onTapped: root.act("focus-stop") }
+    }
+    Repeater { // 专注 148..236, 休息 292..380, y 94 h 25 (pages.rs:474)
+        model: [{ x: 148, label: "专注", rest: false }, { x: 292, label: "休息", rest: true }]
+        Rectangle {
+            required property var modelData
+            readonly property bool selected: modelData.rest === root.resting
+            readonly property color acc: modelData.rest ? root.sOFT_GREEN : root.rED_TOP
+            x: root.dx(modelData.x); y: root.dy(94); width: root.u * 88; height: root.u * 25; radius: height / 2
+            color: selected ? Qt.tint(root.bTN, Qt.rgba(acc.r, acc.g, acc.b, 0.22)) : root.bTN
+            Text {
+                anchors.centerIn: parent
+                text: parent.modelData.label
+                color: parent.selected ? Qt.tint(parent.acc, Qt.rgba(1, 1, 1, 0.5)) : "#ffffff"
+                font.pixelSize: root.fs(root.bODY); font.weight: Font.DemiBold
+            }
         }
-        HoverHandler { id: capHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: capTap; onTapped: cap.tapped() }
-        Accessible.role: Accessible.Button
-        Accessible.name: label
+    }
+    Rectangle { // ▶ capsule 246..282 (pages.rs:488)
+        x: root.dx(246); y: root.dy(94); width: root.u * 36; height: root.u * 25; radius: height / 2
+        color: root.rED
+        Icon { anchors.centerIn: parent; name: root.run.phase === "work" || root.resting ? "pause" : "play"; size: root.u * 13; color: "#ffffff" }
+        TapHandler { onTapped: root.act(root.hasAction("focus-start") ? "focus-start" : "focus-stop") }
     }
 }

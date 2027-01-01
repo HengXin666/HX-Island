@@ -55,6 +55,8 @@ const providerGlyph = {
     "pxy": "globe",
     "webx": "server",
     "hx-tokei": "clock",
+    "tokei": "clock",
+    "hxidm": "download",
     "top": "activity",
     "sys": "activity",
     "reminder": "bell",
@@ -86,20 +88,22 @@ function glyph(c) {
     if (t === "approval")
         return "shield"
     if (t === "media" && !picture(c.icon))
-        return video(c) ? "film" : face
+        return video(c) ? "film" : "music"
     if (picture(c.icon))
         return c.icon
     const f = fallback(c)
     return (c.icon || "") + (f ? "|" + f : "") || face
 }
 
-// the compact pill's leading spot: the album art when there is one, else the island's face
+// the compact pill's leading spot: the album art, or the app a notification / code is from; nothing otherwise.
+// (it used to fall back to the island's mascot face, which says nothing about the activity: the label's glyph
+// after it already does, #54 u1 audit)
 function lead(c) {
     if (c && template(c) === "voice")
         return mic // voice is the mic + its level, nothing else (no words travel with it)
     if (c && (template(c) === "notify" || template(c) === "otp") && c.icon)
-        return c.icon + "|" + face // the app the notification is from
-    return c && template(c) === "media" && picture(c.icon) ? c.icon : face
+        return c.icon
+    return c && template(c) === "media" && picture(c.icon) ? c.icon : ""
 }
 
 // the compact pill's middle: a glyph and a few words saying what is going on
@@ -233,123 +237,203 @@ function action(c, part) {
     return null
 }
 
-// ---- the expanded island's pages (HX-Island#80 spec §2, §3) ----
-// At most 8 pages, flipped with the ‹ › arrows, the wheel or the page dots; which ones and in what order is config
-// `pages` (Hub.pages). Each card belongs to one page (pageOf); a page with no card shows its empty state. A page
-// whose component shows all its cards at once (`merged`; with `own`, only those providers' cards, the rest a stop
-// each) is one stop in the ring; until a page merges its cards, each of its cards is a stop of its own and they
-// share the page's dot. Page components may override titleParts and
-// accent with their own properties. The island is black in both themes, so these colours are fixed like
-// IslandShape's fill (岛仔 classic black, daozai src/theme.rs)
-const pageDefs = {
-    "music":     { titleParts: ["音乐", "播放"], accent: "#ff6f9c", merged: false, empty: "没有正在播放的音乐" },
-    "workbench": { titleParts: ["工作", "台"],   accent: "#30d158", merged: true,  empty: "今天没有日程和待办", file: "WorkbenchPage.qml" },
-    "focus":     { titleParts: ["番茄", "专注"], accent: "#fd685c", merged: true,  empty: "没有进行中的专注", file: "FocusPage.qml" },
-    "weather":   { titleParts: ["天气", "预报"], accent: "#3eacf8", merged: false, empty: "还没有天气数据" },
-    "quota":     { titleParts: ["AI ", "额度"],  accent: "#a970ff", merged: true,  empty: "还没有 AI 额度数据" },
-    "stat":      { titleParts: ["系统", "性能"], accent: "#66dbff", merged: true,  empty: "没有系统状态", file: "SysPage.qml",
-                   own: ["top", "net", "pxy"] }, // own: the tiles' providers; the rest are rows of the list card
-    "tray":      { titleParts: ["系统", "托盘"], accent: "#ffc43d", merged: true,  empty: "托盘里没有图标" }
+// 岛仔 page registry (daozai src/app.rs:102) in its default order (daozai src/model.rs:575 page_order
+// [12,0,1,2,3,4,5,6,7,8,11,9,10], visible_pages: 系统性能/工作台 off). Each entry: the QML page file a lane owns
+// (loaded by name, guarded) and the card templates / providers that feed it.
+const daozaiPages = [
+    { key: "music", icon: "dz:music",       name: "音乐",     file: "MediaPage.qml",      kinds: ["media"] },
+    { key: "focus", icon: "dz:focus",       name: "专注",     file: "FocusPage.qml",      kinds: ["progress", "focus"] },
+    { key: "health", icon: "dz:health",      name: "健康",     file: "HealthPage.qml",     kinds: ["reminder", "health"] },
+    { key: "shelf", icon: "dz:shelf",       name: "置物架",   file: "ShelfPage.qml",      kinds: ["shelf", "clip"] },
+    { key: "tasks", icon: "dz:tasks",       name: "待办",     file: "TodoPage.qml",       kinds: ["todo"] },
+    { key: "mail", icon: "dz:mail",        name: "邮箱",     file: "MailPage.qml",       kinds: ["notify", "otp", "mail"] },
+    { key: "quota", icon: "dz:quota",       name: "AI 额度",  file: "QuotaPage.qml",      kinds: ["quota"] },
+    { key: "calendar", icon: "dz:calendar",    name: "日程",     file: "AgendaPage.qml",     kinds: ["agenda"] },
+    { key: "weather", icon: "dz:weather",     name: "天气",     file: "WeatherPage.qml",    kinds: ["weather"] },
+    { key: "time-island", icon: "dz:time-island", name: "时光岛",   file: "TimeIslandPage.qml", kinds: ["timeisland"] },
+    { key: "performance", icon: "dz:performance", name: "系统性能", file: "StatPage.qml",       kinds: ["stat"], off: true },
+    { key: "wireless", icon: "dz:wireless",    name: "无线设备", file: "WirelessPage.qml",   kinds: ["wireless", "bluetooth"] },
+    // 岛仔's 工作台 slot (daozai src/app.rs:102 OFFICE_PAGE 12, first in page_order): the owner's HX apps (HxAppsPage)
+    { key: "hx-apps", icon: "dz:hx-apps",     name: "HX 应用",  file: "HxAppsPage.qml",     kinds: [] },
+]
+const hxAppsSlot = 12
+// the owner's HX apps, in the order the HX 应用 page lists them: the card providers each one feeds (docs/providers.md;
+// D-Bus apps are "dbus:<name>" after org.hx.Island1.Provider.) and the app's own icon in his icon theme
+// (HX-Home wiki/shared/app-icons.md)
+const hxApps = [
+    { key: "pxy",   name: "HX-Pxy",   icon: "hx-pxy",               glyph: "globe",     providers: ["pxy"] },
+    { key: "idm",   name: "HX-IDM",   icon: "hx-idm",               glyph: "download",  providers: ["dbus:hxidm", "dbus:hx-idm"] },
+    { key: "tokei", name: "HX-Tokei", icon: "hx-tokei",             glyph: "clock",     providers: ["dbus:tokei", "dbus:hx-tokei", "dbus:hxtokei"] },
+    { key: "hako",  name: "HX-Hako",  icon: "hx-hako",              glyph: "hard-drive", providers: ["hako"] },
+    { key: "webx",  name: "HX-webx",  icon: "hx-webx",              glyph: "server",    providers: ["webx"] },
+    { key: "top",   name: "HX-Top",   icon: "com.hengxin666.HXTop", glyph: "activity",  providers: ["top"] },
+]
+// the HX app a card comes from (an hxApps entry), null for everything else. webx's reminders are the 健康 page's
+// (they also fire from a local file when webx is down), not a sign webx runs
+function hxAppOf(c) {
+    if (!c || template(c) === "osd" || (c.provider === "webx" && template(c) === "reminder"))
+        return null
+    for (const a of hxApps)
+        if (a.providers.indexOf(c.provider) >= 0)
+            return a
+    return null
 }
-const pageKeysDefault = ["music", "workbench", "focus", "weather", "quota", "stat", "tray"]
-const maxPages = 8
-
-// the island's fixed palette and type scale (spec §4), for the frame and the pages
-const style = {
-    card: "#1c1c1e",      // a page's right-hand list card, radius 14
-    cardRadius: 14,
-    button: "#2c2c2e",    // a capsule button
-    arrow: "#2a2a2a",     // the ‹ › discs
-    dot: "#5a5a5a",       // a page dot
-    dim: "#8e8e93",       // secondary text
-    date: "#d2d2d6",      // the top bar's date
-    hero: 44, title: 16, body: 14, meta: 12
-}
-
-// config pages -> the keys this build knows, in order, at most maxPages (unknown keys dropped)
-function pageKeys(list) {
+// the cards of the HX apps that run, grouped per app in hxApps order: [{ app, cards: [...] }]
+function hxAppRows(cards) {
     const out = []
-    const src = list && list.length !== undefined && list.length > 0 ? list : pageKeysDefault
-    for (let i = 0; i < src.length && out.length < maxPages; ++i)
-        if (pageDefs[src[i]] && out.indexOf(src[i]) < 0)
-            out.push(src[i])
-    return out.length ? out : pageKeysDefault.slice()
+    for (const a of hxApps) {
+        const mine = (cards || []).filter(c => hxAppOf(c) === a)
+        if (mine.length)
+            out.push({ app: a, cards: mine })
+    }
+    return out
 }
-
-// an activity that pops over the island while it lasts and never takes a page or a dot: a system notice, an
-// approval, the voice input, a verification code, a reminder firing
-function isTransient(c) {
+// the 岛仔 page a card belongs to (its index in daozaiPages), 99 for pages 岛仔 has none for (tray, banners)
+function daozaiIndex(c) {
     if (!c)
-        return false
+        return 99
     const t = template(c)
-    if (t === "osd" || t === "approval" || t === "voice" || t === "otp")
-        return true
-    return t === "reminder" && c.provider !== "weather" && (c.urgency >= 3 || !!c.active)
+    if (t === "osd" || c.kind === "banner") // a notification banner belongs to no page (page_registry.cpp pageOfCard)
+        return 99
+    // an HX app's cards feed the HX 应用 page (HX-IDM's progress card is a download, not a 专注 timer); HX-Top keeps
+    // its 系统性能 overview and shows on HX 应用 as well (page_registry.cpp pageOfCard / contributions)
+    const app = hxAppOf(c)
+    if (app && app.key !== "top")
+        return hxAppsSlot
+    // the card's own kind first (wireless / bluetooth, todo: their template is "stat"), as page_registry.cpp pageOfCard
+    for (let i = 0; i < daozaiPages.length; ++i)
+        if (daozaiPages[i].kinds.indexOf(c.kind) >= 0)
+            return i
+    for (let i = 0; i < daozaiPages.length; ++i)
+        if (daozaiPages[i].kinds.indexOf(t) >= 0 || daozaiPages[i].kinds.indexOf(c.provider) >= 0)
+            return i
+    return 99
 }
-
-// the page a card is on ("" for a transient one)
-function pageOf(c) {
-    if (!c || isTransient(c))
-        return ""
-    switch (template(c)) {
-    case "media": return "music"
-    case "agenda": case "notify": case "shelf": case "clip": return "workbench"
-    case "reminder": return c.provider === "weather" ? "weather" : "workbench"
-    case "weather": return "weather"
-    case "quota": return "quota"
-    case "progress": return c.provider === "agenda" ? "focus" : "stat"
-    default: return "stat" // stats, toggles (proxy), jobs
+// the 岛仔 page slot a pager entry belongs to: a card's daozaiIndex, a card-less page "dz:<key>", the tray 98
+function slotOf(id, c) {
+    if (id === "tray")
+        return 98
+    if (id.indexOf("dz:") === 0) {
+        for (let i = 0; i < daozaiPages.length; ++i)
+            if ("dz:" + daozaiPages[i].key === id)
+                return i
+        return 99
     }
+    return daozaiIndex(c)
 }
-function pageOfId(id, c) {
-    return id === "tray" ? "tray" : id.indexOf("page:") === 0 ? id.slice(5) : pageOf(c)
+// 岛仔 pages that are on: config.json pages.enabled ({key: bool}, settings 页面管理) over 岛仔's defaults
+// (visible_pages, daozai src/model.rs:575)
+function pageOn(i, enabled) {
+    if (i < 0 || i >= daozaiPages.length)
+        return false
+    const set = enabled ? enabled[daozaiPages[i].key] : undefined
+    return set === undefined ? !daozaiPages[i].off : !!set
 }
-
-// the stops of the ring: [{ key, id }] in page order; id is a card id, "tray", or "page:<key>" for a page with no
-// card. ids: the page ids in their (locked) order (PageFocus.order); current: the id shown, kept as the stop of a
-// merged page; known: id -> page key as last seen, so a card that is away for a moment while the island is open
-// (re-sorting, or gone with its page shown as a stand-in) keeps its stop
-function pageRing(keys, ids, cardById, current, known) {
-    const out = []
-    const keyOf = id => cardById[id] ? pageOfId(id, cardById[id]) : known && known[id] !== undefined ? known[id] : pageOfId(id, null)
-    for (let k = 0; k < keys.length; ++k) {
-        const key = keys[k]
-        const mine = []
-        for (let i = 0; i < ids.length; ++i)
-            if (keyOf(ids[i]) === key)
-                mine.push(ids[i])
-        if (!mine.length)
-            out.push({ key: key, id: "page:" + key })
-        else if (pageDefs[key].merged) {
-            // every card of a merged page is on its one stop (系统性能: HX-Top, the network and HX-Pxy are its tiles,
-            // any other stat or job one row of its list card, HX-Island#80 p7): one dot, one stop
-            out.push({ key: key, id: mine.indexOf(current) >= 0 ? current : mine[0] })
-        }
-        else
-            for (let i = 0; i < mine.length; ++i)
-                out.push({ key: key, id: mine[i] })
+// 岛仔's default page order: 工作台's slot (HX 应用) first, then the rest (daozai src/model.rs:575 page_order [12,0,...])
+function defaultPageOrder() {
+    return [daozaiPages[hxAppsSlot]].concat(daozaiPages.filter((p, i) => i !== hxAppsSlot))
+}
+// where page slot i sits in the island's page order: config.json pages.order (page keys, settings 页面管理) first,
+// the pages it leaves out (or an empty / unset order) after them in 岛仔's default order. Slots past the pages (the
+// tray 98, cards with no page 99) keep their number, so they stay last
+function pagePos(i, order) {
+    if (i < 0 || i >= daozaiPages.length)
+        return i
+    const seen = {}, keys = []
+    for (const k of (order || []))
+        if (typeof k === "string" && !seen[k] && daozaiPages.some(p => p.key === k)) { seen[k] = true; keys.push(k) }
+    for (const p of defaultPageOrder())
+        if (!seen[p.key]) keys.push(p.key)
+    return keys.indexOf(daozaiPages[i].key)
+}
+// a 岛仔 page slot the island shows: visible (PageRegistry.visiblePages: on AND has content, page_registry.h) when
+// the registry is there, else on (pageOn; screenshots and tests without a registry)
+function slotShown(i, enabled, visible) {
+    if (i < 0 || i >= daozaiPages.length)
+        return false
+    return visible ? visible.indexOf(daozaiPages[i].key) >= 0 : pageOn(i, enabled)
+}
+// the pager input: every card ({id, rank, slot}) whose page is shown, plus one card-less entry per shown 岛仔 page
+// with no card. A page with nothing to show is not in it at all (visible: PageRegistry.visiblePages, null without a
+// registry). slot is the page's place in the page order (pagePos), which PageFocus sorts by
+function pagerEntries(cards, kinds, front, enabled, order, visible) {
+    const out = [], have = {}
+    for (const c of cards) {
+        if (template(c) === "osd")
+            continue
+        const s = daozaiIndex(c)
+        if (visible && s < daozaiPages.length && !slotShown(s, enabled, visible))
+            continue
+        have[s] = true
+        out.push({ id: c.id, rank: liveRank(c, kinds, front), slot: pagePos(s, order) })
     }
+    for (let i = 0; i < daozaiPages.length; ++i)
+        // without a registry, HX 应用 (no kinds of its own, only the HX apps' cards) has no empty state to lead with
+        if (slotShown(i, enabled, visible || null) && !have[i] && (visible || i !== hxAppsSlot))
+            out.push({ id: "dz:" + daozaiPages[i].key, rank: -1, slot: pagePos(i, order) })
     return out
 }
-
-// the cards on a page, in the ring's order
-function pageCards(key, ids, cardById) {
-    const out = []
-    for (let i = 0; i < ids.length; ++i) {
-        const c = cardById[ids[i]]
-        if (c && pageOfId(ids[i], c) === key)
-            out.push(c)
+// where the island goes when the page it shows disappears: the shown page nearest to slot i in the page order (the
+// next one on a tie), -1 when none (page_registry.cpp nearestVisible)
+function nearestSlot(i, shownSlots, order) {
+    if (shownSlots.indexOf(i) >= 0 || shownSlots.length === 0)
+        return shownSlots.length ? i : -1
+    const at = pagePos(i, order)
+    let best = -1, bestD = 1e9
+    for (const s of shownSlots) {
+        const p = pagePos(s, order), d = Math.abs(p - at)
+        if (d < bestD || (d === bestD && p > at)) { best = s; bestD = d }
     }
-    return out
+    return best
 }
-
-// the two-colour title of a transient activity
-function transientTitle(c) {
-    switch (template(c)) {
-    case "approval": return { titleParts: ["需要", "授权"], accent: c && c.urgency >= 3 ? "#ff5a5a" : "#ffc43d" }
-    case "voice": return { titleParts: ["正在", "听写"], accent: "#ff5a5a" }
-    case "otp": return { titleParts: ["验证", "码"], accent: "#30d158" }
-    case "reminder": return { titleParts: ["到点", "提醒"], accent: "#3eacf8" }
-    default: return { titleParts: ["提", "醒"], accent: "#ffc43d" }
+// the expanded island's page ring: ONE entry per visible page, in the page order. The pager, the ‹ › arrows, the
+// wheel and the dots all read this list, so dot i is page i. pageIds: the pager's ids (PageFocus order, "tray" for the
+// drawer); cardById: id -> card; enabled / order: config.json pages.enabled / pages.order. A card-less page
+// ("dz:<key>") stands for its empty state; several cards on one page (邮箱 inbox + code, 置物架 shelf + clips) are one
+// page led by its primary card; pages not shown (slotShown: off, or nothing to show per PageRegistry.visiblePages)
+// and cards 岛仔 has no page for (99) are not pages. visible: PageRegistry.visiblePages, null without a registry
+function pageRing(pageIds, cardById, enabled, order, visible) {
+    const bySlot = {}, out = []
+    for (const id of pageIds) {
+        const c = cardById[id] || null, s = slotOf(id, c)
+        if (s !== 98 && !slotShown(s, enabled, visible || null))
+            continue
+        if (s >= 98) { out.push({ id: id, s: s }); continue }
+        const prim = primaryKind(s)
+        if (bySlot[s] === undefined) { bySlot[s] = out.length; out.push({ id: id, s: s }) }
+        else if (prim !== "" && c && template(c) === prim) out[bySlot[s]].id = id
+        else if (out[bySlot[s]].id.indexOf("dz:") === 0) out[bySlot[s]].id = id
     }
+    return out.sort((a, b) => pagePos(a.s, order) - pagePos(b.s, order)).map(x => x.id)
+}
+// which ring entry shows pageId: itself, else the page of its slot (the code card of 邮箱 shows 邮箱), else, when its
+// page is gone (nothing to show any more, or turned off), the nearest page still there (nearestSlot), else the first
+function ringIndex(ring, pageId, cardById, order) {
+    const i = ring.indexOf(pageId)
+    if (i >= 0)
+        return i
+    const slotAt = id => slotOf(id, cardById[id] || null)
+    const s = slotAt(pageId)
+    const same = s < 98 ? ring.findIndex(id => slotAt(id) === s) : -1
+    if (same >= 0 || s >= 98)
+        return Math.max(0, same)
+    const near = nearestSlot(s, ring.map(slotAt).filter(x => x < 98), order || null)
+    return Math.max(0, near >= 0 ? ring.findIndex(id => slotAt(id) === near) : 0)
+}
+// one page turn: exactly one entry over, wrapping (daozai src/app.rs:2808 navigate_page)
+function ringStep(n, index, d) {
+    return n > 0 ? ((index + (d < 0 ? -1 : 1)) % n + n) % n : 0
+}
+// what a page's dot / dock icon shows: its name and its icon from the page registry above ("dz:<key>" = 岛仔's own
+// glyph, daozai src/paint.rs:689 page_shortcut_icon; any other string = an HxUi icon name)
+function pageFace(id, c) {
+    const s = slotOf(id, c)
+    if (s === 98)
+        return { id: id, name: "托盘", icon: "dz:tray" }
+    const p = s < daozaiPages.length ? daozaiPages[s] : null
+    return p ? { id: id, name: p.name, icon: p.icon || ("dz:" + p.key) } : { id: id, name: "", icon: "dz:" }
+}
+// the card a page leads with when several feed it (邮箱: the inbox before the code; 置物架: the shelf before the clips)
+function primaryKind(slot) {
+    return slot === 5 ? "notify" : slot === 3 ? "shelf" : ""
 }

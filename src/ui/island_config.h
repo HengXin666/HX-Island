@@ -29,7 +29,9 @@ struct IslandConfig {
     // [island] allScreens: live activities on every screen's island; default false: only on the active screen (the
     // focused window's output, from the KWin script; else the screen last hovered; else the primary)
     bool allScreens = false;
-    bool alwaysShowPill = false; // [island] alwaysShowPill: a small black pill stays when nothing is live
+    // [island] alwaysShowPill: 岛仔's resident bar (常驻态) stays when nothing is live; 岛仔 draws it every frame
+    // (daozai src/app.rs:5520), so it is on by default; false hides the idle island (极简)
+    bool alwaysShowPill = true;
     int hoverHoldMs = 300;      // [island] hoverHoldMs: hovering this long expands the island (0: click only)
     bool trayEnabled = true;    // [tray] enabled: host StatusNotifierItems in the island's tray drawer
     QStringList trayPinned;     // [tray] pinned: item Ids (hx-island tray --list) shown in the idle pill, <= 3

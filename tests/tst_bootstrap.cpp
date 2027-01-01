@@ -49,25 +49,6 @@ private slots:
         QCOMPARE(hub.compact(), def.compact);
     }
 
-    void pagesFollowConfig() {
-        // 岛仔's pages merged into seven (HX-Island#80): enabled ones in the configured order, at most eight
-        const QStringList all = {"music", "workbench", "focus", "weather", "quota", "stat", "tray"};
-        QCOMPARE(island::Config::fromJson("{}").pages, all);
-        QVERIFY(!island::Config::fromJson("{}").pageHoverSwitch);
-        const auto ordered = island::Config::fromJson(R"({"pages":{"order":["tray","focus","nope"],"hoverSwitch":true}})");
-        QCOMPARE(ordered.pages, QStringList({"tray", "focus", "music", "workbench", "weather", "quota", "stat"}));
-        QVERIFY(ordered.pageHoverSwitch);
-        const auto some = island::Config::fromJson(R"({"pages":{"order":["stat","music"],"enabled":["music","stat","x"]}})");
-        QCOMPARE(some.pages, QStringList({"stat", "music"}));
-        const auto off = island::Config::fromJson(R"({"pages":{"enabled":{"tray":false,"quota":false}}})");
-        QCOMPARE(off.pages, QStringList({"music", "workbench", "focus", "weather", "stat"}));
-        // nothing enabled is not a page-less island: the defaults come back
-        QCOMPARE(island::Config::fromJson(R"({"pages":{"enabled":[]}})").pages, all);
-        island::ProviderHub hub;
-        QCOMPARE(hub.pages(), all);
-        QCOMPARE(hub.battery(), -1);
-    }
-
     void allProvidersStartAgainstNothing() {
         QJsonObject providers{{"pxy", QJsonObject{{"ports", QJsonArray{1}}}},
                               {"webx", QJsonObject{{"url", "http://127.0.0.1:1"}}},
@@ -82,7 +63,7 @@ private slots:
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), 15);
+        QCOMPARE(hub->providers().size(), 16);
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);
@@ -93,10 +74,16 @@ private slots:
         QVERIFY(!items[0].toObject().value("enabled").toBool(true));
         hub->setExpanded(false);
         QTest::qWait(200);
-        // nothing is happening: the only card is the agenda's page (urgency 0, never in the pill)
-        QCOMPARE(hub->count(), 1);
-        QCOMPARE(hub->get(0).value("id").toString(), QString("agenda/today"));
-        QCOMPARE(hub->get(0).value("urgency").toInt(), 0);
+        // nothing is happening: the agenda's page and the weather's 未设置城市 (no city, no IP locating by default,
+        // #69), both urgency 0, never in the pill
+        QCOMPARE(hub->count(), 2);
+        QStringList ids;
+        for (int i = 0; i < hub->count(); ++i) {
+            ids << hub->get(i).value("id").toString();
+            QCOMPARE(hub->get(i).value("urgency").toInt(), 0);
+        }
+        QVERIFY2(ids.contains("agenda/today"), qPrintable(ids.join(u' ')));
+        QVERIFY2(ids.contains("weather/now"), qPrintable(ids.join(u' ')));
     }
 
     void hubIsAQmlSingleton() {

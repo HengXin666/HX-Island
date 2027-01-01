@@ -31,9 +31,9 @@ public:
     ~ScreenManager() override;
     void start();
 
-    static constexpr int kIslandWidth = 640; // the expanded notch (520) with its ears + room for the tray menu
+    static constexpr int kIslandWidth = 480; // expanded island (420) + room for the tray menu
     static constexpr int kIslandHeight = 640;
-    static constexpr int kPillHeight = 36;   // IslandSurface.pillH
+    static constexpr int kPillHeight = 30;   // IslandSurface.pillH = 岛仔 BAR_H (daozai src/app.rs:58)
     static constexpr int kLightRoom = 18;    // px below the strip where a song's light shines out of the pill
 
 private:
@@ -60,6 +60,7 @@ private:
     QString hovered_;  // the screen whose island the pointer last entered
     QString active_;
     QStringList fullscreen_; // outputs whose topmost window is fullscreen (the KWin script)
+    bool hideFullscreen_ = true; // general.hide_fullscreen (设置 通用 › 全屏时隐藏)
     QSet<QString> hidden_;   // outputs whose island is unmapped for it
 };
 

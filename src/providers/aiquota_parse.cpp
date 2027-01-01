@@ -66,7 +66,12 @@ QVariantMap QuotaSource::toVariantMap() const {
             {QStringLiteral("balance"), balance},
             {QStringLiteral("note"), note},
             {QStringLiteral("updatedAt"), updatedAt},
-            {QStringLiteral("alert"), alert}};
+            {QStringLiteral("alert"), alert},
+            {QStringLiteral("origin"), origin},
+            {QStringLiteral("account"), account},
+            {QStringLiteral("provider"), brand.isEmpty() ? id : brand},
+            {QStringLiteral("icon"), icon},
+            {QStringLiteral("status"), status}};
 }
 
 QString windowLabel(int minutes) {
