@@ -105,6 +105,8 @@ strip_x11() {
     local f
     rm -f "${APPDIR}"/usr/plugins/platforms/libqxcb*.so
     rm -rf "${APPDIR}/usr/plugins/xcbglintegrations"
+    # linuxdeploy copies each library's copyright into usr/share/doc/<package>
+    rm -rf "${APPDIR}"/usr/share/doc/libxcb* "${APPDIR}"/usr/share/doc/libx11* "${APPDIR}"/usr/share/doc/libxkbcommon-x11*
     for f in "${APPDIR}"/usr/lib/libQt6XcbQpa.so* "${APPDIR}"/usr/lib/libxcb*.so* "${APPDIR}"/usr/lib/libX*.so* \
         "${APPDIR}"/usr/lib/libxkbcommon-x11.so* "${APPDIR}"/usr/lib/libSM.so* "${APPDIR}"/usr/lib/libICE.so*; do
         [[ -e "${f}" ]] && { echo "drop ${f#"${APPDIR}"/}"; rm -f "${f}"; }
@@ -148,8 +150,8 @@ verify_appdir() {
     done
     compgen -G "${APPDIR}/usr/plugins/platforms/libqwayland*.so" >/dev/null \
         || { echo "missing: usr/plugins/platforms/libqwayland*.so" >&2; missing=1; }
-    bad="$(find "${APPDIR}/usr" \( -name 'libqxcb*' -o -name 'libQt6XcbQpa*' -o -name 'libxcb*' -o -name 'libX11*' \
-        -o -path '*xcbglintegrations*' \) -print)"
+    bad="$(find "${APPDIR}/usr/lib" "${APPDIR}/usr/plugins" \( -name 'libqxcb*' -o -name 'libQt6XcbQpa*' -o -name 'libxcb*' \
+        -o -name 'libX11*' -o -path '*xcbglintegrations*' \) -print)"
     [[ -z "${bad}" ]] || { echo "X11 left in the AppDir:" >&2; echo "${bad}" >&2; missing=1; }
     if [[ -e "${APPDIR}/usr/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so" ]]; then
         echo "input method: wayland text-input, fcitx5 plugin as fallback"
