@@ -135,13 +135,13 @@ private slots:
                                 {Qt::UserRole + 4, "value"}, {Qt::UserRole + 5, "detail"}, {Qt::UserRole + 6, "items"},
                                 {Qt::UserRole + 7, "level"}});
         auto *row = new QStandardItem;
-        row->setData("wireless/devices", Qt::UserRole + 1);
-        row->setData("wireless", Qt::UserRole + 2);
-        row->setData("wireless", Qt::UserRole + 3);
+        row->setData("mpris/a", Qt::UserRole + 1);
+        row->setData("media", Qt::UserRole + 2);
+        row->setData("mpris", Qt::UserRole + 3);
         model.appendRow(row);
         PageRegistry reg;
         reg.setHub(&model);
-        QCOMPARE(reg.visiblePages(), QStringList({"wireless"}));
+        QCOMPARE(reg.visiblePages(), QStringList({"music"}));
         const int reads = reg.modelReads();
         for (int i = 0; i < 20; ++i)
             row->setData(i / 20.0, Qt::UserRole + 7); // the level role: nothing the pages read
@@ -151,7 +151,7 @@ private slots:
             row->setData(QString::number(i), Qt::UserRole + 4);
         QCOMPARE(reg.modelReads(), reads); // not yet: coalesced
         QTRY_COMPARE(reg.modelReads(), reads + 1);
-        QCOMPARE(reg.visiblePages(), QStringList({"wireless"}));
+        QCOMPARE(reg.visiblePages(), QStringList({"music"}));
     }
 
     void settingsRowsSayWhichPagesHaveData() {
