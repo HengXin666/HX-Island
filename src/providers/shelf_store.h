@@ -1,7 +1,7 @@
 // The shelf's list: file references (never copies) as the user dropped them, newest first, and its JSON file
 #pragma once
 
-#include <QByteArray>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -16,10 +16,12 @@ struct ShelfItem {
     bool operator==(const ShelfItem &) const = default;
 };
 
-// {"version":1,"items":[{"path":"/home/a/b.png","addedAt":1767100000000}]}; broken JSON and non-absolute paths give
-// nothing, repeats keep their first (newest) entry
-QList<ShelfItem> parseShelf(const QByteArray &json);
-QByteArray serializeShelf(const QList<ShelfItem> &items);
+// shelf.json: {"version": kShelfVersion, "items": [{"path": "/home/a/b.png", "addedAt": 1767100000000}]};
+// non-absolute paths are dropped, repeats keep their first (newest) entry
+inline constexpr int kShelfVersion = 1;
+inline const QStringList kShelfKeys{QStringLiteral("items")};
+QList<ShelfItem> parseShelf(const QJsonObject &doc);
+QJsonObject serializeShelf(const QList<ShelfItem> &items);
 
 // text/uri-list (RFC 2483): one URL per line, '#' lines are comments, CRLF or LF
 QList<QUrl> parseUriList(const QString &text);

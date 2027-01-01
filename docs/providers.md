@@ -31,7 +31,9 @@
 - 会话总线上所有 `org.mpris.MediaPlayer2.*` (Studio 是 `org.mpris.MediaPlayer2.hxloli_studio`); 只显示 Playing / Paused 的播放器, 播放中 urgency 1, 暂停 0
 - 标题, 艺术家, 封面 (`mpris:artUrl` 原样给 icon), 时长来自 Metadata; Position 不在 PropertiesChanged 里, 所以只在 GetAll, Seeked, 以及播放状态或曲目变化后单独 Get 一次
 - `CanSeek` 且时长已知时多一个 `seek` 动作: `activate("seek:<毫秒>")` 调 `SetPosition(mpris:trackid, 微秒)`, 没有 trackid 时按当前位置换算成相对 `Seek`
-- Metadata 带 `hxloli:lyricsShown` (只有 HXLoLi Studio 发) 时多一个桌面歌词开关: 开着是 `lyrics-off` (style primary), 关着是 `lyrics-on`; 点了往 Studio 的单实例套接字 (`hxloli-studio-$USER`) 写一行 `lyrics off` / `lyrics on`, 开关等 Studio 的 PropertiesChanged 回来才变; 岛不取歌词. 开关是音乐页控制行右端的「歌词」药丸 (字幕图标 + 字样, 开着白底), 播放和暂停时都在; Studio 1.4.0 起才发这个键
+- Metadata 带 `hxloli:lyricsShown` (只有 HXLoLi Studio 发) 时多一个桌面歌词开关: 开着是 `lyrics-off` (style primary), 关着是 `lyrics-on`; 点了往 Studio 的单实例套接字 (`hxloli-studio-$USER`) 写一行 `lyrics off` / `lyrics on`, 开关等 Studio 的 PropertiesChanged 回来才变. 开关是音乐页控制行右端的「歌词」药丸 (字幕图标 + 字样, 开着白底), 播放和暂停时都在; Studio 1.4.0 起才发这个键
+- 岛上歌词: Studio 的 MPRIS 名一上总线就往它的单实例套接字写一行 `lyrics watch` 并保持连接 (studio_lyrics.h); Studio 先回当前一行 JSON `{title, prev, line, next, translation}`, 之后每换一句推一行, 由它的播放时钟在下一句开始时醒, 岛这边不计时不轮询. 行写进 Studio 卡 (或标题相同的卡: 博客音乐页在浏览器里放, Studio 替它唱词时) 的 `detail.lyrics {prev, line, next, translation?}`; 连不上 (套接字还没起) 就在播放状态或曲目变时再连, 连上却一句不回就是 1.5.0 以前的 Studio, 直到它重启不再问; Studio 离开总线就清掉
+- 音量: 播放器有 `Volume` 且 `CanControl` 时多一个 `volume` 动作 (标签 `音量 62%`, 图标 volume-x / volume-1 / volume-2) 和 `detail.volume` (0..1); `activate("volume")` 静音或回到上次有声的音量, `volume:+5` / `volume:-5` 按百分比步进 (音乐页音量键的滚轮), `volume:40` 直接设, 都是 Properties.Set(Player, Volume); 键随播放器的 PropertiesChanged 变
 - 不推进度: 卡片带 positionMs / positionAt / rate, 界面自己外推 (contract.md)
 - 动作: previous (CanGoPrevious 时), play-pause, next (CanGoNext 时)
 - 打开完整 APP: CanRaise 就调 `Raise` (播放器本来就在跑, 不再冷启动一个 AppImage); 否则 Studio 用最新的 `~/Apps/HXLoLi_Studio*.AppImage`, 其他播放器用 DesktopEntry 对应 .desktop 的 Exec

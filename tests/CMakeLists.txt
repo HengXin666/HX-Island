@@ -45,6 +45,10 @@ island_test(tst_notify)
 island_test(tst_notify_bus)
 island_test(tst_shelf)
 island_test(tst_clip)
+island_test(tst_state_files)
+# packaging/install-appimage.sh around HX-UI-Qt's hx-appimage-install.sh, with fake AppImages and systemctl
+add_test(NAME test_install_appimage
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/test_install_appimage.sh ${hxuiqt_SOURCE_DIR}/packaging/hx-appimage-install.sh)
 
 # every icon draws (providers, fixtures, fallbacks) and the app icon provider
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)

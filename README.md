@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/HengXin666/HX-Island/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-Island/ci.yml?branch=main&style=flat-square&label=ci&labelColor=0a0e15&color=7cc7ff"></a>
   <a href="https://github.com/HengXin666/HX-Island/actions/workflows/appimage.yml"><img alt="appimage" src="https://img.shields.io/github/actions/workflow/status/HengXin666/HX-Island/appimage.yml?branch=main&style=flat-square&label=appimage&labelColor=0a0e15&color=ffb86b"></a>
-  <img alt="version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-ff88ff?style=flat-square&labelColor=0a0e15">
+  <img alt="version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-ff88ff?style=flat-square&labelColor=0a0e15">
   <img alt="KDE Plasma 6 Wayland" src="https://img.shields.io/badge/KDE_Plasma_6-Wayland-1D99F3?style=flat-square&logo=kde&logoColor=white">
   <img alt="Qt 6.8+ QML" src="https://img.shields.io/badge/Qt-6.8%2B_QML-41CD52?style=flat-square&logo=qt&logoColor=white">
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square&logo=cplusplus&logoColor=white">
@@ -89,25 +89,29 @@
 
 ### AppImage
 
-CI 的 appimage 工作流, 或 `packaging/build-appimage.sh` 打出的 `HX-Island-<版本>-x86_64.AppImage`:
+从 GitHub Release 安装或升级 (校验 SHA256SUMS, 留上一版, 新版没在总线上注册 `org.hx.Island1` 就自动回滚, 细节见 [docs/UPGRADE.md](docs/UPGRADE.md)):
 
 ```sh
-packaging/install-appimage.sh HX-Island-0.3.0-x86_64.AppImage   # 不带参数时取当前目录, 再取 dist/ 里最新的一个
+packaging/install-appimage.sh                  # 最新 Release; --tag vX.Y.Z 指定版本, --base <目录 URL> 用别处的产物 (file:// 也行)
+packaging/install-appimage.sh rollback         # 回到上一版
+packaging/install-appimage.sh status
 ```
 
 安装脚本可以重复跑, 会放好这些东西 (`APPS_DIR` 可改 `~/Apps`):
 
 | 位置 | 内容 |
 |---|---|
-| `~/Apps/HX-Island.AppImage` | AppImage 本体, 原子替换; 在跑的岛重启前继续用旧的那份 |
+| `~/Apps/HX-Island.AppImage` | 软链, 指向 `HX-Island-<版本>-x86_64.AppImage`, 一次 rename 切换; 在跑的岛重启前继续用旧的那份 |
+| `~/Apps/.old/` | 换下来的上一版 (留 3 份) 与换版记录 `HX-Island.swap.json` |
+| `~/.local/share/hx-island/hx-appimage-install.sh` | 校验过的 HX-UI-Qt 安装脚本, 回滚和 status 用 |
 | `~/.local/share/icons/hicolor/256x256/apps/hx-island.png` | 图标, 从 AppImage 里取 (取不到用 `assets/hx-island.png`) |
-| `~/.local/share/applications/hx-island.desktop` | `Exec=` 指向 AppImage |
-| `~/.config/systemd/user/hx-island.service` | `ExecStart=` 指向 AppImage, 盖过源码安装的单元; 单元变了才 daemon-reload 与重新启用, 然后重启 |
+| `~/.local/share/applications/hx-island.desktop` | `Exec=` 指向软链 |
+| `~/.config/systemd/user/hx-island.service` | `ExecStart=` 指向软链, 盖过源码安装的单元; 单元变了才 daemon-reload 与重新启用 |
 | `~/.local/share/kwin/scripts/hx-island` | KWin 脚本 (焦点屏与全屏屏), 变了 KWin 只重载这一个脚本 |
 
 ### 从源码构建
 
-依赖: Qt 6.8+ (Core Gui Qml Quick QuickControls2), LayerShellQt (没有时岛退成普通窗口), libpipewire-0.3 (没有时不画音乐条), CMake 3.21+, Ninja; 界面组件 HX-UI-Qt 由 CMake 按 tag `v0.8.0` 拉取 (同一 owner 下的 `HX-UI-Qt`, 本地检出用 `-DFETCHCONTENT_SOURCE_DIR_HXUIQT=<目录>`)
+依赖: Qt 6.8+ (Core Gui Qml Quick QuickControls2), LayerShellQt (没有时岛退成普通窗口), libpipewire-0.3 (没有时不画音乐条), CMake 3.21+, Ninja; 界面组件 HX-UI-Qt 由 CMake 按 tag `v0.21.0` 拉取 (同一 owner 下的 `HX-UI-Qt`, 本地检出用 `-DFETCHCONTENT_SOURCE_DIR_HXUIQT=<目录>`)
 
 ```sh
 packaging/install.sh            # 用系统 Qt 构建, 装到 ~/.local, 装 KWin 脚本, 启用 systemd 用户单元 hx-island.service

@@ -33,9 +33,11 @@ QList<ClipEntry> parseKlipperHistory(const QStringList &menu, int limit, const Q
 // a copy a password manager marked (x-kde-passwordManagerHint: secret); Klipper keeps it out of its history too
 bool isSecretCopy(const QMimeData *data);
 
-// {"version":1,"pins":["text", ...]}, newest pin first; repeats and blank texts dropped
-QStringList parsePins(const QByteArray &json);
-QByteArray serializePins(const QStringList &pins);
+// clip-pins.json: {"version": kPinsVersion, "pins": ["text", ...]}, newest pin first; repeats and blank texts dropped
+inline constexpr int kPinsVersion = 1;
+inline const QStringList kPinsKeys{QStringLiteral("pins")};
+QStringList parsePins(const QJsonObject &doc);
+QJsonObject serializePins(const QStringList &pins);
 
 // org.kde.klipper.klipper.setClipboardContents(text) on /klipper
 QDBusMessage klipperSetMessage(const QString &text);

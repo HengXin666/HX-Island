@@ -1,12 +1,12 @@
 // agenda provider: files in and out, turning todos, meetings, focus and water into reminders, the page's actions
 #include "agenda_provider.h"
 #include "../core/icons.h"
+#include "../core/state_json.h"
 
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
 #include <QProcess>
 
 #include "../core/provider.h"
@@ -25,6 +25,9 @@ const QString kTodo = QStringLiteral("todo:");
 const QString kEvent = QStringLiteral("event:");
 const QString kFocus = QStringLiteral("focus:");
 const QString kWater = QStringLiteral("water");
+// agenda.json: the focus session and the day's water, {"version": kStateVersion, ...}
+constexpr int kStateVersion = 1;
+const QStringList kStateKeys{QStringLiteral("focus"), QStringLiteral("water"), QStringLiteral("waterRangAt")};
 
 QByteArray readAll(const QString &path) {
     QFile f(path);
@@ -132,13 +135,15 @@ void AgendaProvider::reload() {
     emit cardsChanged();
 }
 
-void AgendaProvider::readTodos() { m_todos = todosFromJson(readAll(m_todosFile)); }
+void AgendaProvider::readTodos() {
+    m_todos = todosFromJson(island::readState(m_todosFile, kTodosVersion, kTodosKeys, "agenda").data);
+}
 
 // read, change, write back: the CLI may have written since the last read
 void AgendaProvider::changeTodos(const std::function<void(QList<Todo> &)> &change) {
     readTodos();
     change(m_todos);
-    writeAll(m_todosFile, todosToJson(m_todos));
+    island::writeState(m_todosFile, kTodosVersion, kTodosKeys, todosToJson(m_todos), "agenda");
 }
 
 void AgendaProvider::readCalendars() {
@@ -157,7 +162,7 @@ void AgendaProvider::readCalendars() {
 }
 
 void AgendaProvider::readState() {
-    const QJsonObject o = QJsonDocument::fromJson(readAll(m_stateFile)).object();
+    const QJsonObject o = island::readState(m_stateFile, kStateVersion, kStateKeys, "agenda").data;
     m_focus = Focus::fromJson(o.value(QLatin1String("focus")).toObject(), m_focus.workMin, m_focus.breakMin);
     m_water.readState(o.value(QLatin1String("water")).toObject());
     m_waterRangAt = o.value(QLatin1String("waterRangAt")).toInteger(-1);
@@ -167,7 +172,7 @@ void AgendaProvider::writeState() const {
     const QJsonObject o{{QStringLiteral("focus"), m_focus.toJson()},
                         {QStringLiteral("water"), m_water.stateJson()},
                         {QStringLiteral("waterRangAt"), m_waterRangAt}};
-    writeAll(m_stateFile, QJsonDocument(o).toJson());
+    island::writeState(m_stateFile, kStateVersion, kStateKeys, o, "agenda");
 }
 
 // the todos' folder (QSaveFile replaces the file, which drops a file watch) and every calendar file and folder

@@ -33,6 +33,7 @@
 #include "ui/fixture_tray.h"
 #include "ui/settings_controller.h"
 #include "ui/settings_window.h"
+#include "ui/swap_check.h"
 #include "ui/todo_cli.h"
 #include "ui/tray_cli.h"
 #include "ui/tray_icon_provider.h"
@@ -221,6 +222,11 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setQuitOnLastWindowClosed(false);
     CleanUrlOpener::install(&app);
     const AppOptions opt = parseOptions(app.arguments());
+#ifdef ISLAND_REAL_HUB
+    if (opt.fixtures.isEmpty() && !opt.shooting())
+        if (const auto rc = guardSwapStartup())
+            return *rc;
+#endif
     if (opt.noLayerShell)
         disableLayerShell();
 
@@ -313,6 +319,10 @@ int main(int argc, char *argv[]) {
     props.insert(QStringLiteral("controller"), QVariant::fromValue<QObject *>(&reminder));
     ScreenManager screens(&engine, props, &reminder, cfg);
     screens.start();
+#ifdef ISLAND_REAL_HUB
+    if (opt.fixtures.isEmpty())
+        QTimer::singleShot(0, &app, confirmSwapOnBus);
+#endif
     if (fixtures && !opt.fixtures.isEmpty() && opt.reportMemorySec < 0) {
         fixtures->setLiveLevel(true);
         QTimer::singleShot(1500, fixtures, &FixtureHub::fireInterrupt); // the scene's urgency-3 card, if any

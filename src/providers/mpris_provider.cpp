@@ -93,6 +93,13 @@ bool applyMprisProperties(MprisPlayer &p, const QVariantMap &props, qint64 now) 
             changed |= assign(p.desktopEntry, v.toString());
         } else if (k == QLatin1String("CanRaise")) {
             changed |= assign(p.canRaise, v.toBool());
+        } else if (k == QLatin1String("Volume")) {
+            const double vol = qBound(0.0, v.toDouble(), 1.0);
+            changed |= assign(p.volume, std::optional<double>(vol));
+            if (vol > 0.005)
+                p.audibleVolume = vol;
+        } else if (k == QLatin1String("CanControl")) {
+            changed |= assign(p.canControl, v.toBool());
         }
     }
     if (changed)
@@ -117,6 +124,28 @@ QDBusMessage mprisSeekMessage(const MprisPlayer &p, qint64 targetMs, qint64 now)
     const qint64 nowUs = p.positionUs + (playing && p.positionAt > 0 ? qint64((now - p.positionAt) * 1000 * p.rate) : 0);
     QDBusMessage m = QDBusMessage::createMethodCall(p.service, kPath, kPlayer, QStringLiteral("Seek"));
     m << qint64(targetUs - nowUs);
+    return m;
+}
+
+bool isStudio(const QString &service) { return service.startsWith(kPrefix + QStringLiteral("hxloli_studio")); }
+
+std::optional<double> mprisVolumeTarget(const MprisPlayer &p, const QString &actionId) {
+    if (!p.volume || !p.canControl)
+        return std::nullopt;
+    const QString arg = actionId.section(QLatin1Char(':'), 1);
+    if (arg.isEmpty())
+        return *p.volume > 0.005 ? 0.0 : (p.audibleVolume > 0.005 ? p.audibleVolume : 0.5);
+    bool ok = false;
+    const double n = arg.toDouble(&ok);
+    if (!ok)
+        return std::nullopt;
+    const bool step = arg.startsWith(QLatin1Char('+')) || arg.startsWith(QLatin1Char('-'));
+    return qBound(0.0, step ? *p.volume + n / 100.0 : n / 100.0, 1.0);
+}
+
+QDBusMessage mprisVolumeMessage(const MprisPlayer &p, double volume) {
+    QDBusMessage m = QDBusMessage::createMethodCall(p.service, kPath, kProps, QStringLiteral("Set"));
+    m << kPlayer << QStringLiteral("Volume") << QVariant::fromValue(QDBusVariant(volume));
     return m;
 }
 
@@ -159,6 +188,7 @@ QString desktopExec(const QString &entry) {
 MprisProvider::MprisProvider(QObject *parent) : MprisProvider(QDBusConnection::sessionBus(), parent) {}
 
 MprisProvider::MprisProvider(QDBusConnection bus, QObject *parent) : Provider(parent), m_bus(std::move(bus)) {
+    connect(&m_lyrics, &StudioLyrics::changed, this, &Provider::cardsChanged);
     if (!m_bus.isConnected())
         return;
     m_bus.connect(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
@@ -198,6 +228,11 @@ void MprisProvider::addPlayer(const QString &service) {
     m_bus.connect(service, kPath, kPlayer, QStringLiteral("Seeked"), watch, SLOT(onSeeked(qlonglong)));
     fetchAll(service, kRoot);
     fetchAll(service, kPlayer);
+    // a Studio on the bus: subscribe to its lyric lines (a new process may know lyrics watch even if the last did not)
+    if (isStudio(service)) {
+        m_lyrics.forget();
+        m_lyrics.watch();
+    }
     auto *call = new QDBusPendingCallWatcher(m_bus.interface()->asyncCall(QStringLiteral("GetConnectionUnixProcessID"), service), this);
     connect(call, &QDBusPendingCallWatcher::finished, this, [this, service](QDBusPendingCallWatcher *w) {
         w->deleteLater();
@@ -217,6 +252,8 @@ void MprisProvider::removePlayer(const QString &service) {
         m_bus.disconnect(service, kPath, kPlayer, QStringLiteral("Seeked"), watch, SLOT(onSeeked(qlonglong)));
         watch->deleteLater();
     }
+    if (isStudio(service))
+        m_lyrics.forget();
     if (m_players.remove(service))
         emit cardsChanged();
 }
@@ -256,6 +293,9 @@ void MprisProvider::apply(const QString &service, const QVariantMap &props) {
         qInfo("[mpris] %s %s -> %s", qPrintable(service.mid(kPrefix.size())), qPrintable(before), qPrintable(it->status));
     if (props.contains(QStringLiteral("DesktopEntry")) || it->launch.isEmpty())
         it->launch = openCommand(*it);
+    // Studio's socket may not have been up when its name appeared: try again when it starts or changes a song
+    if (isStudio(service) && (it->status != before || props.contains(QStringLiteral("Metadata"))))
+        m_lyrics.watch();
     // Players do not announce Position; re-read it whenever play state or track changes
     if (!props.contains(QStringLiteral("Position")) &&
         (it->status != before || props.contains(QStringLiteral("Metadata"))))
@@ -291,44 +331,61 @@ QString MprisProvider::openCommand(const MprisPlayer &p) const {
     return desktopExec(p.desktopEntry);
 }
 
+Card mprisCard(const MprisPlayer &p, const StudioLyricLines *lyrics) {
+    const bool playing = p.status == QLatin1String("Playing");
+    Card c;
+    c.id = QStringLiteral("mpris") + QLatin1Char('/') + p.service.mid(kPrefix.size());
+    c.provider = QStringLiteral("mpris");
+    const bool video = isVideo({p.service.mid(kPrefix.size()), p.identity, p.desktopEntry, p.url});
+    c.kind = video ? QStringLiteral("video") : QStringLiteral("media");
+    c.title = p.title.isEmpty() ? p.identity : p.title;
+    c.subtitle = p.artist;
+    c.icon = !p.artUrl.isEmpty() ? p.artUrl : video ? icon::video : icon::media;
+    c.active = playing;
+    c.urgency = playing ? 1 : 0;
+    c.positionMs = p.positionUs / 1000;
+    c.positionAt = p.positionAt;
+    c.durationMs = p.lengthUs >= 0 ? p.lengthUs / 1000 : -1;
+    c.rate = playing ? p.rate : 0.0;
+    c.openApp = p.launch;
+    c.app = mprisApp(p);
+    c.pid = p.pid;
+    c.updatedAt = p.updatedAt;
+    if (p.canPrev)
+        c.actions.append({QStringLiteral("previous"), video ? QStringLiteral("上一个") : QStringLiteral("上一首"), QStringLiteral("skip-back"), QStringLiteral("plain")});
+    c.actions.append({QStringLiteral("play-pause"), playing ? QStringLiteral("暂停") : QStringLiteral("播放"),
+                      playing ? QStringLiteral("pause") : QStringLiteral("play"), QStringLiteral("primary")});
+    if (p.canNext)
+        c.actions.append({QStringLiteral("next"), video ? QStringLiteral("下一个") : QStringLiteral("下一首"), QStringLiteral("skip-forward"), QStringLiteral("plain")});
+    // the progress line takes a click or a drag: activate("seek:<ms>")
+    if (p.canSeek && p.lengthUs > 0)
+        c.actions.append({QStringLiteral("seek"), QStringLiteral("跳转"), QString(), QStringLiteral("plain")});
+    // HXLoLi Studio's desktop lyrics: the id is the command a click sends, the style says whether they are on
+    if (p.lyricsShown)
+        c.actions.append({*p.lyricsShown ? QStringLiteral("lyrics-off") : QStringLiteral("lyrics-on"), QStringLiteral("桌面歌词"),
+                          QStringLiteral("captions"), *p.lyricsShown ? QStringLiteral("primary") : QStringLiteral("plain")});
+    // the volume button: a click mutes or unmutes, the wheel steps (activate "volume", "volume:+5" / "volume:-5")
+    if (p.volume && p.canControl) {
+        const int pct = qRound(*p.volume * 100);
+        c.actions.append({QStringLiteral("volume"), QStringLiteral("音量 %1%").arg(pct),
+                          pct == 0 ? QStringLiteral("volume-x") : pct < 50 ? QStringLiteral("volume-1") : QStringLiteral("volume-2"),
+                          QStringLiteral("plain")});
+        c.detail.insert(QStringLiteral("volume"), *p.volume);
+    }
+    if (lyrics && !lyrics->empty())
+        c.detail.insert(QStringLiteral("lyrics"), lyrics->toVariantMap());
+    return c;
+}
+
 QList<Card> MprisProvider::cards() const {
     QList<Card> out;
+    const StudioLyricLines &lyrics = m_lyrics.lines();
     for (const auto &p : m_players) {
-        const bool playing = p.status == QLatin1String("Playing");
-        if (!playing && p.status != QLatin1String("Paused"))
+        if (p.status != QLatin1String("Playing") && p.status != QLatin1String("Paused"))
             continue;
-        Card c;
-        c.id = id() + QLatin1Char('/') + p.service.mid(kPrefix.size());
-        c.provider = id();
-        const bool video = isVideo({p.service.mid(kPrefix.size()), p.identity, p.desktopEntry, p.url});
-        c.kind = video ? QStringLiteral("video") : QStringLiteral("media");
-        c.title = p.title.isEmpty() ? p.identity : p.title;
-        c.subtitle = p.artist;
-        c.icon = !p.artUrl.isEmpty() ? p.artUrl : video ? icon::video : icon::media;
-        c.active = playing;
-        c.urgency = playing ? 1 : 0;
-        c.positionMs = p.positionUs / 1000;
-        c.positionAt = p.positionAt;
-        c.durationMs = p.lengthUs >= 0 ? p.lengthUs / 1000 : -1;
-        c.rate = playing ? p.rate : 0.0;
-        c.openApp = p.launch;
-        c.app = mprisApp(p);
-        c.pid = p.pid;
-        c.updatedAt = p.updatedAt;
-        if (p.canPrev)
-            c.actions.append({QStringLiteral("previous"), video ? QStringLiteral("上一个") : QStringLiteral("上一首"), QStringLiteral("skip-back"), QStringLiteral("plain")});
-        c.actions.append({QStringLiteral("play-pause"), playing ? QStringLiteral("暂停") : QStringLiteral("播放"),
-                          playing ? QStringLiteral("pause") : QStringLiteral("play"), QStringLiteral("primary")});
-        if (p.canNext)
-            c.actions.append({QStringLiteral("next"), video ? QStringLiteral("下一个") : QStringLiteral("下一首"), QStringLiteral("skip-forward"), QStringLiteral("plain")});
-        // the progress line takes a click or a drag: activate("seek:<ms>")
-        if (p.canSeek && p.lengthUs > 0)
-            c.actions.append({QStringLiteral("seek"), QStringLiteral("跳转"), QString(), QStringLiteral("plain")});
-        // HXLoLi Studio's desktop lyrics: the id is the command a click sends, the style says whether they are on
-        if (p.lyricsShown)
-            c.actions.append({*p.lyricsShown ? QStringLiteral("lyrics-off") : QStringLiteral("lyrics-on"), QStringLiteral("桌面歌词"),
-                              QStringLiteral("captions"), *p.lyricsShown ? QStringLiteral("primary") : QStringLiteral("plain")});
-        out.append(c);
+        // Studio's own card, or the browser's when Studio sings for the blog page playing there (same song title)
+        const bool sung = isStudio(p.service) || (!lyrics.title.isEmpty() && lyrics.title == p.title);
+        out.append(mprisCard(p, sung ? &lyrics : nullptr));
     }
     return out;
 }
@@ -343,6 +400,13 @@ void MprisProvider::activate(const QString &cardId, const QString &actionId) {
             qInfo("[mpris] %s seek to %lld ms", qPrintable(service.mid(kPrefix.size())), static_cast<long long>(targetMs));
             m_bus.asyncCall(mprisSeekMessage(*it, targetMs, nowMs()));
         }
+        return;
+    }
+    if (actionId == QLatin1String("volume") || actionId.startsWith(QLatin1String("volume:"))) {
+        const auto it = m_players.constFind(service);
+        const auto target = it != m_players.constEnd() ? mprisVolumeTarget(*it, actionId) : std::nullopt;
+        if (target)
+            m_bus.asyncCall(mprisVolumeMessage(*it, *target));
         return;
     }
     if (actionId == QLatin1String("lyrics-on") || actionId == QLatin1String("lyrics-off")) {

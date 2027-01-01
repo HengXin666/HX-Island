@@ -1,6 +1,7 @@
 // shelf: dropped files are kept as references across restarts, removing one never touches the file
 #include <QDBusMessage>
 #include <QFile>
+#include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -51,8 +52,9 @@ private slots:
     void fileRoundTripsAndRejectsJunk() {
         const QList<ShelfItem> items{{"/home/a/b c.png", 5}, {"/tmp/d", 4}};
         QCOMPARE(parseShelf(serializeShelf(items)), items);
-        QVERIFY(parseShelf("not json").isEmpty());
-        QCOMPARE(parseShelf(R"({"items":[{"path":"rel/x"},{"path":"/a"},{"path":"/a/"}]})").size(), 1);
+        QVERIFY(parseShelf({}).isEmpty());
+        const auto doc = QJsonDocument::fromJson(R"({"items":[{"path":"rel/x"},{"path":"/a"},{"path":"/a/"}]})");
+        QCOMPARE(parseShelf(doc.object()).size(), 1);
     }
 
     void dropsPersistAcrossRestarts() {

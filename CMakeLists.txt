@@ -1,6 +1,6 @@
 # hx-island: 灵动岛 for KDE Plasma 6 Wayland. One layer-shell surface per screen, cards from islandcore (docs/contract.md)
 cmake_minimum_required(VERSION 3.21)
-project(hx-island VERSION 0.3.0 LANGUAGES CXX)
+project(hx-island VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,7 +37,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(HxUiQt
     GIT_REPOSITORY ${HXUI_GIT}
-    GIT_TAG        v0.13.0
+    GIT_TAG        v0.21.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
@@ -84,7 +84,8 @@ if(NOT ISLAND_FAKE_HUB) # the tray drawer needs islandcore's tray host
         src/ui/tray_cli.cpp src/ui/tray_cli.h
         src/ui/todo_cli.cpp src/ui/todo_cli.h
         src/ui/settings_controller.cpp src/ui/settings_controller.h
-        src/ui/settings_window.cpp src/ui/settings_window.h)
+        src/ui/settings_window.cpp src/ui/settings_window.h
+        src/ui/swap_check.cpp src/ui/swap_check.h)
 endif()
 target_include_directories(hx-island PRIVATE src)
 target_compile_options(hx-island PRIVATE -Wall -Wextra)

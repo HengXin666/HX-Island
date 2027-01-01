@@ -13,6 +13,7 @@ add_library(islandcore STATIC
     sound_player.h sound_player.cpp
     sse_parser.h sse_parser.cpp
     bootstrap.h bootstrap.cpp
+    state_json.h state_json.cpp
     tray_types.h
     tray_parse.h tray_parse.cpp
     tray_dbus_types.h tray_dbus_types.cpp
@@ -33,6 +34,7 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/studio_lyrics.h ${ISLAND_PROVIDERS_DIR}/studio_lyrics.cpp
     ${ISLAND_PROVIDERS_DIR}/media_kind.h ${ISLAND_PROVIDERS_DIR}/media_kind.cpp
     ${ISLAND_PROVIDERS_DIR}/net_provider.h ${ISLAND_PROVIDERS_DIR}/net_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/notify_parse.h ${ISLAND_PROVIDERS_DIR}/notify_parse.cpp
@@ -60,6 +62,8 @@ set_target_properties(islandcore PROPERTIES AUTOMOC ON)
 target_compile_features(islandcore PUBLIC cxx_std_20)
 target_include_directories(islandcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. )
 target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::Qml)
+# StateFile for the providers' JSON, the swap guard for main
+target_link_libraries(islandcore PUBLIC HxUi::UpdateCore)
 # the notify provider's monitor is its own libdbus connection (QtDBus cannot be a BecomeMonitor connection)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DBUS1 REQUIRED IMPORTED_TARGET dbus-1)

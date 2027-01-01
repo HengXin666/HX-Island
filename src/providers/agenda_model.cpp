@@ -149,19 +149,19 @@ std::optional<Todo> Todo::fromJson(const QJsonObject &o) {
     return t;
 }
 
-QList<Todo> todosFromJson(const QByteArray &json) {
+QList<Todo> todosFromJson(const QJsonObject &doc) {
     QList<Todo> out;
-    for (const auto &v : QJsonDocument::fromJson(json).object().value(QLatin1String("todos")).toArray())
+    for (const auto &v : doc.value(QLatin1String("todos")).toArray())
         if (auto t = Todo::fromJson(v.toObject()))
             out.append(*t);
     return out;
 }
 
-QByteArray todosToJson(const QList<Todo> &todos) {
+QJsonObject todosToJson(const QList<Todo> &todos) {
     QJsonArray items;
     for (const auto &t : todos)
         items.append(t.toJson());
-    return QJsonDocument(QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("todos"), items}}).toJson();
+    return {{QStringLiteral("todos"), items}};
 }
 
 QString newTodoId() { return QStringLiteral("t") + QUuid::createUuid().toString(QUuid::Id128).left(10); }

@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <optional>
 
 namespace island::agenda {
@@ -35,8 +36,11 @@ struct Todo {
     static std::optional<Todo> fromJson(const QJsonObject &o);
 };
 
-QList<Todo> todosFromJson(const QByteArray &json);
-QByteArray todosToJson(const QList<Todo> &todos);
+// todos.json: {"version": kTodosVersion, "todos": [...]}, read and written with state_json.h
+inline constexpr int kTodosVersion = 1;
+inline const QStringList kTodosKeys{QStringLiteral("todos")};
+QList<Todo> todosFromJson(const QJsonObject &doc);
+QJsonObject todosToJson(const QList<Todo> &todos);
 QString newTodoId();
 
 // "一三五", "1,3,5", "mon,wed,fri", "工作日", "周末" -> weekday bits; 0 when nothing parsed

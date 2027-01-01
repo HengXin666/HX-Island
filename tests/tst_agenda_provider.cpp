@@ -102,7 +102,9 @@ private slots:
         t.createdAt = m_now;
         QFile f(m_dir->filePath("todos.json"));
         QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write(island::agenda::todosToJson({t}));
+        QJsonObject doc = island::agenda::todosToJson({t});
+        doc.insert("version", island::agenda::kTodosVersion);
+        f.write(QJsonDocument(doc).toJson());
         f.close();
         QTRY_COMPARE_WITH_TIMEOUT(p->todos().size(), 1, 3000);
         QVERIFY(p->engine()->scheduler().find("todo:cli1"));
