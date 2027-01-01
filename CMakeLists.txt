@@ -1,6 +1,6 @@
 # hx-island: 灵动岛 for KDE Plasma 6 Wayland. One layer-shell surface per screen, cards from islandcore (docs/contract.md)
 cmake_minimum_required(VERSION 3.21)
-project(hx-island VERSION 0.4.0 LANGUAGES CXX)
+project(hx-island VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
