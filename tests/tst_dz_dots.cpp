@@ -159,6 +159,13 @@ private slots:
         QVERIFY(l.property("k").property(0).toNumber() < 1.01);
         QCOMPARE(call("dockHit", {n, 419, c4}).toInt(), 4);
         QCOMPARE(call("dockHit", {n, 419, 5}).toInt(), -1);
+        // the magnified row: the icon drawn under the cursor is the one a click opens, at every x along the row
+        for (double x = flat.property("c").property(0).toNumber(); x < flat.property("c").property(quint32(n - 1)).toNumber(); x += 3) {
+            const QJSValue m = call("dockLayout", {n, 419, x});
+            const int i = call("dockHitAt", {m, x}).toInt();
+            QVERIFY(i >= 0);
+            QVERIFY(qAbs(m.property("c").property(quint32(i)).toNumber() - x) <= 24 * m.property("k").property(quint32(i)).toNumber() / 2);
+        }
     }
 
     // daozai src/hover_navigation.rs hover_waits_and_restarts_per_target, ported

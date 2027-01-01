@@ -93,6 +93,15 @@ function dockHit(n, width, cursorX) {
     const i = Math.floor((cursorX - base) / DOCK_SLOT)
     return i >= 0 && i < n ? i : -1
 }
+// the icon under cursorX in a laid-out dock (dockLayout), magnified as drawn: -1 outside
+function dockHitAt(layout, cursorX) {
+    for (let i = 0; i < layout.c.length; ++i) {
+        const half = DOCK_SLOT * layout.k[i] / 2
+        if (cursorX >= layout.c[i] - half && cursorX < layout.c[i] + half)
+            return i
+    }
+    return -1
+}
 // the dot under cursorX with 岛仔's hit boxes (w + gap, daozai src/app.rs:6328): -1 outside
 function dotHit(layout, cursorX) {
     for (let i = 0; i < layout.x.length; ++i)

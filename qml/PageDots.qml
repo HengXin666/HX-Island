@@ -87,7 +87,7 @@ Item {
     property real pointerX: -1
     readonly property real cursorX: shotCursorX >= 0 ? shotCursorX : pointerX
     readonly property var dockL: D.dockLayout(count, width, hovered && cursorX >= 0 ? cursorX : null)
-    readonly property int under: hovered && cursorX >= 0 ? D.dockHit(count, width, cursorX) : -1
+    readonly property int under: hovered && cursorX >= 0 ? D.dockHitAt(dockL, cursorX) : -1 // as drawn, magnified
 
     // what the pointer may touch: the dot row (岛仔's 12 px tall hit band), grown to the dock while open
     readonly property real restW: count * D.DOCK_SLOT
@@ -109,7 +109,7 @@ Item {
         TapHandler {
             onTapped: (ev) => {
                 const x = ev.position.x + zone.x
-                const i = root.e > 0.5 ? D.dockHit(root.count, root.width, x) : D.dotHit(root.dots, x)
+                const i = root.e > 0.5 ? D.dockHitAt(D.dockLayout(root.count, root.width, x), x) : D.dotHit(root.dots, x)
                 if (i >= 0) root.requested(root.entries[i].id)
             }
         }
@@ -118,7 +118,7 @@ Item {
     // 悬停切换页面: rest 0.2 s on an icon (daozai src/hover_navigation.rs)
     property var st: ({ pending: null, since: 0, selX: null, selY: null })
     function dwellAt(x, y) {
-        const i = D.dockHit(count, width, x)
+        const i = D.dockHitAt(D.dockLayout(count, width, x), x)
         const r = D.dwell(st, i >= 0 && i !== current ? entries[i].id : null, x, y, Date.now() / 1000)
         if (r.fire !== null) { dwellTimer.stop(); requested(r.fire) }
         else if (r.wait !== null) { dwellTimer.interval = Math.max(1, r.wait * 1000); dwellTimer.x = x; dwellTimer.y = y; dwellTimer.restart() }
