@@ -120,12 +120,16 @@ private slots:
         const Config a = Config::fromJson(base);
         ProviderHub *hub = createHub(a, this);
         QVERIFY(hub->provider("net") && hub->provider("weather") && hub->provider("shelf"));
+        QVERIFY(hub->pagesOrder().isEmpty()); // no pages.order: 岛仔's default order (island.js pagePos)
         QPointer<Provider> net = hub->provider("net"), weather = hub->provider("weather"), shelf = hub->provider("shelf");
 
         QJsonObject root = QJsonDocument::fromJson(base).object();
         Config::setValueAt(root, "providers.weather.city", QStringLiteral("杭州"));
         Config::setValueAt(root, "providers.net.enabled", false);
         Config::setValueAt(root, "general.hover_switch", true);
+        // settings 页面管理: the order and the on / off switches reach the island live
+        Config::setValueAt(root, "pages.order", QJsonArray{QStringLiteral("weather"), QStringLiteral("music")});
+        Config::setValueAt(root, "pages.enabled.health", false);
         const Config b = Config::fromJson(QJsonDocument(root).toJson());
         applyConfig(hub, b, a);
         QVERIFY(!net);                      // turned off: gone
@@ -134,6 +138,8 @@ private slots:
         QVERIFY(hub->provider("weather"));
         QCOMPARE(hub->provider("shelf"), shelf.data()); // untouched
         QVERIFY(hub->hoverSwitch());
+        QCOMPARE(hub->pagesOrder(), (QStringList{QStringLiteral("weather"), QStringLiteral("music")}));
+        QCOMPARE(hub->pagesEnabled().value(QStringLiteral("health")), QVariant(false));
 
         Config::setValueAt(root, "providers.net.enabled", true);
         applyConfig(hub, Config::fromJson(QJsonDocument(root).toJson()), b);

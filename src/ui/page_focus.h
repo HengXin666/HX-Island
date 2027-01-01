@@ -28,7 +28,7 @@ namespace island {
 struct PageEntry {
     QString id;
     int rank = -1; // island.js liveRank: >= 0 while a live activity (lower wins), else -1
-    int slot = 99; // 岛仔 page order (island.js daozaiPages index): the pager sorts by it, arrival breaks ties
+    int slot = 99; // the page's place in the page order (island.js pagePos): the pager sorts by it, arrival breaks ties
 };
 
 // The rules above as a plain value, time passed in (tests drive it directly)

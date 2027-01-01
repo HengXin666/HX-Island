@@ -94,7 +94,8 @@ Item {
     }
     // re-evaluated when a card's kind, activity or urgency changes, not only when rows come and go
     // every 岛仔 page in its order (island.js pagerEntries): cards plus card-less pages, so each page shows its empty state
-    readonly property var pagerInput: Island.pagerEntries(cards, compactKinds, frontApps, hub && hub.pagesEnabled ? hub.pagesEnabled : null)
+    readonly property var pagerInput: Island.pagerEntries(cards, compactKinds, frontApps, hub && hub.pagesEnabled ? hub.pagesEnabled : null,
+                                                         hub && hub.pagesOrder ? hub.pagesOrder : null)
     onPagerInputChanged: pager.sync(pagerInput, tray ? ["tray"] : [])
     readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving

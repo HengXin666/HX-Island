@@ -280,20 +280,34 @@ function pageOn(i, enabled) {
     const set = enabled ? enabled[daozaiPages[i].key] : undefined
     return set === undefined ? !daozaiPages[i].off : !!set
 }
+// where page slot i sits in the island's page order: config.json pages.order (page keys, settings 页面管理) first,
+// the pages it leaves out (or an empty / unset order) after them in 岛仔's default order. Slots past the pages (the
+// tray 98, cards with no page 99) keep their number, so they stay last
+function pagePos(i, order) {
+    if (i < 0 || i >= daozaiPages.length)
+        return i
+    const seen = {}, keys = []
+    for (const k of (order || []))
+        if (typeof k === "string" && !seen[k] && daozaiPages.some(p => p.key === k)) { seen[k] = true; keys.push(k) }
+    for (const p of daozaiPages)
+        if (!seen[p.key]) keys.push(p.key)
+    return keys.indexOf(daozaiPages[i].key)
+}
 // the pager input: every card ({id, rank, slot}) plus one card-less entry per default-on 岛仔 page with no card, so
-// each page shows (its empty state) in 岛仔's order even before anything feeds it
-function pagerEntries(cards, kinds, front, enabled) {
+// each page shows (its empty state) even before anything feeds it. slot is the page's place in the page order
+// (pagePos), which PageFocus sorts by
+function pagerEntries(cards, kinds, front, enabled, order) {
     const out = [], have = {}
     for (const c of cards) {
         if (template(c) === "osd")
             continue
         const s = daozaiIndex(c)
         have[s] = true
-        out.push({ id: c.id, rank: liveRank(c, kinds, front), slot: s })
+        out.push({ id: c.id, rank: liveRank(c, kinds, front), slot: pagePos(s, order) })
     }
     for (let i = 0; i < daozaiPages.length; ++i)
         if (pageOn(i, enabled) && !have[i])
-            out.push({ id: "dz:" + daozaiPages[i].key, rank: -1, slot: i })
+            out.push({ id: "dz:" + daozaiPages[i].key, rank: -1, slot: pagePos(i, order) })
     return out
 }
 // the card a page leads with when several feed it (邮箱: the inbox before the code; 置物架: the shelf before the clips)

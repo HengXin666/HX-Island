@@ -117,6 +117,13 @@ void ProviderHub::setPagesEnabled(const QVariantMap &enabled) {
     emit pagesEnabledChanged();
 }
 
+void ProviderHub::setPagesOrder(const QStringList &order) {
+    if (m_pagesOrder == order)
+        return;
+    m_pagesOrder = order;
+    emit pagesOrderChanged();
+}
+
 void ProviderHub::setHoverSwitch(bool on) {
     if (m_hoverSwitch == on)
         return;

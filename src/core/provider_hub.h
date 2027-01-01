@@ -32,6 +32,9 @@ class ProviderHub : public QAbstractListModel {
     Q_PROPERTY(bool hoverSwitch READ hoverSwitch WRITE setHoverSwitch NOTIFY hoverSwitchChanged)
     // config.json pages.enabled ({page key: bool}, settings 页面管理): a page set false leaves the island's ring
     Q_PROPERTY(QVariantMap pagesEnabled READ pagesEnabled WRITE setPagesEnabled NOTIFY pagesEnabledChanged)
+    // config.json pages.order (page keys, settings 页面管理 drag order): the island's page order; pages it leaves out
+    // follow in 岛仔's default order (island.js pagePos)
+    Q_PROPERTY(QStringList pagesOrder READ pagesOrder WRITE setPagesOrder NOTIFY pagesOrderChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -93,6 +96,8 @@ public:
     void setHoverSwitch(bool on);
     QVariantMap pagesEnabled() const { return m_pagesEnabled; }
     void setPagesEnabled(const QVariantMap &enabled);
+    QStringList pagesOrder() const { return m_pagesOrder; }
+    void setPagesOrder(const QStringList &order);
 
     // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf).
     // An action "settings:<section>" goes to no provider: the hub emits settingsRequested(section)
@@ -114,6 +119,7 @@ signals:
     void frontAppsChanged();
     void hoverSwitchChanged();
     void pagesEnabledChanged();
+    void pagesOrderChanged();
     void interrupt(const QVariantMap &card);
     // a card's action asked for the settings window at that section (the weather card's 去设置: "weather")
     void settingsRequested(const QString &section);
@@ -143,6 +149,7 @@ private:
     QVariantList m_frontApps;
     bool m_hoverSwitch = false;
     QVariantMap m_pagesEnabled;
+    QStringList m_pagesOrder;
 };
 
 } // namespace island

@@ -95,6 +95,7 @@ ProviderHub *createHub(const Config &config, QObject *parent) {
     hub->setCompact(config.compact);
     hub->setHoverSwitch(config.hoverSwitch());
     hub->setPagesEnabled(config.pages.value(QStringLiteral("enabled")).toObject().toVariantMap());
+    hub->setPagesOrder(config.pageOrder());
     for (const auto &id : allIds(config)) {
         if (!config.enabled(id))
             continue;
@@ -109,6 +110,7 @@ void applyConfig(ProviderHub *hub, const Config &next, const Config &previous) {
     hub->setCompact(next.compact);
     hub->setHoverSwitch(next.hoverSwitch());
     hub->setPagesEnabled(next.pages.value(QStringLiteral("enabled")).toObject().toVariantMap());
+    hub->setPagesOrder(next.pageOrder());
     for (const auto &id : allIds(next)) {
         Provider *p = hub->provider(id);
         if (p && (!next.enabled(id) || next.section(id) != previous.section(id))) {

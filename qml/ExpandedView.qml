@@ -29,7 +29,8 @@ Item {
     // the pointer leaves (IslandSurface.held). Reset each time the island opens
     property bool keepOpen: false
     property bool dragging: false
-    // the page ring: one entry per 岛仔 page in its default order (island.js daozaiPages; PageFocus sorts the same way),
+    // the page ring: one entry per 岛仔 page in the page order (pages.order over 岛仔's default, island.js pagePos;
+    // PageFocus sorts the same way),
     // a card-less page ("dz:<key>") shows its empty state; several cards on one page (邮箱 inbox + code, 置物架 shelf +
     // clips) are one page led by its primary card; 系统性能/工作台 stay off (daozai src/model.rs:575)
     function slotFor(id) { return Island.slotOf(id, cardById[id] || null) }
@@ -45,7 +46,8 @@ Item {
             else if (prim !== "" && c && Island.template(c) === prim) out[bySlot[s]].id = id
             else if (out[bySlot[s]].id.indexOf("dz:") === 0) out[bySlot[s]].id = id
         }
-        return out.sort((a, b) => a.s - b.s).map(x => x.id)
+        const order = hub && hub.pagesOrder ? hub.pagesOrder : null // settings 页面管理's order (island.js pagePos)
+        return out.sort((a, b) => Island.pagePos(a.s, order) - Island.pagePos(b.s, order)).map(x => x.id)
     }
     // pageId may be a secondary card of a page (the code card of 邮箱): it shows that page
     readonly property int index: {
