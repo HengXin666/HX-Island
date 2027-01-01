@@ -58,13 +58,14 @@ int SettingsWindow::shoot(const QString &dir) {
     QDir().mkpath(dir);
     const qreal dpr = qApp->devicePixelRatio();
     const QString suffix = dpr > 1.5 ? QStringLiteral("@2x") : QString();
-    QObject *theme = m_engine->singletonInstance<QObject *>("HxUi", "Theme");
     int failures = 0;
-    for (const QString &mode : {QStringLiteral("dark"), QStringLiteral("light")})
-    for (const QString &s : {QStringLiteral("general"), QStringLiteral("pages"), QStringLiteral("weather"),
-                             QStringLiteral("aiquota"), QStringLiteral("providers"), QStringLiteral("about")}) {
-        if (theme)
-            theme->setProperty("mode", mode);
+    const QString mode = QStringLiteral("dark"); // the window follows general.settings_theme; shots use the config's
+    for (const QString &s : {QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("position"),
+                             QStringLiteral("pages"), QStringLiteral("music"), QStringLiteral("focus"),
+                             QStringLiteral("tasks"), QStringLiteral("notify"), QStringLiteral("mail"),
+                             QStringLiteral("calendar"), QStringLiteral("quota"), QStringLiteral("weather"),
+                             QStringLiteral("time-island"), QStringLiteral("performance"), QStringLiteral("wireless"),
+                             QStringLiteral("about")}) {
         open(s);
         if (!m_window)
             return 1;

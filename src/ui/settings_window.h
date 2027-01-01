@@ -24,7 +24,7 @@ public:
     QQuickWindow *window() const { return m_window; }
     SettingsController *controller() const { return m_controller; }
 
-    // general | pages | weather | aiquota | providers | about; empty keeps the section
+    // a section (SettingsController::section) or a page key (the gear); empty keeps the section
     void open(const QString &section = {});
     // screenshots: every section to dir/settings-<section>.png, then returns the failures
     int shoot(const QString &dir);

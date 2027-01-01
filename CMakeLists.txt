@@ -94,14 +94,19 @@ foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
-set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/qml/Dz.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/qml/Dz.qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SetPal.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+# the settings window's sidebar / feature-card icons (岛仔's, see assets/settings-icons/LICENSE), loaded by SetSidebarRow
+# and SetFeatureHeader as "assets/settings-icons/<icon>.png" relative to the module root
+file(GLOB ISLAND_SETTINGS_ICONS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} assets/settings-icons/*.png)
+list(SORT ISLAND_SETTINGS_ICONS)
 # the island's own mark (the blog mascot): face.png in the pill / tray toggle, hx-island.png the window icon
 set_source_files_properties(assets/face-128.png PROPERTIES QT_RESOURCE_ALIAS face.png)
 qt_add_qml_module(hx-island
     URI IslandUi
     VERSION 1.0
     QML_FILES ${ISLAND_QML}
-    RESOURCES assets/face-128.png assets/hx-island.png)
+    RESOURCES assets/face-128.png assets/hx-island.png ${ISLAND_SETTINGS_ICONS})
 target_link_libraries(hx-island PRIVATE Qt6::Quick Qt6::QuickControls2)
 hxui_link(hx-island)
 
