@@ -33,7 +33,7 @@ QtObject {
     readonly property var kRESIDENT_ORDER: ["battery", "pet", "clock", "weather", "quota", "music", "focus", "performance", "bluetooth"]
     // pages — daozai src/app.rs:102, model.rs:575 (page_order / visible_pages defaults)
     readonly property var kPAGE_NAMES: ["音乐", "专注", "健康", "置物架", "待办", "邮箱", "AI 额度", "日程", "天气", "系统性能", "无线设备", "时光岛", "工作台"]
-    readonly property var kPAGE_KEYS: ["music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather", "performance", "wireless", "time-island", "workbench"]
+    readonly property var kPAGE_KEYS: ["music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather", "performance", "wireless", "time-island", "hx-apps"]
     readonly property var kPAGE_ORDER: [12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 9, 10]
     readonly property var kPAGE_VISIBLE: [true, true, true, true, true, true, true, true, true, false, true, true, false]
     // the resident bar's face: 岛仔 on Linux falls back to Noto Sans CJK SC for Latin and CJK alike (src/theme.rs:210-218;

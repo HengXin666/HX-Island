@@ -20,7 +20,7 @@ Rectangle {
     }
     function put(path, v) { root.controller.setValue(path, v) }
     function putAll(map) { root.controller.setValues(map) }
-    // a 岛仔 page (island.js daozaiPages key, or workbench) is on: pages.enabled over 岛仔's defaults
+    // a 岛仔 page (island.js daozaiPages key, or hx-apps) is on: pages.enabled over 岛仔's defaults
     function moduleOn(key) {
         const e = val("pages.enabled", ({}))
         if (e[key] !== undefined) return !!e[key]
@@ -71,7 +71,7 @@ Rectangle {
     }
     // older ids (the island's page keys, #71's sections) → the section that holds them
     readonly property var aliases: ({ "health": "focus", "shelf": "tasks", "aiquota": "quota", "providers": "pages",
-                                      "workbench": "general", "notifications": "notify" })
+                                      "hx-apps": "general", "notifications": "notify" })
     readonly property string section: {
         const s = root.controller.section || "general"
         return aliases[s] || s

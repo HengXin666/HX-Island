@@ -200,3 +200,8 @@ target_compile_definitions(tst_dz_dots PRIVATE ISLAND_JS="${CMAKE_CURRENT_SOURCE
 # children of the island get the environment it started with (QSG_RENDER_LOOP, controls style, IM, QPA) (#117)
 island_test(tst_launch_env)
 target_include_directories(tst_launch_env PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+# the resident clock's text and its next tick (qml/dzclock.js)
+island_test(tst_dz_clock)
+target_link_libraries(tst_dz_clock PRIVATE Qt6::Qml)
+target_compile_definitions(tst_dz_clock PRIVATE DZCLOCK_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzclock.js")

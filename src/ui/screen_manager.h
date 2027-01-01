@@ -60,6 +60,7 @@ private:
     QString hovered_;  // the screen whose island the pointer last entered
     QString active_;
     QStringList fullscreen_; // outputs whose topmost window is fullscreen (the KWin script)
+    bool hideFullscreen_ = true; // general.hide_fullscreen (设置 通用 › 全屏时隐藏)
     QSet<QString> hidden_;   // outputs whose island is unmapped for it
 };
 

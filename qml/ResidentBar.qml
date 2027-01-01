@@ -49,6 +49,7 @@ Item {
     FrameAnimation { running: bar.animate && (!!bar.music && bar.music.playing || !!bar.timer || bar.pet); onTriggered: bar.t += frameTime }
 
     TextMetrics { id: tempTm; font.family: Dz.kFONT; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; text: bar.weather ? bar.weather.text : "" }
+    TextMetrics { id: clockMetrics; font.family: Dz.kFONT; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; text: bar.clock }
 
     // the wireless slot: bluetooth_ui.rs resident_slot / resident_width (style 0: ring + reading)
     function wirelessSlot(d) {
@@ -69,7 +70,8 @@ Item {
     }
     // app.rs:3520-3595: new → performance → weather widen → hide clock → wireless → custom order
     readonly property var layout: {
-        const l = DzBar.make({ battery: !!battery, quotas: quotas.length, music: !!music, focus: !!timer, bell: bell, pet: pet, weather: !!weather })
+        const l = DzBar.make({ battery: !!battery, quotas: quotas.length, music: !!music, focus: !!timer, bell: bell, pet: pet, weather: !!weather,
+                                clockWidth: clock.length > 5 ? clockMetrics.advanceWidth : 0 })
         if (performance)
             DzBar.addPerformance(l, 146)
         if (weather) // weather_ui.rs weather_pill_extra: icon 15 + gap 3 + the temperature's ink + 2

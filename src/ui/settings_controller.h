@@ -64,6 +64,12 @@ public:
     Q_INVOKABLE QVariant value(const QString &path) const;
     // writes one key; an undefined or null value removes it (the default applies again). False when the write failed
     Q_INVOKABLE bool setValue(const QString &path, const QVariant &value);
+    // 开机启动 (general.autostart): writing it also enables / disables the systemd user unit. The command to run
+    // (program, args); tests replace launch to see it without starting systemctl
+    static QStringList autostartArgs(bool on) {
+        return {QStringLiteral("--user"), on ? QStringLiteral("enable") : QStringLiteral("disable"), QStringLiteral("hx-island.service")};
+    }
+    std::function<void(const QString &, const QStringList &)> launch;
     // several keys in one write ({"providers.weather.city": "杭州", ...}); null removes a key
     Q_INVOKABLE bool setValues(const QVariantMap &values);
     // the weather the island last read for the place set now (the weather cache), for 天气's top card: { place, temp,
@@ -91,6 +97,7 @@ signals:
     void pageRequested(const QString &key);
 
 private:
+    bool writeValue(const QString &path, const QVariant &value);
     bool write(const std::function<void(QJsonObject &)> &edit);
     void refresh();
 

@@ -44,6 +44,19 @@ class TstSettings : public QObject {
     QTemporaryDir m_dir;
 
 private slots:
+    // 开机启动: the switch enables / disables the systemd user unit, not only the config key (blind review C #2)
+    void autostartRunsSystemctl() {
+        SettingsController c(m_dir.filePath("autostart.json"));
+        QStringList seen;
+        c.launch = [&](const QString &prog, const QStringList &args) { seen = QStringList{prog} + args; };
+        QVERIFY(c.setValue("general.autostart", true));
+        QCOMPARE(seen, (QStringList{"systemctl", "--user", "enable", "hx-island.service"}));
+        QVERIFY(c.setValue("general.autostart", false));
+        QCOMPARE(seen, (QStringList{"systemctl", "--user", "disable", "hx-island.service"}));
+        seen.clear();
+        QVERIFY(c.setValue("general.hover_switch", true));
+        QVERIFY(seen.isEmpty());
+    }
     void writesOneKeyAndKeepsTheRest() {
         const QString p = m_dir.filePath("a.json");
         QFile f(p);

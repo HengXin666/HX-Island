@@ -12,7 +12,9 @@ Item {
     readonly property real collapsedIconScale: 0.85   // daozai src/messenger.rs:47 collapsed_icon_scale
     readonly property real dotR: 2.6                  // daozai src/app.rs draw_unread_stack c.circle(x+8,y-7,2.6)
     readonly property color dotColor: Qt.rgba(255 / 255, 59 / 255, 48 / 255, 1) // daozai src/app.rs Color32::from_rgb(255,59,48)
-    readonly property var sources: (card && card.items ? card.items : [])
+    // the pill's left side already shows the newest source (Island.lead: card.app / card.icon): the stack lists the
+    // other apps only, so 微信 is not drawn twice (blind review C #10)
+    readonly property var sources: (card && card.items ? card.items : []).filter(it => !(it && ((card.app && it.app === card.app) || (card.icon && it.icon === card.icon))))
     implicitWidth: sources.length === 0 ? 0 : 32 + unreadStep * (sources.length - 1) // daozai src/app.rs unread_stack_len
     implicitHeight: barH
 

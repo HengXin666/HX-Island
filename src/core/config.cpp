@@ -72,13 +72,14 @@ QJsonObject defaultSections() {
                                         {QStringLiteral("rain_threshold"), 50},
                                         {QStringLiteral("rain_lead_min"), 60},
                                         {QStringLiteral("cache_file"), QStringLiteral("$XDG_CACHE_HOME/hx-island/weather.json")}})},
-        // banner: every notification drops down from the island; banner_s: how long one stays when the app left
+        // banner: "auto" = drops down from the island only while it owns the server (takeover), else Plasma's popup
+        // is the one and the island only lists it (no double popups); true / false force it; banner_s: how long one stays when the app left
         // it to the server; takeover: own org.freedesktop.Notifications when it is free (Plasma's popups off);
         // dnd: banners only for critical ones (history keeps all)
         {QStringLiteral("notify"), on({{QStringLiteral("show_body"), false},
                                        {QStringLiteral("otp_hide_s"), 60},
-                                       {QStringLiteral("banner"), true},
-                                       {QStringLiteral("banner_s"), 6},
+                                       {QStringLiteral("banner"), QStringLiteral("auto")},
+                                       {QStringLiteral("banner_s"), 4.5},
                                        {QStringLiteral("takeover"), false},
                                        {QStringLiteral("dnd"), false},
                                        {QStringLiteral("ignore"), QJsonArray{}}})},

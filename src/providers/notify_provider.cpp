@@ -91,8 +91,11 @@ NotifySettings NotifySettings::from(const Config &cfg) {
     s.otpHideMs = qBound(5, cfg.integer(QStringLiteral("notify"), QStringLiteral("otp_hide_s"), 60), 3600) * 1000;
     for (const QJsonValue &v : cfg.section(QStringLiteral("notify")).value(QLatin1String("ignore")).toArray())
         s.ignore.append(v.toString().toLower());
-    s.banner = cfg.boolean(QStringLiteral("notify"), QStringLiteral("banner"), true);
-    s.bannerMs = qBound(2, cfg.integer(QStringLiteral("notify"), QStringLiteral("banner_s"), 6), 120) * 1000;
+    const QJsonValue banner = cfg.section(QStringLiteral("notify")).value(QLatin1String("banner"));
+    s.bannerAuto = !banner.isBool();
+    s.banner = banner.isBool() ? banner.toBool() : true;
+    // 横幅停留时长 (settings 消息提醒: 4.5 / 8 / 12 秒)
+    s.bannerMs = int(qBound(2.0, cfg.section(QStringLiteral("notify")).value(QLatin1String("banner_s")).toDouble(4.5), 120.0) * 1000);
     s.takeover = cfg.boolean(QStringLiteral("notify"), QStringLiteral("takeover"), false);
     s.dnd = cfg.boolean(QStringLiteral("notify"), QStringLiteral("dnd"), false);
     return s;
@@ -301,7 +304,7 @@ void NotifyProvider::commit(Pending p, quint32 id) {
     p.banner.notice = p.notice;
     // Do Not Disturb (Plasma's or the island's own): only critical ones drop down; the history keeps every one.
     // A verification code has its own 复制 card
-    if (m_settings.banner && !p.otp && !p.own && (p.banner.urgency >= 2 || !inhibited()))
+    if (m_settings.showsBanner(serving()) && !p.otp && !p.own && (p.banner.urgency >= 2 || !inhibited()))
         showBanner(p.banner, p.replaces);
     else if (serving() && p.banner.timeoutMs > 0)
         QTimer::singleShot(p.banner.timeoutMs, this, [this, id] { m_server->close(id, 1); });

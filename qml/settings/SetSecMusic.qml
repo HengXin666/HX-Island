@@ -9,22 +9,22 @@ SetSection {
     SetLabel { text: "歌词"; enabled: sec.on }
     SetCard {
         enabled: sec.on
-        SetRow { title: "岛上歌词"; description: "播放时收起的岛显示当前句，其他常驻图标暂时隐藏；无同步歌词时显示封面和歌名"; checked: sec.s.val("music.island_lyrics", false); onToggled: v => sec.s.put("music.island_lyrics", v) }
+        SetRow { enabled: false; title: "岛上歌词"; description: "暂未支持。播放时收起的岛显示当前句，其他常驻图标暂时隐藏；无同步歌词时显示封面和歌名"; checked: sec.s.val("music.island_lyrics", false); onToggled: v => sec.s.put("music.island_lyrics", v) }
         SetSeparator {}
-        SetRow { title: "展开时显示歌词"; description: "在播放器右侧同步滚动"; checked: sec.s.val("music.expanded_lyrics", true); onToggled: v => sec.s.put("music.expanded_lyrics", v) }
+        SetRow { enabled: false; title: "展开时显示歌词"; description: "暂未支持。在播放器右侧同步滚动"; checked: sec.s.val("music.expanded_lyrics", true); onToggled: v => sec.s.put("music.expanded_lyrics", v) }
         SetSeparator {}
         Item {
             Layout.fillWidth: true
             implicitHeight: 30
             SetText { anchors.verticalCenter: parent.verticalCenter; px: 12.5; text: "时间偏移" }
-            SetStepper { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; from: -5; to: 5; step: 0.05; decimals: 2; suffix: " 秒"; value: sec.s.val("music.lyrics_offset", 0.35); onMoved: v => sec.s.put("music.lyrics_offset", v) }
+            SetStepper { enabled: false; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; from: -5; to: 5; step: 0.05; decimals: 2; suffix: " 秒"; value: sec.s.val("music.lyrics_offset", 0.35); onMoved: v => sec.s.put("music.lyrics_offset", v) }
         }
-        SetHint { text: "歌词和歌声对不上时调整：正数提前，负数延后；默认提前 0.35 秒。" }
+        SetHint { text: "歌词选项暂未支持：岛上还没有同步歌词数据。" }
     }
     Item { implicitHeight: 3 }
     SetCard {
         enabled: sec.on
-        SetRow { title: "浏览器媒体"; description: "在音乐页控制浏览器标为音乐的内容。只有标题时不查询歌词。"; checked: sec.s.val("music.browser_media", false); onToggled: v => sec.s.put("music.browser_media", v) }
+        SetRow { enabled: false; title: "浏览器媒体"; description: "暂未支持。在音乐页控制浏览器标为音乐的内容。只有标题时不查询歌词。"; checked: sec.s.val("music.browser_media", false); onToggled: v => sec.s.put("music.browser_media", v) }
     }
     SetLabel { text: "氛围光"; enabled: sec.on }
     // 音乐氛围光 (#v1): the playing song's light around the island, on the screen's four edges, or along its bottom.
