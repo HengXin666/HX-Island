@@ -2149,6 +2149,30 @@
         {"id": "next", "label": "下一首", "icon": "skip-forward", "style": "plain"},
         {"id": "lyrics-on", "label": "桌面歌词", "icon": "captions", "style": "plain"}
       ],
+      "detail": {"lyrics": {"prev": "上一句歌词也写得很长很长用来测试右栏单行省略号会不会溢出岛的边界", "line": "这一句歌词特别特别长, 长到两行也放不下, 用来测试岛上歌词栏最多两行然后用省略号截断而不是把岛撑高", "next": "下一句同样很长很长很长很长很长很长很长很长很长"}},
+      "openApp": "~/Apps/HXLoLi_Studio.AppImage"
+    },
+    {
+      "id": "mpris/hxloli_studio.lyrics",
+      "provider": "mpris",
+      "kind": "media",
+      "title": "愿每一个认真生活的人",
+      "subtitle": "The Lanterns · HXLoLi Studio",
+      "icon": "music",
+      "progress": 0.28,
+      "positionMs": 66000,
+      "durationMs": 239000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 3,
+      "actions": [
+        {"id": "prev", "label": "上一首", "icon": "skip-back", "style": "plain"},
+        {"id": "play-pause", "label": "暂停", "icon": "pause", "style": "primary"},
+        {"id": "next", "label": "下一首", "icon": "skip-forward", "style": "plain"},
+        {"id": "lyrics-off", "label": "桌面歌词", "icon": "captions", "style": "primary"}
+      ],
+      "detail": {"lyrics": {"prev": "慢慢走过这段时光", "line": "愿每个认真生活的人都能找到属于自己的光", "next": "愿风带你去远方"}},
       "openApp": "~/Apps/HXLoLi_Studio.AppImage"
     },
     {
@@ -2927,6 +2951,7 @@
       ]
     },
     {"name": "media-long", "cards": ["mpris/hxloli_studio.long"]},
+    {"name": "media-lyrics", "cards": ["mpris/hxloli_studio.lyrics"]},
     {
       "name": "frame-long-media",
       "cards": [
