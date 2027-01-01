@@ -210,7 +210,12 @@ Rectangle {
         { scene: "workbench-empty", state: "expanded", page: "agenda/today-empty", section: "agenda", h: 240, name: "workbench-empty" },
         // music page with its lyric column, and long names (lane p1, #80 / #86)
         { scene: "media-lyrics", state: "expanded", h: 240, name: "frame-music-lyrics" },
-        { scene: "media-long", state: "expanded", h: 240, name: "frame-music-long" }
+        { scene: "media-long", state: "expanded", h: 240, name: "frame-music-long" },
+        // transient activities in the frame (lane p5): every line one line, elided, the island never grows
+        { scene: "reminder-long", state: "focus", h: 260, name: "reminder-long", interrupt: true },
+        { scene: "voice", state: "expanded", page: "voice/record", h: 260, name: "frame-transient-voice" },
+        { scene: "voice-long", state: "expanded", page: "voice/long", h: 260, name: "frame-transient-voice-long" },
+        { scene: "otp-stress", state: "expanded", page: "notify/otp-stress", h: 260, name: "frame-transient-otp-stress" }
     ]
 
     function shotList() {

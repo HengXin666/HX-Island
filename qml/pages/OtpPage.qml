@@ -1,22 +1,27 @@
-// OtpPage: a verification code from a notification, as 岛仔's code card: the app it came from and, on the right, how
-// long until it hides (detail.hideSec from updatedAt); the code big, green and mono, shrunk to fit the width; the
-// notification's summary (the code masked there), two lines at most; then 关闭 and the white 复制 pill (已复制 once
-// copied). A tap on the code copies it too. The card hides itself after providers.notify.otp_hide_s; the countdown
-// ticks only while this page is on screen.
+// OtpPage: a verification code from a notification, a transient activity (it pops over the island until copied,
+// closed or hidden, and gets no page dot). 岛仔's code card (extras.rs MailCode: 270 x 60, the bell, the sender grey
+// over the code 27 bold green, 复制 at the right; here at 520/419): the app's icon at the left, 「微信 · 验证码 ·
+// 56 秒后隐藏」 grey over the code big, bold, green and mono (shrunk to fit its room), then 关闭 and 复制 as capsules
+// (复制 in the accent). A tap on the code copies it too. The countdown runs from detail.hideSec and
+// updatedAt, ticking only while this is on screen; the card hides itself after providers.notify.otp_hide_s.
 //   OtpPage { card: activity; hub: Hub }
 import QtQuick
 import QtQuick.Layouts
 import HxUi
 
-ColumnLayout {
+Item {
     id: root
     property var card
     property QtObject hub
-    readonly property int hideSec: card.detail && card.detail.hideSec ? card.detail.hideSec : 0
+    readonly property bool isTransient: true // "transient" is a reserved word in QML: the frame reads isTransient
+    readonly property var titleParts: ["验证", "码"]
+    readonly property color accent: "#30d158" // 岛仔 theme::GREEN, the code's own colour
+    readonly property int hideSec: card && card.detail && card.detail.hideSec ? card.detail.hideSec : 0
     property real now: Date.now()
     readonly property int secondsLeft: hideSec > 0 && card.updatedAt
                                 ? Math.max(0, Math.ceil(hideSec - (now - card.updatedAt) / 1000)) : 0
-    spacing: Theme.space2
+    implicitWidth: 380
+    implicitHeight: 74
 
     Timer {
         interval: 1000
@@ -26,57 +31,62 @@ ColumnLayout {
     }
 
     RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.space2
-        CardIcon { icon: (root.card.icon || "") + "|key"; size: 16; radius: 4 }
-        Text {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: 18
+        anchors.rightMargin: 16
+        spacing: 12
+
+        CardIcon {
+            Layout.preferredWidth: 28
+            Layout.preferredHeight: 28
+            icon: (root.card && root.card.icon || "") + "|key"
+            size: 28
+            radius: 7
+            tint: "#b2b2ba"
+        }
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            text: (root.card.title ? root.card.title + " · " : "") + "验证码"
-            color: Qt.rgba(1, 1, 1, 0.6)
-            font.pixelSize: Theme.fontSmall
-            elide: Text.ElideRight
+            Layout.minimumWidth: 60
+            spacing: 0
+            Text {
+                Layout.fillWidth: true
+                text: [root.card && root.card.title || "", "验证码", root.secondsLeft > 0 ? root.secondsLeft + " 秒后隐藏" : ""]
+                      .filter(s => s !== "").join(" · ")
+                textFormat: Text.PlainText
+                color: "#8e8e93"
+                font.pixelSize: Theme.fontSmall
+                font.features: { "tnum": 1 }
+                elide: Text.ElideRight
+                maximumLineCount: 1
+            }
+            Text {
+                objectName: "otpCode"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 38
+                text: root.card ? root.card.value || "" : ""
+                textFormat: Text.PlainText
+                color: root.card && root.card.active ? Qt.rgba(1, 1, 1, 0.9) : "#30d158"
+                font.family: Theme.fontMono
+                font.pixelSize: 33
+                font.weight: Font.Bold
+                font.letterSpacing: 2
+                font.features: { "tnum": 1 }
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: Theme.fontLarge
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: root.hub.activate(root.card.id, "copy") }
+            }
         }
-        Text {
-            visible: root.secondsLeft > 0
-            text: root.secondsLeft + " 秒后隐藏"
-            color: Qt.rgba(1, 1, 1, 0.55)
-            font.pixelSize: Theme.fontCaption
-            font.features: { "tnum": 1 }
+        TransientActions {
+            Layout.preferredWidth: Math.min(implicitWidth, root.width * 0.45)
+            Layout.preferredHeight: implicitHeight
+            actions: root.card ? root.card.actions || [] : [] // 已复制 once copied (notify_parse.cpp)
+            accent: root.accent
+            onTriggered: id => root.hub.activate(root.card.id, id)
         }
-    }
-    Text {
-        objectName: "otpCode"
-        Layout.fillWidth: true
-        Layout.preferredHeight: Theme.fontDisplay + 12
-        text: root.card.value || ""
-        color: root.card.active ? Qt.rgba(1, 1, 1, 0.9) : Theme.success
-        font.family: Theme.fontMono
-        font.pixelSize: Theme.fontDisplay
-        font.weight: Font.DemiBold
-        font.letterSpacing: 3
-        font.features: { "tnum": 1 }
-        fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: Theme.fontLarge
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.hub.activate(root.card.id, "copy") }
-    }
-    Text {
-        Layout.fillWidth: true
-        visible: text !== ""
-        text: root.card.subtitle || ""
-        color: Qt.rgba(1, 1, 1, 0.6)
-        font.pixelSize: Theme.fontSmall
-        wrapMode: Text.Wrap // CJK breaks anywhere, Latin words stay whole
-        maximumLineCount: 2
-        elide: Text.ElideRight
-    }
-    ActionBar {
-        Layout.fillWidth: true
-        Layout.topMargin: Theme.space1
-        actions: root.card.actions || []
-        onTriggered: id => root.hub.activate(root.card.id, id)
     }
 }
