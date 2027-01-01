@@ -57,10 +57,10 @@ Item {
     readonly property string countdown: !meeting ? "" : minutesLeft > 90 ? Math.floor(minutesLeft / 60) + " 小时后"
                                       : minutesLeft > 0 ? minutesLeft + " 分钟后" : minutesLeft > -5 ? "正在开始" : "已开始"
     signal act(string actionId)
-    // 岛仔's meeting card is 360 x 136, its strip 334 x 44 (app.rs notice_size), at 520/419; the meeting card asks
-    // for the frame's 440 x 110 content area and lays out to 169 high (reminder.png) when it is given that much
-    implicitWidth: meeting ? 440 : 414
-    implicitHeight: meeting ? 110 : 55
+    // 岛仔's meeting card is 360 x 136, its strip 334 x 44 (app.rs notice_size), at 520/419: the island shows it on its
+    // own at that size (ExpandedView.solo, reminder.png); given less (the frame's 110 content area) the rows close up
+    implicitWidth: meeting ? 447 : 414
+    implicitHeight: meeting ? 169 : 55
 
     TransientBar {
         visible: !root.meeting
@@ -167,7 +167,7 @@ Item {
                 maximumLineCount: 1
             }
             TransientActions {
-                Layout.preferredWidth: Math.min(implicitWidth, bottomRow.width * 0.6)
+                Layout.preferredWidth: Math.min(implicitWidth, bottomRow.width * 0.52) // 岛仔 has one capsule: 静音 gives way to the time and place
                 Layout.preferredHeight: implicitHeight
                 actions: root.actions
                 accent: root.accent

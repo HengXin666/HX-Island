@@ -1,7 +1,8 @@
 // OtpPage: a verification code from a notification, a transient activity (it pops over the island until copied,
 // closed or hidden, and gets no page dot). 岛仔's code card (extras.rs MailCode: 270 x 60, the bell, the sender grey
-// over the code 27 bold green, 复制 at the right; here at 520/419): the app's icon at the left, 「微信 · 验证码 ·
-// 56 秒后隐藏」 grey over the code big, bold, green and mono (shrunk to fit its room), then 关闭 and 复制 as capsules
+// over the code 27 bold green, 复制 at the right; here at 520/419, its own small island): the app's icon at the left,
+// 「微信 · 验证码 · 56 秒后隐藏」 grey over the code big, bold, green and mono (shrunk to fit its room), both centred
+// between the icon and the capsules as 岛仔's, then 关闭 and 复制 as capsules
 // (复制 in the accent). A tap on the code copies it too. The countdown runs from detail.hideSec and
 // updatedAt, ticking only while this is on screen; the card hides itself after providers.notify.otp_hide_s.
 //   OtpPage { card: activity; hub: Hub }
@@ -55,6 +56,7 @@ Item {
                 text: [root.card && root.card.title || "", "验证码", root.secondsLeft > 0 ? root.secondsLeft + " 秒后隐藏" : ""]
                       .filter(s => s !== "").join(" · ")
                 textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignHCenter
                 color: "#8e8e93"
                 font.pixelSize: Theme.fontSmall
                 font.features: { "tnum": 1 }
@@ -75,6 +77,7 @@ Item {
                 font.features: { "tnum": 1 }
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: Theme.fontLarge
+                horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
