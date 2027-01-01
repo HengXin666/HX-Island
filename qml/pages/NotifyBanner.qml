@@ -241,7 +241,7 @@ Item {
         property bool primary: false
         signal clicked()
         width: Math.min(150, Math.max(52, lbl.implicitWidth + 20))
-        height: root.kBTN_H
+        height: 22 // kBTN_H (an inline component cannot see root)
         radius: height / 2
         color: primary ? (tap.containsMouse ? Qt.lighter(Dz.kLINK, 1.15) : Dz.kLINK)
                        : (tap.containsMouse ? Dz.kBTN_HOVER : Dz.kBTN)
@@ -252,7 +252,7 @@ Item {
             text: btn.label
             color: "#ffffff"
             font.family: Dz.kFONT
-            font.pixelSize: root.kBODY_PX
+            font.pixelSize: 11 // kBODY_PX 10.5, rounded (pixelSize is an int)
             font.weight: Font.DemiBold
             elide: Text.ElideRight
             maximumLineCount: 1
