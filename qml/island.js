@@ -241,20 +241,20 @@ function action(c, part) {
 // [12,0,1,2,3,4,5,6,7,8,11,9,10], visible_pages: 系统性能/工作台 off). Each entry: the QML page file a lane owns
 // (loaded by name, guarded) and the card templates / providers that feed it.
 const daozaiPages = [
-    { key: "music",       name: "音乐",     file: "MediaPage.qml",      kinds: ["media"] },
-    { key: "focus",       name: "专注",     file: "FocusPage.qml",      kinds: ["progress", "focus"] },
-    { key: "health",      name: "健康",     file: "HealthPage.qml",     kinds: ["reminder", "health"] },
-    { key: "shelf",       name: "置物架",   file: "ShelfPage.qml",      kinds: ["shelf", "clip"] },
-    { key: "tasks",       name: "待办",     file: "TodoPage.qml",       kinds: ["todo"] },
-    { key: "mail",        name: "邮箱",     file: "MailPage.qml",       kinds: ["notify", "otp", "mail"] },
-    { key: "quota",       name: "AI 额度",  file: "QuotaPage.qml",      kinds: ["quota"] },
-    { key: "calendar",    name: "日程",     file: "AgendaPage.qml",     kinds: ["agenda"] },
-    { key: "weather",     name: "天气",     file: "WeatherPage.qml",    kinds: ["weather"] },
-    { key: "time-island", name: "时光岛",   file: "TimeIslandPage.qml", kinds: ["timeisland"] },
-    { key: "performance", name: "系统性能", file: "StatPage.qml",       kinds: ["stat"], off: true },
-    { key: "wireless",    name: "无线设备", file: "WirelessPage.qml",   kinds: ["wireless", "bluetooth"] },
+    { key: "music", icon: "dz:music",       name: "音乐",     file: "MediaPage.qml",      kinds: ["media"] },
+    { key: "focus", icon: "dz:focus",       name: "专注",     file: "FocusPage.qml",      kinds: ["progress", "focus"] },
+    { key: "health", icon: "dz:health",      name: "健康",     file: "HealthPage.qml",     kinds: ["reminder", "health"] },
+    { key: "shelf", icon: "dz:shelf",       name: "置物架",   file: "ShelfPage.qml",      kinds: ["shelf", "clip"] },
+    { key: "tasks", icon: "dz:tasks",       name: "待办",     file: "TodoPage.qml",       kinds: ["todo"] },
+    { key: "mail", icon: "dz:mail",        name: "邮箱",     file: "MailPage.qml",       kinds: ["notify", "otp", "mail"] },
+    { key: "quota", icon: "dz:quota",       name: "AI 额度",  file: "QuotaPage.qml",      kinds: ["quota"] },
+    { key: "calendar", icon: "dz:calendar",    name: "日程",     file: "AgendaPage.qml",     kinds: ["agenda"] },
+    { key: "weather", icon: "dz:weather",     name: "天气",     file: "WeatherPage.qml",    kinds: ["weather"] },
+    { key: "time-island", icon: "dz:time-island", name: "时光岛",   file: "TimeIslandPage.qml", kinds: ["timeisland"] },
+    { key: "performance", icon: "dz:performance", name: "系统性能", file: "StatPage.qml",       kinds: ["stat"], off: true },
+    { key: "wireless", icon: "dz:wireless",    name: "无线设备", file: "WirelessPage.qml",   kinds: ["wireless", "bluetooth"] },
     // 岛仔's 工作台 slot (daozai src/app.rs:102 OFFICE_PAGE 12, first in page_order): the owner's HX apps (HxAppsPage)
-    { key: "hx-apps",     name: "HX 应用",  file: "HxAppsPage.qml",     kinds: [] },
+    { key: "hx-apps", icon: "dz:hx-apps",     name: "HX 应用",  file: "HxAppsPage.qml",     kinds: [] },
 ]
 const hxAppsSlot = 12
 // the owner's HX apps, in the order the HX 应用 page lists them: the card providers each one feeds (docs/providers.md;
@@ -385,6 +385,53 @@ function nearestSlot(i, shownSlots, order) {
         if (d < bestD || (d === bestD && p > at)) { best = s; bestD = d }
     }
     return best
+}
+// the expanded island's page ring: ONE entry per visible page, in the page order. The pager, the ‹ › arrows, the
+// wheel and the dots all read this list, so dot i is page i. pageIds: the pager's ids (PageFocus order, "tray" for the
+// drawer); cardById: id -> card; enabled / order: config.json pages.enabled / pages.order. A card-less page
+// ("dz:<key>") stands for its empty state; several cards on one page (邮箱 inbox + code, 置物架 shelf + clips) are one
+// page led by its primary card; pages not shown (slotShown: off, or nothing to show per PageRegistry.visiblePages)
+// and cards 岛仔 has no page for (99) are not pages. visible: PageRegistry.visiblePages, null without a registry
+function pageRing(pageIds, cardById, enabled, order, visible) {
+    const bySlot = {}, out = []
+    for (const id of pageIds) {
+        const c = cardById[id] || null, s = slotOf(id, c)
+        if (s !== 98 && !slotShown(s, enabled, visible || null))
+            continue
+        if (s >= 98) { out.push({ id: id, s: s }); continue }
+        const prim = primaryKind(s)
+        if (bySlot[s] === undefined) { bySlot[s] = out.length; out.push({ id: id, s: s }) }
+        else if (prim !== "" && c && template(c) === prim) out[bySlot[s]].id = id
+        else if (out[bySlot[s]].id.indexOf("dz:") === 0) out[bySlot[s]].id = id
+    }
+    return out.sort((a, b) => pagePos(a.s, order) - pagePos(b.s, order)).map(x => x.id)
+}
+// which ring entry shows pageId: itself, else the page of its slot (the code card of 邮箱 shows 邮箱), else, when its
+// page is gone (nothing to show any more, or turned off), the nearest page still there (nearestSlot), else the first
+function ringIndex(ring, pageId, cardById, order) {
+    const i = ring.indexOf(pageId)
+    if (i >= 0)
+        return i
+    const slotAt = id => slotOf(id, cardById[id] || null)
+    const s = slotAt(pageId)
+    const same = s < 98 ? ring.findIndex(id => slotAt(id) === s) : -1
+    if (same >= 0 || s >= 98)
+        return Math.max(0, same)
+    const near = nearestSlot(s, ring.map(slotAt).filter(x => x < 98), order || null)
+    return Math.max(0, near >= 0 ? ring.findIndex(id => slotAt(id) === near) : 0)
+}
+// one page turn: exactly one entry over, wrapping (daozai src/app.rs:2808 navigate_page)
+function ringStep(n, index, d) {
+    return n > 0 ? ((index + (d < 0 ? -1 : 1)) % n + n) % n : 0
+}
+// what a page's dot / dock icon shows: its name and its icon from the page registry above ("dz:<key>" = 岛仔's own
+// glyph, daozai src/paint.rs:689 page_shortcut_icon; any other string = an HxUi icon name)
+function pageFace(id, c) {
+    const s = slotOf(id, c)
+    if (s === 98)
+        return { id: id, name: "托盘", icon: "dz:tray" }
+    const p = s < daozaiPages.length ? daozaiPages[s] : null
+    return p ? { id: id, name: p.name, icon: p.icon || ("dz:" + p.key) } : { id: id, name: "", icon: "dz:" }
 }
 // the card a page leads with when several feed it (邮箱: the inbox before the code; 置物架: the shelf before the clips)
 function primaryKind(slot) {
