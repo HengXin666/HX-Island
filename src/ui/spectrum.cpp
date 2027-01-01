@@ -53,8 +53,11 @@ void fft(std::vector<std::complex<float>> &a) {
 
 Spectrum::Spectrum(int rate, int framesPerSecond)
     : m_rate(rate), m_hop(std::max(1, rate / std::max(1, framesPerSecond))), m_ring(kSize, 0.f), m_window(kSize),
-      m_fft(kSize) {
+      m_fft(kSize), m_fineEdges(logBandEdges(rate, kSize, kFineBands, kFineLoHz, kFineHiHz)),
+      m_beat(1000.f * float(m_hop) / float(rate)) {
     const float frameMs = 1000.f * float(m_hop) / float(rate);
+    m_fineAttack = 1.f - std::exp(-frameMs / kFineAttackMs);
+    m_fineRelease = 1.f - std::exp(-frameMs / kFineReleaseMs);
     m_attack = 1.f - std::exp(-frameMs / kAttackMs);
     m_release = 1.f - std::exp(-frameMs / kReleaseMs);
     m_lightAttack = 1.f - std::exp(-frameMs / kLightAttackMs);
@@ -118,6 +121,14 @@ void Spectrum::analyse() {
         m_frame.light[g] = follow(m_frame.light[g], drive, m_lightAttack, m_lightRelease);
         lit = lit || m_frame.light[g] > kQuiet;
     }
+    for (int b = 0; b < kFineBands; ++b) {
+        float power = 0.f;
+        for (int k = m_fineEdges[b]; k < m_fineEdges[b + 1]; ++k)
+            power += std::norm(m_fft[k]);
+        const float level = toUnit(10.f * std::log10(power / norm + 1e-12f), kFloorDb, kTopDb);
+        m_frame.fine[b] = follow(m_frame.fine[b], level, m_fineAttack, m_fineRelease);
+    }
+    m_frame.beat = m_beat.push(std::max(raw[0], raw[1]));
     lit = lit || m_frame.level > kQuiet;
     m_quiet = loud ? 0 : m_quiet + 1;
     m_audible = m_quiet < kSilentFrames || lit;
@@ -125,6 +136,9 @@ void Spectrum::analyse() {
     if (!m_audible) {
         m_frame.bands.fill(0.f);
         m_frame.light.fill(0.f);
+        m_frame.fine.fill(0.f);
+        m_frame.beat = false;
+        m_beat.reset();
         m_average.fill(0.f);
         m_frame.level = m_frame.bass = 0.f;
     }

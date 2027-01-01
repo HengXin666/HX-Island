@@ -15,6 +15,8 @@
 #include <functional>
 #include <vector>
 
+#include "ui/ambient_fx.h"
+
 namespace island {
 
 class Spectrum {
@@ -28,11 +30,15 @@ public:
     static constexpr float kLightAttackMs = 30.f;
     static constexpr float kLightReleaseMs = 180.f;
     static constexpr float kLightAverageMs = 1200.f; // what "over its average" is measured against
+    static constexpr float kFineAttackMs = 40.f;
+    static constexpr float kFineReleaseMs = 260.f;
     struct Frame {
         std::array<float, kBands> bands{};
         float level = 0.f;
         float bass = 0.f;
         std::array<float, kLights> light{};
+        std::array<float, kFineBands> fine{}; // the ambient light's spectrum style: log bands 40 Hz .. 16 kHz
+        bool beat = false;                    // a bass onset this frame (BeatDetector)
         bool audible = false;
     };
 
@@ -60,6 +66,10 @@ private:
     float m_lightRelease;
     float m_lightAverage;
     std::array<float, kLights> m_average{}; // slow average of each light group's raw level
+    std::vector<int> m_fineEdges;           // FFT bins of the fine bands
+    float m_fineAttack;
+    float m_fineRelease;
+    BeatDetector m_beat;
     Frame m_frame;
     int m_quiet = kSilentFrames;
     bool m_audible = false;

@@ -64,6 +64,7 @@ qt_add_executable(hx-island
     src/ui/audio_route.cpp src/ui/audio_route.h
     src/ui/audio_levels.cpp src/ui/audio_levels.h
     src/ui/ambient.cpp src/ui/ambient.h
+    src/ui/ambient_fx.cpp src/ui/ambient_fx.h
     src/ui/art_palette.cpp src/ui/art_palette.h
     src/ui/glow_provider.cpp src/ui/glow_provider.h
     src/ui/layer_shell.cpp src/ui/layer_shell.h

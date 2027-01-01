@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -66,9 +67,11 @@ struct AudioLevels::Stream {
             // one quantum can complete more than one frame: only the newest is drawn
             Spectrum::Frame last;
             bool have = false;
+            bool beat = false; // a beat in any of them still counts
             s->spectrum.push(samples, size / sizeof(float), [&](const Spectrum::Frame &f) {
                 last = f;
                 have = true;
+                beat = beat || f.beat;
             });
             if (have || !s->announced) {
                 s->announced = true;
@@ -76,9 +79,13 @@ struct AudioLevels::Stream {
                 const bool audible = have && last.audible;
                 const qreal level = last.level, bass = last.bass;
                 const std::array<float, 3> light = last.light;
+                const QList<qreal> fine = have ? QList<qreal>(last.fine.begin(), last.fine.end()) : QList<qreal>();
                 QMetaObject::invokeMethod(
                     s->owner,
-                    [o = s->owner, bands, level, bass, light, audible] { o->deliver(bands, level, bass, light, audible); },
+                    [o = s->owner, bands, level, bass, light, audible, fine, beat] {
+                        o->deliver(bands, level, bass, light, audible);
+                        o->deliverFine(fine, beat);
+                    },
                     Qt::QueuedConnection);
             }
         }
@@ -258,13 +265,24 @@ struct AudioLevels::Stream {
 #endif
 
 AudioLevels::AudioLevels(QObject *parent)
-    : QObject(parent), m_bands(Spectrum::kBands, 0.0), m_glow(4 * kGlowLayers, 0.0) {
+    : QObject(parent), m_bands(Spectrum::kBands, 0.0), m_glow(4 * kGlowLayers, 0.0), m_fine(kFineBands, 0.0) {
     m_stopTimer.setSingleShot(true);
     m_stopTimer.setInterval(kStopDelayMs);
     connect(&m_stopTimer, &QTimer::timeout, this, &AudioLevels::stop);
 }
 
 AudioLevels::~AudioLevels() = default;
+
+void AudioLevels::deliverFine(const QList<qreal> &fine, bool beat) {
+    if (!m_stream)
+        return;
+    if (!fine.isEmpty())
+        m_fine = fine;
+    if (beat) {
+        ++m_beats;
+        emit beat();
+    }
+}
 
 void AudioLevels::request(QObject *viewer, bool on, const QString &source) {
     if (!viewer)
@@ -332,6 +350,7 @@ void AudioLevels::start() {
         return;
     }
     m_stream = std::move(s);
+    emit capturingChanged();
     m_startedAt = m_lastLog = QDateTime::currentMSecsSinceEpoch();
     m_frames = 0;
     qInfo("[levels] start: %d bands", Spectrum::kBands);
@@ -342,6 +361,8 @@ void AudioLevels::stop() {
         return;
     const int buffers = m_stream->buffers.load();
     m_stream.reset();
+    emit capturingChanged();
+    m_fine = QList<qreal>(kFineBands, 0.0);
     const double secs = (QDateTime::currentMSecsSinceEpoch() - m_startedAt) / 1000.0;
     // no buffers: the stream never got linked to an output; buffers but no frames: the output was silent
     qInfo("[levels] stop after %.1f s, %d buffers, %d frames drawn", secs, buffers, m_frames);
@@ -367,6 +388,8 @@ void AudioLevels::showStill(qreal level, qreal bass, const std::array<float, 3> 
     m_still = true;
     m_available = m_audible = true;
     m_bands = {0.55, 0.8, 0.6, 0.4, 0.25};
+    for (int i = 0; i < kFineBands; ++i)
+        m_fine[i] = 0.25 + 0.5 * std::abs(std::sin(0.45 * i)) * (1.0 - double(i) / (2 * kFineBands));
     setFrame(level, bass, light);
     emit availableChanged();
     emit audibleChanged();
