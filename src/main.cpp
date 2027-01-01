@@ -41,6 +41,8 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlEngine>
+#include <QStandardPaths>
+#include <QUrl>
 #include <QQuickItem>
 #include <QQuickView>
 #include <QTimer>
@@ -109,7 +111,11 @@ QVariantMap settingsOf(const IslandConfig &cfg) {
             {QStringLiteral("pillTop"), cfg.pillTop(ScreenManager::kPillHeight)},
             {QStringLiteral("inPanel"), cfg.inPanel},
             {QStringLiteral("hoverHoldMs"), cfg.hoverHoldMs},
-            {QStringLiteral("frameLog"), qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0}};
+            {QStringLiteral("frameLog"), qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0},
+            // the top bar's gear opens the island's config folder (config.json, hx-island.conf)
+            {QStringLiteral("configUrl"),
+             QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                                 + QStringLiteral("/hx-island")).toString()}};
 }
 
 // The tray drawer's model: fixtures/tray.json with --fixtures, else the session bus host; null when [tray] is off

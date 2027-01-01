@@ -88,14 +88,14 @@ private slots:
                                    {QStringLiteral("tray"), QVariant::fromValue<QObject *>(&tray)},
                                    {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
         view.setResizeMode(QQuickView::SizeRootObjectToView);
-        view.resize(480, 640);
+        view.resize(640, 640);
         view.loadFromModule("IslandUi", "IslandSurface");
         QQuickItem *island = view.rootObject();
         QVERIFY(island);
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
 
-        QTest::mouseMove(&view, QPoint(240, 2));
+        QTest::mouseMove(&view, QPoint(320, 2));
         QVERIFY(QTest::qWaitFor([&] { return island->property("shown").toString() == QLatin1String("expanded"); }, 3000));
         QQuickItem *ev = nullptr;
         QVERIFY(QTest::qWaitFor([&] { return (ev = find(island, QStringLiteral("expandedView"))) != nullptr; }, 2000));

@@ -1,7 +1,8 @@
-// The expanded island's glyph row and its page stay in sync (the owner saw the 6th glyph underlined, a network glyph,
-// over the Tokei page whose clock was the 1st glyph): the real IslandSurface over a real ProviderHub. While the hub
-// re-sorts, adds and drops cards, every glyph draws its own card's icon, the underlined glyph is the page shown, and
-// the page's header draws that same icon; tapping each glyph shows that glyph's card. No two cards share a glyph
+// The expanded island's page dots and its page stay in sync (the owner saw a tab over the wrong page; HX-Island#80
+// replaced the glyph row with 岛仔's dots): the real IslandSurface over a real ProviderHub. While the hub re-sorts,
+// adds and drops cards, there is one dot per page of config `pages`, exactly one is current and it is the page
+// shown, and the page shows the stop's own card; flipping to every stop shows it. A transient activity (a code)
+// pops over the page without a dot
 #include <QPointer>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -43,34 +44,29 @@ QQuickItem *find(QQuickItem *root, const QString &name) {
 class TstTabSync : public QObject {
     Q_OBJECT
 
-    QHash<QString, QString> iconOf;
-
-    // every glyph shows its own card, exactly one is current and it is the page shown, the header shows its icon
-    QString check(QQuickItem *island) {
+    // one dot per page, exactly one current and it is the page of the stop shown; the page shows the stop's card
+    QString check(QQuickItem *island, int pages) {
         QQuickItem *view = find(island, QStringLiteral("expandedView"));
         if (!view)
             return QStringLiteral("no expanded view");
         const QString shown = view->property("shownId").toString();
-        QList<QQuickItem *> glyphs;
-        collect(view, QStringLiteral("pageGlyph"), glyphs);
+        const QString key = view->property("shownKey").toString();
+        QList<QQuickItem *> dots;
+        collect(view, QStringLiteral("pageDot"), dots);
+        if (dots.size() != pages)
+            return QStringLiteral("%1 dots for %2 pages").arg(dots.size()).arg(pages);
         int current = 0;
-        QSet<QString> drawn;
-        for (QQuickItem *g : glyphs) {
-            const QString id = g->property("modelData").toString();
-            const QString icon = find(g, QStringLiteral("glyphIcon"))->property("chosen").toString();
-            if (icon != iconOf.value(id))
-                return QStringLiteral("glyph %1 draws %2, its card is %3").arg(id, icon, iconOf.value(id));
-            if (drawn.contains(icon))
-                return QStringLiteral("two glyphs draw %1").arg(icon);
-            drawn.insert(icon);
-            if (g->property("current").toBool()) {
+        for (QQuickItem *d : dots) {
+            if (d->property("current").toBool()) {
                 ++current;
-                if (id != shown)
-                    return QStringLiteral("glyph %1 is underlined, page %2 is shown").arg(id, shown);
+                if (d->property("modelData").toString() != key)
+                    return QStringLiteral("dot %1 is current, page %2 is shown").arg(d->property("modelData").toString(), key);
             }
         }
         if (current != 1)
-            return QStringLiteral("%1 glyphs underlined").arg(current);
+            return QStringLiteral("%1 dots current").arg(current);
+        if (shown.startsWith(QLatin1String("page:")))
+            return {};
         const QVariant v = view->property("card");
         auto field = [&](const char *k) {
             if (QObject *o = v.value<QObject *>())
@@ -81,21 +77,24 @@ class TstTabSync : public QObject {
             return QStringLiteral("page %1 shows card %2").arg(shown, field("id"));
         if (field("value") != shown)
             return QStringLiteral("page %1 shows the values of %2").arg(shown, field("value"));
-        QQuickItem *header = find(view, QStringLiteral("pageHeaderIcon"));
-        if (header && header->property("icon").toString().section('|', 0, 0) != iconOf.value(shown))
-            return QStringLiteral("page %1 header draws %2").arg(shown, header->property("icon").toString());
         return {};
+    }
+    static QStringList stops(QQuickItem *view) {
+        QStringList out;
+        for (const QVariant &e : view->property("ring").toList())
+            out << e.toMap().value(QStringLiteral("id")).toString();
+        return out;
     }
 
 private slots:
     void init() { QTest::failOnWarning(QRegularExpression(QStringLiteral("Binding loop"))); }
 
-    void glyphsPagesAndIconsStayInSync() {
+    void dotsPagesAndCardsStayInSync() {
         QTemporaryDir dir;
         ProviderHub hub;
         auto *fake = new FakeProvider(QStringLiteral("fake"));
         hub.addProvider(fake);
-        iconOf = {{QStringLiteral("fake/tokei"), QStringLiteral("clock")}, {QStringLiteral("fake/webx"), QStringLiteral("server")},
+        const QHash<QString, QString> iconOf = {{QStringLiteral("fake/tokei"), QStringLiteral("clock")}, {QStringLiteral("fake/webx"), QStringLiteral("server")},
                   {QStringLiteral("fake/speed"), QStringLiteral("gauge")}, {QStringLiteral("fake/top"), QStringLiteral("activity")},
                   {QStringLiteral("fake/net"), QStringLiteral("arrow-up-down")}, {QStringLiteral("fake/hako"), QStringLiteral("hard-drive")}};
         auto all = [&](qint64 base, const QStringList &order) {
@@ -113,19 +112,21 @@ private slots:
                                    {QStringLiteral("pager"), QVariant::fromValue<QObject *>(&pager)},
                                    {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
         view.setResizeMode(QQuickView::SizeRootObjectToView);
-        view.resize(480, 640);
+        view.resize(640, 640);
         view.loadFromModule("IslandUi", "IslandSurface");
         QQuickItem *island = view.rootObject();
         QVERIFY(island);
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
+        const int pages = hub.pages().size();
+        QCOMPARE(pages, 7);
 
         for (int round = 0; round < 3; ++round) {
-            QTest::mouseMove(&view, QPoint(240, 620));
-            QTest::mouseMove(&view, QPoint(240, 2));
+            QTest::mouseMove(&view, QPoint(320, 620));
+            QTest::mouseMove(&view, QPoint(320, 2));
             QVERIFY(QTest::qWaitFor([&] { return island->property("shown").toString() == QLatin1String("expanded"); }, 3000));
             QTest::qWait(300);
-            QCOMPARE(check(island), QString());
+            QCOMPARE(check(island, pages), QString());
 
             // the hub re-sorts every tick (updatedAt), as the owner's net / top / tokei cards do
             for (int tick = 0; tick < 6; ++tick) {
@@ -133,20 +134,30 @@ private slots:
                 std::rotate(o.begin(), o.begin() + (tick * 2 + round) % o.size(), o.end());
                 fake->set(all(2000 + 100 * tick + 1000 * round, o));
                 QTest::qWait(30);
-                QCOMPARE(check(island), QString());
+                QCOMPARE(check(island, pages), QString());
             }
-            // tap every glyph: its card is the page
+            // flip to every stop: the six stats share the 系统性能 dot, the other pages show their empty state
             QQuickItem *ev = find(island, QStringLiteral("expandedView"));
-            for (const QString &id : pager.order()) {
+            const QStringList ring = stops(ev);
+            QCOMPARE(ring.size(), 6 + pages - 1);
+            for (const QString &id : ring) {
                 QMetaObject::invokeMethod(ev, "pageRequested", Q_ARG(QString, id));
                 QTest::qWait(30);
                 QCOMPARE(ev->property("shownId").toString(), id);
-                QCOMPARE(check(island), QString());
+                QCOMPARE(check(island, pages), QString());
                 fake->set(all(9000 + 10 * round, QStringList(ids.crbegin(), ids.crend())));
                 QTest::qWait(30);
-                QCOMPARE(check(island), QString());
+                QCOMPARE(check(island, pages), QString());
             }
-            QTest::mouseMove(&view, QPoint(240, 630));
+            // the arrows go round the ring
+            const QString before = ev->property("shownId").toString();
+            QMetaObject::invokeMethod(ev, "step", Q_ARG(QVariant, 1));
+            QTest::qWait(30);
+            QCOMPARE(ev->property("shownId").toString(), ring.first());
+            QMetaObject::invokeMethod(ev, "step", Q_ARG(QVariant, -1));
+            QTest::qWait(30);
+            QCOMPARE(ev->property("shownId").toString(), before);
+            QTest::mouseMove(&view, QPoint(320, 630));
             QVERIFY(QTest::qWaitFor([&] { return island->property("shown").toString() != QLatin1String("expanded"); }, 3000));
             // a card leaving and coming back between openings, re-sorted
             fake->set(all(20000 + round, {"fake/net", "fake/top", "fake/tokei", "fake/webx", "fake/hako", "fake/speed"}));
@@ -154,12 +165,13 @@ private slots:
         }
     }
 
-    // the redundant page dots are gone: the glyph row already says where the page is
-    void noPageDots() {
+    // the dots follow config `pages`; the island is 520 wide; a code pops over without a dot
+    void dotsFollowConfigAndTransientsHaveNone() {
         ProviderHub hub;
         auto *fake = new FakeProvider(QStringLiteral("fake"));
         hub.addProvider(fake);
         fake->set({stat("fake/a", "clock", 1), stat("fake/b", "server", 2)});
+        hub.setPages({QStringLiteral("focus"), QStringLiteral("stat"), QStringLiteral("tray")});
         QTemporaryDir dir;
         PageFocus pager(dir.filePath(QStringLiteral("pager.conf")));
         QQuickView view;
@@ -167,16 +179,33 @@ private slots:
         view.setInitialProperties({{QStringLiteral("hub"), QVariant::fromValue<QObject *>(&hub)},
                                    {QStringLiteral("pager"), QVariant::fromValue<QObject *>(&pager)},
                                    {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
-        view.resize(480, 640);
+        view.resize(640, 640);
         view.loadFromModule("IslandUi", "IslandSurface");
         QQuickItem *island = view.rootObject();
         island->setProperty("forcedState", QStringLiteral("expanded"));
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
-        QVERIFY(QTest::qWaitFor([&] { return find(island, QStringLiteral("expandedView")) != nullptr; }, 2000));
+        QQuickItem *ev = nullptr;
+        QVERIFY(QTest::qWaitFor([&] { return (ev = find(island, QStringLiteral("expandedView"))) != nullptr; }, 2000));
+        QCOMPARE(check(island, 3), QString());
+        QCOMPARE(ev->implicitWidth(), 520.0);
+        QVERIFY(ev->implicitHeight() >= 176.0); // 176 once every page fits its 110 px (page lanes)
+        QVERIFY2(!find(island, QStringLiteral("pageGlyph")), "the icon tab row is gone");
+
+        Card code = makeCard(QStringLiteral("fake/otp"), 1, 5);
+        code.kind = QStringLiteral("otp");
+        code.value = QStringLiteral("482910");
+        fake->set({stat("fake/a", "clock", 1), stat("fake/b", "server", 2), code});
+        QTRY_COMPARE(ev->property("shownId").toString(), QStringLiteral("focus"));
         QList<QQuickItem *> dots;
-        collect(island, QStringLiteral("pageDot"), dots);
-        QCOMPARE(dots.size(), 0);
+        collect(ev, QStringLiteral("pageDot"), dots);
+        QCOMPARE(dots.size(), 3);
+        for (QQuickItem *d : dots)
+            QVERIFY2(!d->property("current").toBool(), "a transient activity took a dot");
+        // flipping puts it aside, back on the page under it
+        QMetaObject::invokeMethod(ev, "step", Q_ARG(QVariant, 1));
+        QTRY_VERIFY(ev->property("shownId").toString() != QLatin1String("focus"));
+        QCOMPARE(check(island, 3), QString());
     }
 };
 

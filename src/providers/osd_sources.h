@@ -130,6 +130,9 @@ public:
     void takeDaemon(const QVariantMap &props);
     void takeDisplay(const QVariantMap &props);
 
+signals:
+    void percentChanged(int percent); // the display device's charge moved (-1: no battery)
+
 private slots:
     void onDaemon(const QString &iface, const QVariantMap &changed, const QStringList &invalidated);
     void onDisplay(const QString &iface, const QVariantMap &changed, const QStringList &invalidated);

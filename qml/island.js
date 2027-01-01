@@ -232,3 +232,119 @@ function action(c, part) {
             return list[i]
     return null
 }
+
+// ---- the expanded island's pages (HX-Island#80 spec §2, §3) ----
+// At most 8 pages, flipped with the ‹ › arrows, the wheel or the page dots; which ones and in what order is config
+// `pages` (Hub.pages). Each card belongs to one page (pageOf); a page with no card shows its empty state. A page
+// whose component shows all its cards at once (`merged`) is one stop in the ring; until a page merges its cards,
+// each of its cards is a stop of its own and they share the page's dot. Page components may override titleParts and
+// accent with their own properties. The island is black in both themes, so these colours are fixed like
+// IslandShape's fill (岛仔 classic black, daozai src/theme.rs)
+const pageDefs = {
+    "music":     { titleParts: ["音乐", "播放"], accent: "#ff6f9c", merged: false, empty: "没有正在播放的音乐" },
+    "workbench": { titleParts: ["工作", "台"],   accent: "#30d158", merged: false, empty: "今天没有日程和待办" },
+    "focus":     { titleParts: ["番茄", "专注"], accent: "#fd685c", merged: true,  empty: "没有进行中的专注" },
+    "weather":   { titleParts: ["天气", "预报"], accent: "#3eacf8", merged: false, empty: "还没有天气数据" },
+    "quota":     { titleParts: ["AI ", "额度"],  accent: "#a970ff", merged: true,  empty: "还没有 AI 额度数据" },
+    "stat":      { titleParts: ["系统", "性能"], accent: "#66dbff", merged: false, empty: "没有系统状态" },
+    "tray":      { titleParts: ["系统", "托盘"], accent: "#ffc43d", merged: true,  empty: "托盘里没有图标" }
+}
+const pageKeysDefault = ["music", "workbench", "focus", "weather", "quota", "stat", "tray"]
+const maxPages = 8
+
+// the island's fixed palette and type scale (spec §4), for the frame and the pages
+const style = {
+    card: "#1c1c1e",      // a page's right-hand list card, radius 14
+    cardRadius: 14,
+    button: "#2c2c2e",    // a capsule button
+    arrow: "#2a2a2a",     // the ‹ › discs
+    dot: "#5a5a5a",       // a page dot
+    dim: "#8e8e93",       // secondary text
+    date: "#d2d2d6",      // the top bar's date
+    hero: 44, title: 16, body: 14, meta: 12
+}
+
+// config pages -> the keys this build knows, in order, at most maxPages (unknown keys dropped)
+function pageKeys(list) {
+    const out = []
+    const src = list && list.length !== undefined && list.length > 0 ? list : pageKeysDefault
+    for (let i = 0; i < src.length && out.length < maxPages; ++i)
+        if (pageDefs[src[i]] && out.indexOf(src[i]) < 0)
+            out.push(src[i])
+    return out.length ? out : pageKeysDefault.slice()
+}
+
+// an activity that pops over the island while it lasts and never takes a page or a dot: a system notice, an
+// approval, the voice input, a verification code, a reminder firing
+function isTransient(c) {
+    if (!c)
+        return false
+    const t = template(c)
+    if (t === "osd" || t === "approval" || t === "voice" || t === "otp")
+        return true
+    return t === "reminder" && c.provider !== "weather" && (c.urgency >= 3 || !!c.active)
+}
+
+// the page a card is on ("" for a transient one)
+function pageOf(c) {
+    if (!c || isTransient(c))
+        return ""
+    switch (template(c)) {
+    case "media": return "music"
+    case "agenda": case "notify": case "shelf": case "clip": return "workbench"
+    case "reminder": return c.provider === "weather" ? "weather" : "workbench"
+    case "weather": return "weather"
+    case "quota": return "quota"
+    case "progress": return c.provider === "agenda" ? "focus" : "stat"
+    default: return "stat" // stats, toggles (proxy), jobs
+    }
+}
+function pageOfId(id, c) {
+    return id === "tray" ? "tray" : id.indexOf("page:") === 0 ? id.slice(5) : pageOf(c)
+}
+
+// the stops of the ring: [{ key, id }] in page order; id is a card id, "tray", or "page:<key>" for a page with no
+// card. ids: the page ids in their (locked) order (PageFocus.order); current: the id shown, kept as the stop of a
+// merged page; known: id -> page key as last seen, so a card that is away for a moment while the island is open
+// (re-sorting, or gone with its page shown as a stand-in) keeps its stop
+function pageRing(keys, ids, cardById, current, known) {
+    const out = []
+    const keyOf = id => cardById[id] ? pageOfId(id, cardById[id]) : known && known[id] !== undefined ? known[id] : pageOfId(id, null)
+    for (let k = 0; k < keys.length; ++k) {
+        const key = keys[k]
+        const mine = []
+        for (let i = 0; i < ids.length; ++i)
+            if (keyOf(ids[i]) === key)
+                mine.push(ids[i])
+        if (!mine.length)
+            out.push({ key: key, id: "page:" + key })
+        else if (pageDefs[key].merged)
+            out.push({ key: key, id: mine.indexOf(current) >= 0 ? current : mine[0] })
+        else
+            for (let i = 0; i < mine.length; ++i)
+                out.push({ key: key, id: mine[i] })
+    }
+    return out
+}
+
+// the cards on a page, in the ring's order
+function pageCards(key, ids, cardById) {
+    const out = []
+    for (let i = 0; i < ids.length; ++i) {
+        const c = cardById[ids[i]]
+        if (c && pageOfId(ids[i], c) === key)
+            out.push(c)
+    }
+    return out
+}
+
+// the two-colour title of a transient activity
+function transientTitle(c) {
+    switch (template(c)) {
+    case "approval": return { titleParts: ["需要", "授权"], accent: c && c.urgency >= 3 ? "#ff5a5a" : "#ffc43d" }
+    case "voice": return { titleParts: ["正在", "听写"], accent: "#ff5a5a" }
+    case "otp": return { titleParts: ["验证", "码"], accent: "#30d158" }
+    case "reminder": return { titleParts: ["到点", "提醒"], accent: "#3eacf8" }
+    default: return { titleParts: ["提", "醒"], accent: "#ffc43d" }
+    }
+}

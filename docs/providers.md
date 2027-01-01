@@ -164,10 +164,13 @@
 
 `compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛不显示 (窗口侧 `[island] alwaysShowPill=true` 留一颗小黑丸). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
 
+`pages` 是展开岛的页 (岛仔式翻页, 至多 8 页): `order` 翻页顺序, `enabled` 开哪些 (数组, 或 `{页: false}` 只关某几页), `hoverSwitch` 悬停页点 200 ms 切页 (默认关). 页名: `music` 音乐播放, `workbench` 工作台 (日程/待办/消息/置物架/剪贴板), `focus` 番茄专注, `weather` 天气预报, `quota` AI 额度, `stat` 系统性能 (统计/代理/任务), `tray` 系统托盘. 没有卡片的页显示空状态; 审批、语音、验证码、到点提醒是临时活动, 弹在当前页上, 不占页点
+
 ```json
 {
   "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify", "shelf", "clip", "aiquota", "osd"],
   "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"],
+  "pages": {"order": ["music", "workbench", "focus", "weather", "quota", "stat", "tray"], "enabled": {"tray": true}, "hoverSwitch": false},
   "providers": {
     "mpris": {"enabled": true},
     "pxy": {"enabled": true, "ports": [19090, 19390], "app": "~/Apps/HX-Pxy.AppImage"},

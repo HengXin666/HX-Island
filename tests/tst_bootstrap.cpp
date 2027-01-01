@@ -49,6 +49,25 @@ private slots:
         QCOMPARE(hub.compact(), def.compact);
     }
 
+    void pagesFollowConfig() {
+        // 岛仔's pages merged into seven (HX-Island#80): enabled ones in the configured order, at most eight
+        const QStringList all = {"music", "workbench", "focus", "weather", "quota", "stat", "tray"};
+        QCOMPARE(island::Config::fromJson("{}").pages, all);
+        QVERIFY(!island::Config::fromJson("{}").pageHoverSwitch);
+        const auto ordered = island::Config::fromJson(R"({"pages":{"order":["tray","focus","nope"],"hoverSwitch":true}})");
+        QCOMPARE(ordered.pages, QStringList({"tray", "focus", "music", "workbench", "weather", "quota", "stat"}));
+        QVERIFY(ordered.pageHoverSwitch);
+        const auto some = island::Config::fromJson(R"({"pages":{"order":["stat","music"],"enabled":["music","stat","x"]}})");
+        QCOMPARE(some.pages, QStringList({"stat", "music"}));
+        const auto off = island::Config::fromJson(R"({"pages":{"enabled":{"tray":false,"quota":false}}})");
+        QCOMPARE(off.pages, QStringList({"music", "workbench", "focus", "weather", "stat"}));
+        // nothing enabled is not a page-less island: the defaults come back
+        QCOMPARE(island::Config::fromJson(R"({"pages":{"enabled":[]}})").pages, all);
+        island::ProviderHub hub;
+        QCOMPARE(hub.pages(), all);
+        QCOMPARE(hub.battery(), -1);
+    }
+
     void allProvidersStartAgainstNothing() {
         QJsonObject providers{{"pxy", QJsonObject{{"ports", QJsonArray{1}}}},
                               {"webx", QJsonObject{{"url", "http://127.0.0.1:1"}}},

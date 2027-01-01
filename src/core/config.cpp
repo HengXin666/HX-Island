@@ -119,6 +119,44 @@ QStringList Config::defaultCompact() {
             QStringLiteral("media"),    QStringLiteral("progress"), QStringLiteral("quota"), QStringLiteral("notify")};
 }
 
+QStringList Config::defaultPages() {
+    // 岛仔's pages merged into seven (docs: HX-Island#80 spec §3): 音乐播放, 工作台, 番茄专注, 天气预报, AI 额度,
+    // 系统性能, 系统托盘
+    return {QStringLiteral("music"), QStringLiteral("workbench"), QStringLiteral("focus"), QStringLiteral("weather"),
+            QStringLiteral("quota"), QStringLiteral("stat"),      QStringLiteral("tray")};
+}
+
+QStringList Config::resolvePages(const QJsonValue &pages) {
+    const QStringList known = defaultPages();
+    if (!pages.isObject())
+        return known;
+    const QJsonObject o = pages.toObject();
+    QStringList order;
+    for (const auto &v : o.value(QLatin1String("order")).toArray()) {
+        const QString k = v.toString();
+        if (known.contains(k) && !order.contains(k))
+            order.append(k);
+    }
+    for (const auto &k : known) // pages the order leaves out keep their default place after the listed ones
+        if (!order.contains(k))
+            order.append(k);
+    const QJsonValue en = o.value(QLatin1String("enabled"));
+    QStringList out;
+    for (const auto &k : std::as_const(order)) {
+        bool on = true;
+        if (en.isArray()) {
+            on = false;
+            for (const auto &v : en.toArray())
+                on = on || v.toString() == k;
+        } else if (en.isObject()) {
+            on = en.toObject().value(k).toBool(true);
+        }
+        if (on && out.size() < kMaxPages)
+            out.append(k);
+    }
+    return out.isEmpty() ? known : out;
+}
+
 Config Config::defaults() {
     Config c;
     // live-activity sources first; order only breaks ties after urgency and updatedAt
@@ -127,6 +165,7 @@ Config Config::defaults() {
                QStringLiteral("weather"), QStringLiteral("notify"), QStringLiteral("shelf"), QStringLiteral("clip"),
                QStringLiteral("aiquota"), QStringLiteral("osd")};
     c.compact = defaultCompact();
+    c.pages = defaultPages();
     c.providers = defaultSections();
     return c;
 }
@@ -146,6 +185,10 @@ Config Config::fromJson(const QByteArray &json) {
         c.compact.clear();
         for (const auto &v : root.value(QLatin1String("compact")).toArray())
             c.compact.append(v.toString());
+    }
+    if (root.contains(QLatin1String("pages"))) {
+        c.pages = resolvePages(root.value(QLatin1String("pages")));
+        c.pageHoverSwitch = root.value(QLatin1String("pages")).toObject().value(QLatin1String("hoverSwitch")).toBool(false);
     }
     const auto given = root.value(QLatin1String("providers")).toObject();
     for (auto it = given.begin(); it != given.end(); ++it) {

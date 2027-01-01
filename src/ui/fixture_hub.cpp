@@ -141,6 +141,14 @@ bool FixtureHub::load(const QString &dir) {
             compact_.append(k.toString());
         emit compactChanged();
     }
+    if (root.value(QStringLiteral("pages")).isArray()) {
+        QStringList pages;
+        for (const QJsonValue &k : root.value(QStringLiteral("pages")).toArray())
+            pages.append(k.toString());
+        setPages(pages);
+    }
+    if (root.contains(QStringLiteral("battery")))
+        setBattery(root.value(QStringLiteral("battery")).toInt(-1));
     const QJsonArray scenes = root.value(QStringLiteral("scenes")).toArray();
     for (const QJsonValue &v : scenes) {
         const QJsonObject s = v.toObject();

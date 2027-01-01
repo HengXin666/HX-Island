@@ -12,7 +12,14 @@ struct Config {
     // Templates the collapsed pill may show, highest priority first (island.js template(): approval, voice,
     // reminder, media, progress, proxy, stat). Anything not listed lives only in the expanded view
     QStringList compact;
+    // The expanded island's pages, in the order they flip (config "pages": { "order": [...], "enabled": [...] or
+    // { key: bool }, "hoverSwitch": false }). Keys as island.js pageDefs (music, workbench, focus, weather, quota, stat,
+    // tray); unknown keys dropped, at most kMaxPages. hoverSwitch: hovering a page dot 200 ms switches to it
+    QStringList pages;
+    bool pageHoverSwitch = false;
     QJsonObject providers;
+
+    static constexpr int kMaxPages = 8;
 
     bool enabled(const QString &id) const;
     QJsonObject section(const QString &id) const;
@@ -24,6 +31,9 @@ struct Config {
     static QString defaultPath();
     static Config defaults();
     static QStringList defaultCompact();
+    static QStringList defaultPages();
+    // config "pages" -> the enabled pages in order (defaults when the object is missing or leaves none)
+    static QStringList resolvePages(const QJsonValue &pages);
     // Missing or broken file gives defaults; keys present in the file override the defaults one level deep
     static Config load(const QString &path = defaultPath());
     static Config fromJson(const QByteArray &json);

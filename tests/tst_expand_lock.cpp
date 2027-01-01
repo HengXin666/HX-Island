@@ -52,15 +52,15 @@ private slots:
                                    {QStringLiteral("pager"), QVariant::fromValue<QObject *>(&pager)},
                                    {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
         view.setResizeMode(QQuickView::SizeRootObjectToView);
-        view.resize(480, 640);
+        view.resize(640, 640);
         view.loadFromModule("IslandUi", "IslandSurface");
         QQuickItem *island = view.rootObject();
         QVERIFY(island);
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
 
-        QTest::mouseMove(&view, QPoint(240, 620));
-        QTest::mouseMove(&view, QPoint(240, 2));
+        QTest::mouseMove(&view, QPoint(320, 620));
+        QTest::mouseMove(&view, QPoint(320, 2));
         // warm before open: the providers are asked for live data while the pointer rests, ahead of the lock
         QVERIFY(QTest::qWaitFor([&] { return island->property("warm").toBool(); }, 1000));
         QVERIFY(!island->property("expanded").toBool());
@@ -70,9 +70,9 @@ private slots:
         const QStringList order = pager.order();
         QCOMPARE(order.size(), 2);
         QList<QPointer<QQuickItem>> glyphs, pages;
-        collect(island, QStringLiteral("pageGlyph"), glyphs);
+        collect(island, QStringLiteral("pageDot"), glyphs);
         collect(island, QStringLiteral("pageContent"), pages);
-        QCOMPARE(glyphs.size(), 2);
+        QCOMPARE(glyphs.size(), 7); // one dot per page of config `pages`
         QCOMPARE(pages.size(), 1);
         QPointer<QQuickItem> page = qobject_cast<QQuickItem *>(pages.first()->property("item").value<QObject *>());
         QVERIFY(page);
@@ -88,14 +88,14 @@ private slots:
 
         QCOMPARE(pager.order(), order);
         QList<QPointer<QQuickItem>> after;
-        collect(island, QStringLiteral("pageGlyph"), after);
-        QCOMPARE(after.size(), 2);
+        collect(island, QStringLiteral("pageDot"), after);
+        QCOMPARE(after.size(), 7);
         for (const auto &g : std::as_const(glyphs))
-            QVERIFY2(g, "a page glyph was recreated while open");
+            QVERIFY2(g, "a page dot was recreated while open");
         QVERIFY2(page, "the page was reloaded while open");
         QCOMPARE(qobject_cast<QQuickItem *>(pages.first()->property("item").value<QObject *>()), page.data());
 
-        QTest::mouseMove(&view, QPoint(240, 630));
+        QTest::mouseMove(&view, QPoint(320, 630));
         QVERIFY(QTest::qWaitFor([&] { return !island->property("warm").toBool(); }, 3000));
         const QStringList now = pager.order();
         QCOMPARE(now.size(), 3); // the card that left is gone, the two that came are in, after the one that stayed

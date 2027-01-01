@@ -62,6 +62,8 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
 ProviderHub *createHub(const Config &config, QObject *parent) {
     auto *hub = new ProviderHub(parent);
     hub->setCompact(config.compact);
+    hub->setPages(config.pages);
+    hub->setPageHoverSwitch(config.pageHoverSwitch);
     QStringList ids = config.order;
     for (const auto &known : Config::defaults().order)
         if (!ids.contains(known))
@@ -83,6 +85,8 @@ ProviderHub *createHub(const Config &config, QObject *parent) {
             hub->addProvider(p, config.orderOf(id));
         }
     }
+    if (osd) // the battery ring in the island's top bar and resident pill
+        QObject::connect(osd, &OsdProvider::batteryChanged, hub, &ProviderHub::setBattery);
     if (dbus && osd) // fcitx reports each window's input method as focus moves: not a switch to show
         QObject::connect(dbus, &DbusProvider::frontAppsRequested, osd, &OsdProvider::focusMoved);
     return hub;

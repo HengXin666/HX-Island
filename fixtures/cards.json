@@ -2636,6 +2636,9 @@
         "agenda/remind/event:long",
         "agenda/today"
       ]
-    }
-  ]
+    },
+    { "name": "frame-resident", "cards": ["aiquota/all", "weather/now"] },
+    { "name": "frame-all", "cards": ["mpris/hxloli_studio", "agenda/today", "agenda/focus", "weather/now", "aiquota/all", "pxy/proxy", "webx/services", "hako/last"] }
+  ],
+  "battery": 76
 }

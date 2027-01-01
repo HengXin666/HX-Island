@@ -184,7 +184,17 @@ Rectangle {
         { scene: "agenda-empty", state: "expanded", page: "agenda/today-empty", h: 330, name: "expanded-agenda-empty" },
         { scene: "focus-break", state: "compact", h: 130, name: "compact-focus-break" },
         { scene: "focus-break", state: "expanded", page: "agenda/focus-break", h: 300, name: "expanded-focus-break" },
-        { scene: "meeting-long", state: "focus", h: 360, name: "meeting-long", interrupt: true }
+        { scene: "meeting-long", state: "focus", h: 360, name: "meeting-long", interrupt: true },
+        // the 岛仔 frame (HX-Island#80 a0): the notch, its top bar, arrows and dots, side by side with ref/*.png
+        { scene: "frame-all", state: "expanded", page: "mpris/hxloli_studio", h: 240, name: "frame-music" },
+        { scene: "frame-all", state: "expanded", page: "agenda/focus", h: 240, name: "frame-focus" },
+        { scene: "frame-all", state: "expanded", page: "agenda/today", h: 240, name: "frame-work" },
+        { scene: "idle", state: "expanded", page: "page:weather", h: 240, name: "frame-empty" },
+        { scene: "frame-all", state: "expanded", page: "tray", h: 240, name: "frame-tray" },
+        { scene: "frame-resident", state: "hint", h: 90, name: "frame-compact" },
+        { scene: "media", state: "compact", h: 90, name: "frame-compact-media" },
+        { scene: "frame-all", state: "expanded", page: "weather/now", h: 240, name: "frame-pages-4", pages: ["music", "focus", "weather", "tray"] },
+        { scene: "otp", state: "expanded", page: "notify/otp", h: 260, name: "frame-transient-otp" }
     ]
 
     function shotList() {
@@ -202,7 +212,10 @@ Rectangle {
         shotController.card = shot.interrupt ? hub.top : ({})
         island.forcedState = shot.state
         island.forcedPage = shot.page || ""
-        island.hintTime = shot.state === "hint" ? "00:32" : ""
+        island.hintTime = "09:41" // the resident pill's clock and the top bar's, as in 岛仔's screenshots
+        island.clockNow = new Date(2026, 10, 1, 9, 41)
+        if (hub.pages !== undefined)
+            hub.pages = shot.pages || ["music", "workbench", "focus", "weather", "quota", "stat", "tray"]
         height = shot.h
         if (shot.menu)
             Qt.callLater(() => openMenu(shot))

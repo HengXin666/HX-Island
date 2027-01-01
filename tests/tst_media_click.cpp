@@ -193,7 +193,7 @@ private:
                                        {QStringLiteral("pager"), QVariant::fromValue<QObject *>(r->pager.get())},
                                        {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
         r->view->setResizeMode(QQuickView::SizeRootObjectToView);
-        r->view->resize(480, 640);
+        r->view->resize(640, 640);
         r->view->loadFromModule("IslandUi", "IslandSurface");
         r->island = r->view->rootObject();
         r->view->show();
@@ -214,8 +214,8 @@ private:
     // the pointer arrives at the top of the island and rests there, as a person opening it would, until the shape
     // has stopped growing (a person clicks a button once it sits still)
     static bool hoverOpen(Rig &r) {
-        QTest::mouseMove(r.view.get(), QPoint(240, 620)); // from below, so the move into the edge is a real one
-        QTest::mouseMove(r.view.get(), QPoint(240, 2));
+        QTest::mouseMove(r.view.get(), QPoint(320, 620)); // from below, so the move into the edge is a real one
+        QTest::mouseMove(r.view.get(), QPoint(320, 2));
         QQuickItem *shell = r.island->findChild<QQuickItem *>(QStringLiteral("islandShell"));
         return shell && QTest::qWaitFor([&] { return r.island->property("shown").toString() == QLatin1String("expanded")
                                                      && find(r.island, QStringLiteral("playPause"))
@@ -276,7 +276,7 @@ private slots:
         }
         // the pointer leaves: the island folds back (a song playing: the pill; paused: out of sight) and opens again
         for (int round = 0; round < 2; ++round) {
-            QTest::mouseMove(r->view.get(), QPoint(240, 620));
+            QTest::mouseMove(r->view.get(), QPoint(320, 620));
             QTRY_VERIFY_WITH_TIMEOUT(r->island->property("shown").toString() != QLatin1String("expanded"), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(!r->island->property("closing").toBool(), 3000);
             QVERIFY(hoverOpen(*r));

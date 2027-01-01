@@ -1,14 +1,16 @@
-// ExpandedView: the inside of the expanded island: a header row of app glyphs to jump between activities (and the
-// tray drawer) with the clock and the pin at its right end, then ONE activity laid out at a time. The glyph row is also
-// the page indicator (the shown page's glyph is white on a soft block that springs to the next one); more glyphs than
-// fit scroll with the page shown. Wheel or swipe sideways switches and the page slides in from that side. A page
-// taller than the frame allows scrolls inside it, clipped. In focus mode (an interrupt or an approval) only the
-// focused card shows, with no row. The pin at the end of the row (or a right click / long press on a glyph) asks to
-// keep that page: the island then always opens on it.
-//   ExpandedView { hub: Hub; tray: trayModel; pageIds: pager.order; cardById: {...}; pageId: "mpris/x"; pinnedId: "";
-//                  onPageRequested: id => ...; onPinRequested: id => ... }
-// pageIds: the page ids, locked while open (PageFocus), "tray" for the drawer; cardById: id -> card. The glyph row is
-// built from the ids alone, so a card update changes a glyph or the page's values in place and rebuilds nothing
+// ExpandedView: the inside of the expanded island, 520 x 176 (HX-Island#80 spec §1, §2, after 岛仔): the frame
+// (PageNav: the top bar with the page's two-colour name, the date and time; the ‹ › discs; one dot per page) around
+// ONE page laid out in the 440 x 110 content area. The pages are config `pages` (Hub.pages, at most 8, island.js
+// pageDefs); every card belongs to one of them (island.js pageOf) and a page with no card shows its empty state.
+// Arrows, the wheel, a sideways swipe or a dot flip pages, and the page slides in from that side. A transient
+// activity (an approval, the voice input, a verification code, a reminder firing) pops over the page without a
+// dot; flipping away puts it aside for this opening. In focus mode (an interrupt or an approval) the focused card is
+// all there is: no arrows, no dots, until it is answered.
+//   ExpandedView { hub: Hub; tray: trayModel; pageIds: pager.order; cardById: {...}; pageId: "mpris/x";
+//                  pageKeys: Hub.pages; onPageRequested: id => ... }
+// pageIds: the page ids, locked while open (PageFocus), "tray" for the drawer; pageId: the id to show, a card id,
+// "tray" or "page:<key>" (a page with no card). Page components fill the content area they are given and may
+// declare `titleParts` and `accent`; the frame draws everything else
 import QtQuick
 import HxUi
 
@@ -23,48 +25,106 @@ Item {
     property var cardById: ({})
     property string pageId: ""
     property string pinnedId: ""
-    property var focusCard: null   // non-null: focus mode
-    property bool focusBusy: false // the interrupt is leaving: actions are off
+    property var pageKeys: Island.pageKeysDefault
+    property int battery: -1
+    property bool hoverSwitch: false
+    property var clockNow: null // shots: a fixed clock for the top bar
+    property var focusCard: null     // non-null: focus mode
+    property var transientCard: null // a live transient activity, shown over the page until flipped away
+    property bool focusBusy: false   // the interrupt is leaving: actions are off
     // 保持展开 on the shelf / clip page, or a file being dragged out of the shelf: the island does not collapse when
     // the pointer leaves (IslandSurface.held). Reset each time the island opens
     property bool keepOpen: false
     property bool dragging: false
-    readonly property int index: Math.max(0, pageIds.indexOf(pageId))
-    readonly property string shownId: focusCard ? "focus" : index < pageIds.length ? pageIds[index] : ""
-    // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
-    // drop to null and back between the card leaving and PageFocus moving to another page
-    readonly property var liveCard: cardById[shownId] || null
-    property var heldCard: null
-    onLiveCardChanged: if (liveCard) heldCard = liveCard
-    readonly property var card: focusCard ? focusCard : liveCard || (heldCard && heldCard.id === shownId ? heldCard : null)
-    readonly property string liveKind: shownId === "" ? "" : shownId === "tray" ? "tray" : Island.template(card)
-    property string heldKind: ""
-    onLiveKindChanged: if (liveKind !== "") heldKind = liveKind
-    readonly property string kind: shownId === "" ? "" : liveKind || heldKind
-    readonly property bool multi: !focusCard && pageIds.length > 1
     signal pageRequested(string id)
     signal pinRequested(string id) // toggles: the pinned page unpins
     signal act(var card, string actionId)
     signal answer(var card, string text)
     signal menuRequested(string key, real sceneX, real sceneY)
+    signal settingsRequested()
 
-    implicitWidth: 420
-    // the frame (docs: HX-Home docs/island-design-vs-daozai.md): 420 wide, as tall as the page, between minH and
-    // maxH; a taller page scrolls inside the body, which clips, so nothing a page draws ever leaves the island
-    readonly property int padX: Theme.space5
-    readonly property int padTop: multi ? 10 : 18
-    readonly property int padBottom: 16
-    readonly property int headerH: multi ? 26 + 10 : 0
-    readonly property int minH: 120
-    readonly property int maxH: 380
-    readonly property real bodyH: content.item ? Math.ceil(content.item.implicitHeight) : 0
-    readonly property real bodyMax: maxH - padTop - headerH - padBottom
-    readonly property bool overflowing: bodyH > bodyMax + 0.5
-    implicitHeight: Math.max(minH, padTop + headerH + Math.min(bodyH, bodyMax) + padBottom)
+    // ---- geometry (spec §1, §4): the frame is fixed, the page never grows the island ----
+    readonly property int frameW: 520
+    readonly property int frameH: 176
+    readonly property int contentX: 40
+    readonly property int contentY: 38
+    readonly property int contentW: 440
+    readonly property int contentH: 110
+    readonly property int dotsY: 163
+
+    readonly property var keys: Island.pageKeys(pageKeys)
+    // id -> page key as last seen while open: a card away for a moment keeps its stop (pageRing)
+    property var knownKeys: ({})
+    function learnKeys() {
+        const m = Object.assign({}, knownKeys)
+        for (const id of pageIds)
+            if (cardById[id])
+                m[id] = Island.pageOfId(id, cardById[id])
+        knownKeys = m
+    }
+    onCardByIdChanged: learnKeys()
+    onPageIdsChanged: learnKeys()
+    Component.onCompleted: learnKeys()
+    readonly property var ring: Island.pageRing(keys, pageIds, cardById, pageId, knownKeys)
+    readonly property int index: {
+        let i = ring.findIndex(e => e.id === pageId)
+        if (i < 0) {
+            const key = pageId === "" ? "" : cardById[pageId] ? Island.pageOfId(pageId, cardById[pageId])
+                      : knownKeys[pageId] !== undefined ? knownKeys[pageId] : Island.pageOfId(pageId, null)
+            i = ring.findIndex(e => e.key === key)
+        }
+        return Math.max(0, i)
+    }
+    readonly property var entry: index < ring.length ? ring[index] : null
+    property string setAside: "" // the transient activity flipped away from, this opening
+    readonly property var popCard: focusCard ? focusCard : transientCard && transientCard.id !== setAside ? transientCard : null
+    readonly property bool popping: !!popCard
+    readonly property string shownKey: entry ? entry.key : ""
+    readonly property string shownId: popping ? "focus" : entry ? entry.id : ""
+    readonly property var shownCards: popping ? [] : Island.pageCards(shownKey, pageIds, cardById)
+    // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
+    // drop to null and back between the card leaving and PageFocus moving to another page
+    readonly property var liveCard: cardById[shownId] || null
+    property var heldCard: null
+    onLiveCardChanged: if (liveCard) heldCard = liveCard
+    readonly property var card: popping ? popCard : liveCard || (heldCard && heldCard.id === shownId ? heldCard : null)
+    readonly property string liveKind: shownId === "" ? "" : shownId === "tray" || shownId === "page:tray" ? "tray"
+                                     : shownId.indexOf("page:") === 0 ? "empty" : Island.template(card)
+    property string heldKind: ""
+    onLiveKindChanged: if (liveKind !== "") heldKind = liveKind
+    readonly property string kind: shownId === "" ? "" : liveKind || heldKind
+    readonly property bool multi: !focusCard && ring.length > 1
+
+    // the title: the page's own, else the registry's; a transient activity names itself
+    readonly property var def: Island.pageDefs[shownKey] || Island.pageDefs["stat"]
+    // a page that has its own file (island.js pageDefs[key].file) is loaded from it for all of its stops, empty
+    // included, and gets `card` (the stop's card, {} when none), `cards` (all of the page's cards), `hub` and `tray`
+    readonly property string pageFile: !popping && def.file ? def.file : ""
+    readonly property Item pageItem: content.item && content.item.objectName === "pageFileHost" ? content.item.item : content.item
+    readonly property var popTitle: popping ? Island.transientTitle(popCard) : null
+    readonly property var titleParts: popTitle ? popTitle.titleParts
+                                    : pageItem && pageItem.titleParts !== undefined ? pageItem.titleParts : def.titleParts
+    readonly property color accent: popTitle ? popTitle.accent
+                                  : pageItem && pageItem.accent !== undefined ? pageItem.accent : def.accent
+    readonly property bool playing: {
+        for (const id of pageIds) {
+            const c = cardById[id]
+            if (c && Island.template(c) === "media" && c.active)
+                return true
+        }
+        return false
+    }
+
+    // a page draws inside the 440 x 110 content area and the island stays 520 x 176. Until every page is redone for
+    // it (the page lanes of HX-Island#80), a page or transient activity that still lays out taller grows the island
+    // for itself, up to 380, and scrolls past that; a page that fits never moves the frame
+    readonly property real bodyH: pageItem ? Math.ceil(pageItem.implicitHeight) : 0
+    readonly property real pageH: Math.min(380 - frameH + contentH, Math.max(contentH, bodyH))
+    implicitWidth: frameW
+    implicitHeight: frameH - contentH + pageH
 
     // lay out the page now: layouts compute their implicit size at the next polish, so without this the island's
-    // shape first grows towards a stale height and re-targets a frame later. Widths go top-down and heights come
-    // back bottom-up, so polish both ways until the height stops moving
+    // shape first grows towards a stale height and re-targets a frame later
     function settle() {
         const walk = (item, topDown) => {
             if (topDown)
@@ -83,8 +143,22 @@ Item {
         }
     }
     function step(d) {
-        if (multi)
-            pageRequested(pageIds[(index + d + pageIds.length) % pageIds.length])
+        if (!multi)
+            return
+        if (popping) { // flipping puts the transient activity aside and goes on from the page under it
+            setAside = popCard.id
+            return
+        }
+        pageRequested(ring[(index + d + ring.length) % ring.length].id)
+    }
+    function showKey(key) {
+        if (popping && !focusCard)
+            setAside = popCard.id
+        if (key === shownKey)
+            return
+        const e = ring.find(x => x.key === key)
+        if (e)
+            pageRequested(e.id)
     }
     property int lastIndex: index
     onShownIdChanged: {
@@ -100,158 +174,28 @@ Item {
         NumberAnimation { id: slide; target: shift; property: "x"; to: 0; duration: 340; easing.type: Easing.OutCubic }
     }
 
-    // the clock beside the pin, as 岛仔's status row: read while open only, once a minute on the minute
-    property date now: new Date()
-    readonly property var weekdays: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-    Timer {
-        running: root.multi
-        repeat: true
-        interval: 60000 - Date.now() % 60000 + 50
-        onTriggered: {
-            root.now = new Date()
-            interval = 60000 - Date.now() % 60000 + 50
-        }
-    }
-
-    Item { // the header: the page glyphs (the tabs and the page indicator), the tray label, the clock, the pin
-        id: header
-        visible: root.multi
-        x: root.padX
-        y: root.padTop
-        width: root.width - 2 * root.padX
-        height: 26
-        Flickable { // more glyphs than fit: the strip shows the ones in view only and follows the page shown
-            id: strip
-            anchors.left: parent.left
-            width: Math.max(0, parent.width - status.width - Theme.space2)
-            height: parent.height
-            clip: true
-            contentWidth: glyphRow.width
-            contentHeight: height
-            interactive: contentWidth > width
-            flickableDirection: Flickable.HorizontalFlick
-            boundsBehavior: Flickable.StopAtBounds
-            readonly property int cell: 32 // a glyph's slot: its width and the row's spacing
-            readonly property Item at: glyphs.count > root.index ? glyphs.itemAt(root.index) : null
-            function follow() {
-                const over = contentWidth - width
-                contentX = over > 0 ? Math.max(0, Math.min(over, root.index * cell - (width - cell) / 2)) : 0
-            }
-            Connections { target: root; function onIndexChanged() { strip.follow() } }
-            onWidthChanged: follow()
-            onContentWidthChanged: follow()
-            Behavior on contentX { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
-            Rectangle { // the page shown: a soft block behind its glyph, springing from glyph to glyph
-                objectName: "pageCursor"
-                readonly property real target: strip.at ? strip.at.x : 0
-                x: target
-                y: 1
-                width: 30; height: 24; radius: 8
-                visible: !!strip.at && strip.at.inView
-                color: Qt.rgba(1, 1, 1, 0.14)
-                Behavior on x { enabled: !Theme.reducedMotion; SpringAnimation { spring: 3.2; damping: 0.3; epsilon: 0.25 } }
-            }
-            Row {
-                id: glyphRow
-                spacing: 2
-                Repeater {
-                    id: glyphs
-                    model: root.pageIds
-                    Item {
-                        objectName: "pageGlyph"
-                        required property string modelData
-                        required property int index
-                        readonly property bool current: modelData === root.shownId
-                        // past the strip's edge its glyph is not drawn at all (a clip alone does not hold under
-                        // every renderer while the island scales in)
-                        readonly property bool inView: x + width > strip.contentX + 1 && x < strip.contentX + strip.width - 1
-                        width: 30; height: 26
-                        // the page shown is white, the rest stay readable
-                        opacity: current ? 1 : hover.hovered ? 0.85 : 0.55
-                        Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
-                        CardIcon {
-                            id: glyphIcon
-                            objectName: "glyphIcon"
-                            visible: parent.inView
-                            anchors.centerIn: parent
-                            icon: modelData === "tray" ? Island.face : Island.glyph(root.cardById[modelData] || null)
-                            size: 18
-                            glyphScale: 0.9
-                            radius: 5
-                            scale: hover.hovered && !parent.current ? 1.06 : 1
-                            Behavior on scale { SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.002 } }
-                        }
-                        Icon { // the pinned page
-                            visible: modelData === root.pinnedId && parent.inView
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            name: "pin"; size: 9; color: Theme.brand
-                        }
-                        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: root.pageRequested(modelData); onLongPressed: root.pinRequested(modelData) }
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.pinRequested(modelData) }
-                    }
-                }
-            }
-        }
-        Row {
-            id: status
-            z: 1
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space2
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.kind === "tray"
-                text: "托盘"
-                color: Qt.rgba(1, 1, 1, 0.45)
-                font.pixelSize: Theme.fontCaption
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.weekdays[root.now.getDay()]
-                color: Qt.rgba(1, 1, 1, 0.55)
-                font.pixelSize: Theme.fontCaption
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatTime(root.now, "hh:mm")
-                color: "#ffffff"
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-            }
-            GlyphButton {
-                anchors.verticalCenter: parent.verticalCenter
-                readonly property bool pinned: root.shownId !== "" && root.shownId === root.pinnedId
-                iconName: "pin"; size: 14
-                color: pinned ? Theme.brand : "#ffffff"
-                opacity: pinned ? 1 : 0.45
-                tip: pinned ? "取消固定" : "固定此页"
-                onClicked: if (root.shownId !== "") root.pinRequested(root.shownId)
-            }
-        }
-    }
-
-    Flickable { // the page: as tall as it is up to bodyMax, then it scrolls; always clipped to the frame
+    Flickable { // the content area: always clipped; an old page taller than it scrolls by drag
         id: body
         objectName: "pageBody"
-        x: root.padX
-        y: root.padTop + root.headerH
-        width: root.width - 2 * root.padX
-        height: Math.min(root.bodyH, root.bodyMax)
+        x: root.contentX
+        y: root.contentY
+        width: root.contentW
+        height: root.pageH
         contentWidth: width
-        contentHeight: root.bodyH
+        contentHeight: content.height
         clip: true
-        interactive: root.overflowing
+        interactive: content.height > height + 0.5
         flickableDirection: Flickable.VerticalFlick
         boundsBehavior: Flickable.StopAtBounds
         Loader {
             id: content
             objectName: "pageContent"
             width: body.width
+            height: Math.max(body.height, root.bodyH)
             transform: Translate { id: shift }
-            sourceComponent: root.kind === "tray" ? trayPage : root.kind === "media" ? media
+            sourceComponent: root.pageFile !== "" ? fileHost
+                           : root.kind === "tray" ? trayPage : root.kind === "empty" ? emptyPage
+                           : root.kind === "media" ? media
                            : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
                            : root.kind === "agenda" ? agenda
@@ -263,10 +207,10 @@ Item {
                            : root.kind !== "" ? stat : null
         }
     }
-    Rectangle { // where the scrolled page is: a 2 px bar in the right margin, only when the page is taller
+    Rectangle { // where an old, taller page is scrolled to: a 2 px bar at the content area's right edge
         objectName: "pageScroll"
-        visible: root.overflowing
-        x: root.width - root.padX / 2 - 1
+        visible: body.interactive
+        x: root.contentX + root.contentW + 3
         y: body.y + body.visibleArea.yPosition * body.height
         width: 2
         height: Math.max(16, body.visibleArea.heightRatio * body.height)
@@ -274,7 +218,28 @@ Item {
         color: Qt.rgba(1, 1, 1, 0.28)
     }
 
-    WheelHandler { // over the tray icons their own handler takes the wheel (Scroll)
+    PageNav {
+        id: nav
+        anchors.fill: parent
+        titleParts: root.titleParts
+        accent: root.accent
+        keys: root.keys
+        currentKey: root.popping ? "" : root.shownKey
+        arrows: root.multi && !root.focusCard
+        dots: !root.focusCard
+        battery: root.battery
+        playing: root.playing
+        hoverSwitch: root.hoverSwitch
+        fixedNow: root.clockNow
+        contentY: root.contentY
+        contentH: root.pageH
+        dotsY: root.implicitHeight - (root.frameH - root.dotsY)
+        onStep: d => root.step(d)
+        onDotPressed: key => root.showKey(key)
+        onSettingsPressed: root.settingsRequested()
+    }
+
+    WheelHandler { // one notch (or a touchpad's worth) flips one page; over the tray icons their handler takes it
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         property real acc: 0
         onWheel: event => {
@@ -291,7 +256,38 @@ Item {
         yAxis.enabled: false
         onActiveChanged: if (!active && Math.abs(translation.x) > 60) root.step(translation.x < 0 ? 1 : -1)
     }
+    Keys.onLeftPressed: root.step(-1)
+    Keys.onRightPressed: root.step(1)
 
+    Component {
+        id: fileHost
+        Loader {
+            objectName: "pageFileHost"
+            source: root.pageFile
+            onLoaded: {
+                const bind = (name, f) => { if (name in item) item[name] = Qt.binding(f) }
+                bind("card", () => root.card || ({}))
+                bind("cards", () => root.shownCards)
+                bind("hub", () => root.hub)
+                bind("tray", () => root.tray)
+            }
+        }
+    }
+    Component {
+        id: emptyPage
+        Item {
+            objectName: "emptyPage"
+            Text {
+                anchors.centerIn: parent
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: root.def.empty
+                color: Island.style.dim
+                font.pixelSize: Island.style.body
+                elide: Text.ElideRight
+            }
+        }
+    }
     Component { id: media; MediaPage { card: root.card || ({}); hub: root.hub } }
     Component { id: proxy; ProxyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }

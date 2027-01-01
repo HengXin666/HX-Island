@@ -21,6 +21,11 @@ class FixtureHub : public QAbstractListModel {
     Q_PROPERTY(QStringList scenes READ scenes CONSTANT)
     // as ProviderHub::compact: templates the collapsed pill may show, highest priority first (cards.json "compact")
     Q_PROPERTY(QStringList compact READ compact NOTIFY compactChanged)
+    // as ProviderHub: the expanded island's pages (cards.json "pages": [keys]) and the battery ring (cards.json
+    // "battery", -1 for none); a shot may change both (setPages, setBattery)
+    Q_PROPERTY(QStringList pages READ pages WRITE setPages NOTIFY pagesChanged)
+    Q_PROPERTY(bool pageHoverSwitch READ pageHoverSwitch CONSTANT)
+    Q_PROPERTY(int battery READ battery WRITE setBattery NOTIFY batteryChanged)
 public:
     enum Role { IdRole = Qt::UserRole + 1, ProviderRole, KindRole, TitleRole, SubtitleRole, IconRole, ValueRole,
                 ProgressRole, ActiveRole, UrgencyRole, LevelRole, ActionsRole, OpenAppRole, UpdatedAtRole,
@@ -46,6 +51,11 @@ public:
     QString scene() const { return scene_; }
     QStringList scenes() const { return sceneNames_; }
     QStringList compact() const { return compact_; }
+    QStringList pages() const { return pages_; }
+    void setPages(const QStringList &p) { if (p != pages_) { pages_ = p; emit pagesChanged(); } }
+    bool pageHoverSwitch() const { return false; }
+    int battery() const { return battery_; }
+    void setBattery(int b) { if (b != battery_) { battery_ = b; emit batteryChanged(); } }
 
     Q_INVOKABLE void activate(const QString &id, const QString &action);
     Q_INVOKABLE void answer(const QString &id, const QString &text);
@@ -62,6 +72,8 @@ signals:
     void countChanged();
     void sceneChanged();
     void compactChanged();
+    void pagesChanged();
+    void batteryChanged();
     void interrupt(const QVariantMap &card);
     void topLevelChanged();
 
@@ -80,6 +92,11 @@ private:
     QStringList compact_{QStringLiteral("approval"), QStringLiteral("otp"),   QStringLiteral("voice"),
                          QStringLiteral("reminder"), QStringLiteral("media"), QStringLiteral("progress"),
                          QStringLiteral("quota"),    QStringLiteral("notify")};
+    // = islandcore Config::defaultPages()
+    QStringList pages_{QStringLiteral("music"),   QStringLiteral("workbench"), QStringLiteral("focus"),
+                       QStringLiteral("weather"), QStringLiteral("quota"),     QStringLiteral("stat"),
+                       QStringLiteral("tray")};
+    int battery_ = -1;
     QTimer levelTimer_;
     bool liveLevel_ = false;
     int levelStep_ = 0;
