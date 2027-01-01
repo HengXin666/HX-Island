@@ -74,10 +74,16 @@ private slots:
         QVERIFY(!items[0].toObject().value("enabled").toBool(true));
         hub->setExpanded(false);
         QTest::qWait(200);
-        // nothing is happening: the only card is the agenda's page (urgency 0, never in the pill)
-        QCOMPARE(hub->count(), 1);
-        QCOMPARE(hub->get(0).value("id").toString(), QString("agenda/today"));
-        QCOMPARE(hub->get(0).value("urgency").toInt(), 0);
+        // nothing is happening: the agenda's page and the weather's 未设置城市 (no city, no IP locating by default,
+        // #69), both urgency 0, never in the pill
+        QCOMPARE(hub->count(), 2);
+        QStringList ids;
+        for (int i = 0; i < hub->count(); ++i) {
+            ids << hub->get(i).value("id").toString();
+            QCOMPARE(hub->get(i).value("urgency").toInt(), 0);
+        }
+        QVERIFY2(ids.contains("agenda/today"), qPrintable(ids.join(u' ')));
+        QVERIFY2(ids.contains("weather/now"), qPrintable(ids.join(u' ')));
     }
 
     void hubIsAQmlSingleton() {

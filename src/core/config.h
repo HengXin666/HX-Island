@@ -2,8 +2,13 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QJsonValue>
+#include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
+
+class QFileSystemWatcher;
 
 namespace island {
 
@@ -13,6 +18,11 @@ struct Config {
     // reminder, media, progress, proxy, stat). Anything not listed lives only in the expanded view
     QStringList compact;
     QJsonObject providers;
+    // the island's pages (settings window 页面管理, applied by the expanded view): order = page ids in display
+    // order, unlisted pages after them in the island's own order; enabled = {page id: bool}, unlisted = on
+    QJsonObject pages;
+    // the rest of the settings window's 通用: hover_switch (hovering a page glyph ~200 ms switches to it)
+    QJsonObject general;
 
     bool enabled(const QString &id) const;
     QJsonObject section(const QString &id) const;
@@ -20,6 +30,9 @@ struct Config {
     int integer(const QString &id, const QString &key, int fallback) const;
     bool boolean(const QString &id, const QString &key, bool fallback) const;
     int orderOf(const QString &id) const;
+    QStringList pageOrder() const;
+    bool pageEnabled(const QString &id) const;
+    bool hoverSwitch() const;
 
     static QString defaultPath();
     static Config defaults();
@@ -27,7 +40,42 @@ struct Config {
     // Missing or broken file gives defaults; keys present in the file override the defaults one level deep
     static Config load(const QString &path = defaultPath());
     static Config fromJson(const QByteArray &json);
+
+    // The file as written, without defaults: the settings window edits this and writes it back whole, so keys it
+    // does not know (or the user added by hand) survive. Missing or broken file: an empty object
+    static QJsonObject readRaw(const QString &path = defaultPath());
+    // Atomic (QSaveFile: a temp file renamed over the old one), mode 0600, creates the directory; false on failure
+    static bool writeRaw(const QJsonObject &root, const QString &path = defaultPath());
+    // "providers.weather.city" -> root["providers"]["weather"]["city"]; undefined when a step is missing
+    static QJsonValue valueAt(const QJsonObject &root, const QString &dotted);
+    // sets it, making the objects on the way; an undefined value removes the key
+    static void setValueAt(QJsonObject &root, const QString &dotted, const QJsonValue &value);
 };
+
+// Watches the config file (and its directory: editors and QSaveFile replace the file, which drops the watch) and
+// emits changed() with the new config 200 ms after the last change, only when it really differs
+class ConfigWatcher : public QObject {
+    Q_OBJECT
+public:
+    explicit ConfigWatcher(const Config &current, const QString &path = Config::defaultPath(), QObject *parent = nullptr);
+    const Config &current() const { return m_current; }
+    // re-read now (tests; the settings window after it wrote)
+    void reload();
+
+signals:
+    void changed(const island::Config &next, const island::Config &previous);
+
+private:
+    void arm();
+
+    QString m_path;
+    Config m_current;
+    QByteArray m_lastBytes;
+    QFileSystemWatcher *m_fs = nullptr;
+    QTimer m_settle;
+};
+
+bool operator==(const Config &a, const Config &b);
 
 // Expands a leading ~ and $HOME / $XDG_RUNTIME_DIR / $XDG_CONFIG_HOME / $XDG_STATE_HOME / $XDG_CACHE_HOME /
 // $XDG_DATA_HOME
@@ -36,3 +84,5 @@ QString expandPath(const QString &path);
 QString newestMatch(const QString &dir, const QString &wildcard);
 
 } // namespace island
+
+Q_DECLARE_METATYPE(island::Config)

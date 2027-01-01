@@ -88,6 +88,49 @@ void ProviderHub::addProvider(Provider *p, int order) {
     rebuild();
 }
 
+void ProviderHub::removeProvider(Provider *p) {
+    if (!p)
+        return;
+    for (qsizetype i = 0; i < m_providers.size(); ++i)
+        if (m_providers.at(i).provider == p)
+            m_providers.removeAt(i--);
+    disconnect(p, nullptr, this, nullptr);
+    delete p;
+    rebuild();
+}
+
+void ProviderHub::setProviderOrder(Provider *p, int order) {
+    bool moved = false;
+    for (auto &e : m_providers)
+        if (e.provider == p && e.order != order) {
+            e.order = order;
+            moved = true;
+        }
+    if (moved)
+        rebuild();
+}
+
+void ProviderHub::setPagesEnabled(const QVariantMap &enabled) {
+    if (m_pagesEnabled == enabled)
+        return;
+    m_pagesEnabled = enabled;
+    emit pagesEnabledChanged();
+}
+
+void ProviderHub::setPagesOrder(const QStringList &order) {
+    if (m_pagesOrder == order)
+        return;
+    m_pagesOrder = order;
+    emit pagesOrderChanged();
+}
+
+void ProviderHub::setHoverSwitch(bool on) {
+    if (m_hoverSwitch == on)
+        return;
+    m_hoverSwitch = on;
+    emit hoverSwitchChanged();
+}
+
 QList<Provider *> ProviderHub::providers() const {
     QList<Provider *> out;
     for (const auto &e : m_providers)
@@ -202,6 +245,10 @@ QVariantMap ProviderHub::get(int row) const {
 }
 
 void ProviderHub::activate(const QString &cardId, const QString &actionId) {
+    if (actionId.startsWith(QLatin1String("settings:"))) {
+        emit settingsRequested(actionId.mid(9));
+        return;
+    }
     if (auto p = m_owner.value(cardId)) {
         p->activate(cardId, actionId);
         return;

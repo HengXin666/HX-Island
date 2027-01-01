@@ -226,6 +226,11 @@ private:
         return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
     }
 
+    // 岛仔's 「岛上歌词」 capsule: on, its tooltip offers to turn the lyrics off
+    static bool lyricsOn(QQuickItem *pill) {
+        return pill->property("tipText").toString() == QStringLiteral("关闭桌面歌词");
+    }
+
     static bool cardActive(Rig &r, bool active) {
         return QTest::qWaitFor([&] { return r.hub->count() == 1 && r.hub->rows().first().active == active; }, 3000);
     }
@@ -261,15 +266,16 @@ private slots:
             const bool was = round % 2 == 0 ? playing : !playing;
             QQuickItem *button = find(r->island, QStringLiteral("playPause"));
             QVERIFY(button);
-            QCOMPARE(button->property("glyph").toString(), was ? QStringLiteral("pause-fill") : QStringLiteral("play-fill"));
+            // 岛仔's play / pause is drawn (bars or a triangle); its tooltip is the action's label: 暂停 while playing
+            QCOMPARE(button->property("tipText").toString(), was ? QStringLiteral("暂停") : QStringLiteral("播放"));
             r->player->calls.clear();
             QTest::mouseMove(r->view.get(), centre(button));
             QTest::qWait(150);
             QTest::mouseClick(r->view.get(), Qt::LeftButton, {}, centre(button));
             QTRY_COMPARE_WITH_TIMEOUT(r->player->calls, QStringList{QStringLiteral("PlayPause")}, 2000);
             QVERIFY(cardActive(*r, !was));
-            QTRY_COMPARE_WITH_TIMEOUT(find(r->island, QStringLiteral("playPause"))->property("glyph").toString(),
-                                      was ? QStringLiteral("play-fill") : QStringLiteral("pause-fill"), 2000);
+            QTRY_COMPARE_WITH_TIMEOUT(find(r->island, QStringLiteral("playPause"))->property("tipText").toString(),
+                                      was ? QStringLiteral("播放") : QStringLiteral("暂停"), 2000);
             QCOMPARE(r->island->property("shown").toString(), QStringLiteral("expanded"));
             QTest::qWait(300); // no late second call
             QCOMPARE(r->player->calls, QStringList{QStringLiteral("PlayPause")});
@@ -315,7 +321,7 @@ private slots:
         QVERIFY(hoverOpen(*r));
         QQuickItem *pill = find(r->island, QStringLiteral("lyricsToggle"));
         QVERIFY(pill);
-        QVERIFY(!pill->property("filled").toBool());
+        QVERIFY(!lyricsOn(pill));
         QVERIFY(pill->width() > 0 && pill->height() > 0);
     }
 
@@ -346,7 +352,7 @@ private slots:
         for (const bool was : {true, false}) {
             QQuickItem *pill = find(r->island, QStringLiteral("lyricsToggle"));
             QVERIFY(pill);
-            QCOMPARE(pill->property("filled").toBool(), was);
+            QCOMPARE(lyricsOn(pill), was);
             got.clear();
             r->player->calls.clear();
             QTest::mouseMove(r->view.get(), centre(pill));
@@ -354,10 +360,10 @@ private slots:
             QTest::mouseClick(r->view.get(), Qt::LeftButton, {}, centre(pill));
             QTRY_COMPARE_WITH_TIMEOUT(got, QByteArrayList{was ? QByteArray("lyrics off") : QByteArray("lyrics on")}, 2000);
             QTest::qWait(200);
-            QCOMPARE(find(r->island, QStringLiteral("lyricsToggle"))->property("filled").toBool(), was); // not yet
+            QCOMPARE(lyricsOn(find(r->island, QStringLiteral("lyricsToggle"))), was); // not yet
             r->player->lyrics = !was;
             r->player->announce({{QStringLiteral("Metadata"), r->player->metadata()}});
-            QTRY_COMPARE_WITH_TIMEOUT(find(r->island, QStringLiteral("lyricsToggle"))->property("filled").toBool(), !was, 2000);
+            QTRY_COMPARE_WITH_TIMEOUT(lyricsOn(find(r->island, QStringLiteral("lyricsToggle"))), !was, 2000);
             QVERIFY(r->player->calls.isEmpty()); // playback untouched
             QCOMPARE(r->island->property("shown").toString(), QStringLiteral("expanded"));
         }

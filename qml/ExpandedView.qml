@@ -29,7 +29,8 @@ Item {
     // the pointer leaves (IslandSurface.held). Reset each time the island opens
     property bool keepOpen: false
     property bool dragging: false
-    // the page ring: one entry per 岛仔 page in its default order (island.js daozaiPages; PageFocus sorts the same way),
+    // the page ring: one entry per 岛仔 page in the page order (pages.order over 岛仔's default, island.js pagePos;
+    // PageFocus sorts the same way),
     // a card-less page ("dz:<key>") shows its empty state; several cards on one page (邮箱 inbox + code, 置物架 shelf +
     // clips) are one page led by its primary card; 系统性能/工作台 stay off (daozai src/model.rs:575)
     function slotFor(id) { return Island.slotOf(id, cardById[id] || null) }
@@ -37,7 +38,8 @@ Item {
         const bySlot = {}, out = []
         for (const id of pageIds) {
             const s = slotFor(id)
-            if (s < 99 && !Island.pageOn(s))
+            // the tray drawer (98) is always a page; cards 岛仔 has no page for (99) and pages turned off are not
+            if (s !== 98 && !Island.pageOn(s, hub && hub.pagesEnabled ? hub.pagesEnabled : null))
                 continue
             if (s >= 98) { out.push({ id: id, s: s }); continue }
             const c = cardById[id] || null, prim = Island.primaryKind(s)
@@ -45,7 +47,8 @@ Item {
             else if (prim !== "" && c && Island.template(c) === prim) out[bySlot[s]].id = id
             else if (out[bySlot[s]].id.indexOf("dz:") === 0) out[bySlot[s]].id = id
         }
-        return out.sort((a, b) => a.s - b.s).map(x => x.id)
+        const order = hub && hub.pagesOrder ? hub.pagesOrder : null // settings 页面管理's order (island.js pagePos)
+        return out.sort((a, b) => Island.pagePos(a.s, order) - Island.pagePos(b.s, order)).map(x => x.id)
     }
     // pageId may be a secondary card of a page (the code card of 邮箱): it shows that page
     readonly property int index: {
@@ -68,6 +71,8 @@ Item {
     readonly property var otpCard: shownSlot === 5 ? sideCard("otp") : null
     readonly property var clipCard: shownSlot === 3 ? sideCard("clip") : null
     readonly property var shelfCard: shownSlot === 3 ? sideCard("shelf") : null
+    // config.json general.hover_switch, live through the hub (the fixture hub has none: off)
+    readonly property bool hoverSwitch: !!hub && hub.hoverSwitch === true
     // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
     // drop to null and back between the card leaving and PageFocus moving to another page
     readonly property var liveCard: cardById[shownId] || null
@@ -258,6 +263,7 @@ Item {
         Repeater {
             model: root.multi ? root.ring : []
             Rectangle {
+                objectName: "pageDot"
                 required property string modelData
                 required property int index
                 readonly property bool current: index === root.index
@@ -361,6 +367,12 @@ Item {
                             name: "pin"; size: 9; color: Theme.brand
                         }
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                        // 悬停切换页面 (config general.hover_switch, settings 通用): resting ~200 ms on a glyph opens it
+                        Timer {
+                            interval: 200
+                            running: hover.hovered && !parent.current && root.hoverSwitch
+                            onTriggered: root.pageRequested(modelData)
+                        }
                         TapHandler { onTapped: root.pageRequested(modelData); onLongPressed: root.pinRequested(modelData) }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.pinRequested(modelData) }
                     }
@@ -509,7 +521,11 @@ Item {
     }
     Component {
         id: trayPage
-        TrayPage { tray: root.tray; onMenuRequested: (key, x, y) => root.menuRequested(key, x, y) }
+        TrayPage {
+            tray: root.tray
+            onMenuRequested: (key, x, y) => root.menuRequested(key, x, y)
+            onSettingsRequested: if (root.hub) root.hub.activate("tray", "settings:general")
+        }
     }
     Component {
         id: namedPage

@@ -98,10 +98,12 @@
 
 ## weather
 
-- 地点: `city` 写了就用 Open-Meteo 地理编码 (`language=zh`, 中文城市名可以) 取第一条; 没写按 IP 定位, 先 `ipwho.is` 再 `free.freeipapi.com`, IP 地点 6 h 内不再查. 走普通的 Qt 网络 (系统代理 / TUN 照常生效), 所以开着 hx-pxy TUN 时 IP 定位得到的是出口所在地, 这时写 `city`
+- 地点, 按顺序: `lat` / `lon` 写了就直接用 (设置窗口搜城市选中后写 `city` 显示名 + `lat` / `lon`, 不再地理编码); 只写了 `city` 就用 Open-Meteo 地理编码 (`language=zh`, 中文城市名可以) 取第一条; 都没写时只有 `ip_locate: true` 才按 IP 定位 (先 `ipwho.is` 再 `free.freeipapi.com`, IP 地点 6 h 内不再查). IP 定位默认关 (#69): 走普通的 Qt 网络 (系统代理 / TUN 照常生效), 开着代理时得到的是出口所在地, 而且每次都向第三方发一个定位请求
+- 没设地点 (没有 `lat` / `lon`, `city` 空, `ip_locate` 关): 不发任何请求 (地理编码, 定位, 预报都不发), 也不显示旧的 IP 缓存; 卡片 `weather/now` 的 `detail` 只有 `unset: true`, subtitle「未设置城市」, 动作 `settings:weather`「去设置」. 天气页显示「未设置城市」和「去设置」; 这个动作不进 provider, hub 发 `settingsRequested("weather")`, 岛打开设置窗口的「天气」
+- 单位 `units`: `celsius` (默认) 或 `fahrenheit` (预报请求加 `temperature_unit=fahrenheit`); 缓存记着单位, 换了单位等同换了地点
 - 预报: 一次 `GET /v1/forecast` (`timeformat=unixtime`, `timezone=auto`): current 温度, 体感, 湿度, 风速风向, WMO 天气码, 是否白天; daily 七天的最高最低, 天气码, 最大降水概率, 日出日落; hourly 未来 24 h 的降水概率, 降水量, 天气码
 - 只在展开时读 (与 top 一样, 启动时不读); 两次至少隔 `min_gap_ms` (15 min); 失败 (断网, 超时 10 s, Open-Meteo 的 `{"error": true}` 如每日限额) 后间隔按 15, 30, 60 min 翻倍, 最多 2 h; 成功清零
-- 缓存 `$XDG_CACHE_HOME/hx-island/weather.json`: 地点和 Open-Meteo 原样的回复, 带读取时刻; 启动时只读缓存出卡 (不联网), 页面写「几点更新」, 上次读失败时标出来. 换了 `city` 时旧缓存照显示, 第一次展开马上重读
+- 缓存 `$XDG_CACHE_HOME/hx-island/weather.json`: 地点, 单位和 Open-Meteo 原样的回复, 带读取时刻; 启动时只读缓存出卡 (不联网), 页面写「几点更新」, 上次读失败时标出来. 换了 `city` / `lat` / `lon` / `units` 时旧缓存照显示, 第一次展开马上重读
 - 卡片 `weather/now`: kind `weather`, urgency 0 (只在展开里), value 温度, icon 天气图标 (HX-UI-Qt 的 Lucide 天气图标), `detail` 见 contract.md
 - 下雨提醒 `weather/rain`: 每次读到预报 (以及启动时 3 h 内的缓存) 在逐小时预报里找 12 h 内第一个降水概率 >= `rain_threshold` (50 %) 且有雨雪的小时; 现在已经在下就不提醒. 只挂一个单次定时器, 在开始前 `rain_lead_min` (60 min) 出卡 (已经不到 60 min 就马上出), 雨开始一小时后同一个定时器收卡. kind reminder, active, urgency 1: 收起的岛显示伞和「14:00 前后有雨」, 不自动展开, 不出声; 「知道了」关掉, 同一场雨之后不再提醒
 - `pill: true`: 提示小黑丸 (和 `alwaysShowPill` 的空闲小黑丸) 在时间旁显示天气图标和温度, 用的是缓存里的值, 不为它联网
@@ -160,12 +162,30 @@
 
 ## 配置 `~/.config/hx-island/config.json`
 
-文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
+文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. 岛监视这个文件 (`ConfigWatcher`: 文件和它的目录, 最后一次变化后 200 ms, 内容真的变了且能解析才算): 开关变了的 provider 停掉或启动, 节里有键变了的 provider 用新配置重建, 其他的照常跑, `order` / `compact` / `general` 就地更新.
+
+设置窗口 (`src/ui/settings_controller.cpp`, `qml/settings/`) 每改一个控件就写一次: 重新读文件, 只改那个键, 整个文件用 QSaveFile 原子替换 (0600), 它不认识的键和手写的键都保留. 它写的键: `general.hover_switch` (展开后在页面图标上停约 200 ms 切页, 默认关), `pages.order` (页 key 的数组, 即 island.js `daozaiPages` 的 key; 岛的页序按它排, 没列的和不认识的 key 按岛仔默认顺序排在后面, 空或没写 = 岛仔默认顺序) / `pages.enabled` (`{页 key: bool}`, 没写 = 岛仔默认开关), 两者都实时生效, `providers.<id>.enabled`, `providers.weather.city` + `lat` + `lon` (城市搜索选中的), `ip_locate`, `units`, `pill`, `providers.aiquota.deepseek_key_file` / `deepseek_url` / `alert_pct` / `soon_min` / `codex_dir` / `claude_dir`. 打开它: 托盘页的「设置…」, 卡片动作 `settings:<分区>`, `hx-island --settings [分区]`; 岛在运行时第二个进程调会话总线上岛自己的 `org.hx.Island1` `/org/hx/Island1/Settings` `org.hx.Island1.Settings.Open(s 分区)` 后退出 (调用失败也不起第二个岛), 窗口只有一个, 关掉就销毁. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
+
+岛仔 1:1 设置窗口 (#74) 另写这些键, 一次写多个用 `SettingsController::setValues` (一次原子写, null 删键). 目前岛只读 `general.hover_switch`, `pages.order`, `pages.enabled` 和 `providers.*`; 下面其余的键先存着, 岛侧还没读 (窗口里照样显示存下的值):
+
+| 分区 | 键 |
+| --- | --- |
+| 通用 | `general.autostart` `language` `settings_theme` (system / light / dark, 设置窗口自己的主题) `expand` `expand_speed` `hide_fullscreen` `game_guard` `auto_avoid` `avoid_browsers` `render_compat` `wide_strip` `timezone` `period` `show_clock` `show_seconds` `show_battery` `show_weather` `show_quota` `show_wireless` `show_performance` `resident_date` `resident_order` (常驻项 key 的数组, null = 默认) |
+| 外观 / 位置 | `appearance.shape` `size` `minimal`; `position.display` `offset` `panel_mode` `panel_fit` |
+| 页面管理 | `pages.order` `pages.enabled` `pages.hidden` (关闭并隐藏的页 key) |
+| 音乐 | `music.island_lyrics` `expanded_lyrics` `lyrics_offset` `browser_media` |
+| 专注 / 健康 | `providers.agenda.focus_work_min` `focus_break_min` `water_*`; `health.sit_enabled` `sit_min` `nap_quiet` `nap_from` `nap_to` |
+| 待办 / 日程 | `tasks.caldav_sync` `caldav_auto`; `calendar.auto_sync`; `providers.agenda.ics` `caldav_url` `meeting_lead_min` |
+| 通知 / 邮箱 | `notify.enabled` `system` `show_body` `sound` `glow` `linger_s` `apps.<wechat / wecom / dingtalk / feishu>`; `mail.code_popup` `codes_only` `sync_actions`; `providers.otp.enabled` `otp_hide_s` |
+| 天气 | `providers.weather.city` `lat` `lon` `ip_locate` `cities` (收藏的城市) |
+| 时光岛 / 性能 / 无线 | `time_island.shortcut`; `performance.page` `bar` `temperature`; `wireless.style` `pick` |
 
 `compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛不显示 (窗口侧 `[island] alwaysShowPill=true` 留一颗小黑丸). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
 
 ```json
 {
+  "general": {"hover_switch": false},
+  "pages": {"order": [], "enabled": {}},
   "order": ["voice", "webx", "mpris", "dbus", "hako", "pxy", "top", "net", "agenda", "weather", "notify", "shelf", "clip", "aiquota", "osd"],
   "compact": ["approval", "otp", "voice", "reminder", "media", "progress", "quota", "notify"],
   "providers": {
@@ -182,7 +202,7 @@
                "caldav_url": "", "caldav_credentials_file": "$XDG_CONFIG_HOME/hx-island/caldav-credentials",
                "caldav_min_gap_min": 15, "meeting_lead_min": 5, "focus_work_min": 25, "focus_break_min": 5,
                "water_enabled": false, "water_goal": 8, "water_interval_min": 40, "water_from": "09:00", "water_to": "22:00"},
-    "weather": {"enabled": true, "city": "", "pill": false, "min_gap_ms": 900000, "rain_threshold": 50, "rain_lead_min": 60,
+    "weather": {"enabled": true, "city": "", "ip_locate": false, "units": "celsius", "pill": false, "min_gap_ms": 900000, "rain_threshold": 50, "rain_lead_min": 60,
                 "cache_file": "$XDG_CACHE_HOME/hx-island/weather.json"},
     "notify": {"enabled": true, "show_body": false, "otp_hide_s": 60, "ignore": []},
     "shelf": {"enabled": true, "file": "$XDG_DATA_HOME/hx-island/shelf.json"},

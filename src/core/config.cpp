@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QStandardPaths>
@@ -58,9 +60,13 @@ QJsonObject defaultSections() {
                                        {QStringLiteral("water_interval_min"), 40},
                                        {QStringLiteral("water_from"), QStringLiteral("09:00")},
                                        {QStringLiteral("water_to"), QStringLiteral("22:00")}})},
-        // city: a place name for Open-Meteo's geocoding (中文可), empty = locate by IP; pill: icon + temperature
+        // where: lat / lon (written with city by the settings window's search) > city geocoded by Open-Meteo
+        // (中文可) > the IP's place only when ip_locate is true (off: behind a proxy it is the exit's city). None of
+        // them: no request at all, the card says 未设置城市. units: celsius | fahrenheit. pill: icon + temperature
         // beside the clock of the idle pill
         {QStringLiteral("weather"), on({{QStringLiteral("city"), QString()},
+                                        {QStringLiteral("ip_locate"), false},
+                                        {QStringLiteral("units"), QStringLiteral("celsius")},
                                         {QStringLiteral("pill"), false},
                                         {QStringLiteral("min_gap_ms"), 15 * 60 * 1000},
                                         {QStringLiteral("rain_threshold"), 50},
@@ -106,6 +112,25 @@ int Config::orderOf(const QString &id) const {
     return i < 0 ? int(order.size()) : int(i);
 }
 
+QStringList Config::pageOrder() const {
+    QStringList out;
+    for (const auto &v : pages.value(QLatin1String("order")).toArray())
+        if (v.isString() && !v.toString().isEmpty() && !out.contains(v.toString()))
+            out.append(v.toString());
+    return out;
+}
+
+bool Config::pageEnabled(const QString &id) const {
+    return pages.value(QLatin1String("enabled")).toObject().value(id).toBool(true);
+}
+
+bool Config::hoverSwitch() const { return general.value(QLatin1String("hover_switch")).toBool(false); }
+
+bool operator==(const Config &a, const Config &b) {
+    return a.order == b.order && a.compact == b.compact && a.providers == b.providers && a.pages == b.pages &&
+           a.general == b.general;
+}
+
 QString Config::defaultPath() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/hx-island/config.json");
 }
@@ -147,6 +172,8 @@ Config Config::fromJson(const QByteArray &json) {
         for (const auto &v : root.value(QLatin1String("compact")).toArray())
             c.compact.append(v.toString());
     }
+    c.pages = root.value(QLatin1String("pages")).toObject();
+    c.general = root.value(QLatin1String("general")).toObject();
     const auto given = root.value(QLatin1String("providers")).toObject();
     for (auto it = given.begin(); it != given.end(); ++it) {
         QJsonObject merged = c.providers.value(it.key()).toObject();
@@ -163,6 +190,102 @@ Config Config::load(const QString &path) {
     if (!f.open(QIODevice::ReadOnly))
         return defaults();
     return fromJson(f.readAll());
+}
+
+QJsonObject Config::readRaw(const QString &path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+
+bool Config::writeRaw(const QJsonObject &root, const QString &path) {
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+        return false;
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        return false;
+    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    return f.commit();
+}
+
+QJsonValue Config::valueAt(const QJsonObject &root, const QString &dotted) {
+    const QStringList keys = dotted.split(QLatin1Char('.'));
+    QJsonObject o = root;
+    for (qsizetype i = 0; i < keys.size(); ++i) {
+        const QJsonValue v = o.value(keys.at(i));
+        if (i == keys.size() - 1)
+            return v;
+        if (!v.isObject())
+            return QJsonValue(QJsonValue::Undefined);
+        o = v.toObject();
+    }
+    return QJsonValue(QJsonValue::Undefined);
+}
+
+namespace {
+
+void setIn(QJsonObject &o, const QStringList &keys, qsizetype i, const QJsonValue &value) {
+    if (i == keys.size() - 1) {
+        if (value.isUndefined())
+            o.remove(keys.at(i));
+        else
+            o.insert(keys.at(i), value);
+        return;
+    }
+    QJsonObject child = o.value(keys.at(i)).toObject();
+    setIn(child, keys, i + 1, value);
+    o.insert(keys.at(i), child);
+}
+
+} // namespace
+
+void Config::setValueAt(QJsonObject &root, const QString &dotted, const QJsonValue &value) {
+    const QStringList keys = dotted.split(QLatin1Char('.'));
+    if (keys.isEmpty() || keys.contains(QString()))
+        return;
+    setIn(root, keys, 0, value);
+}
+
+ConfigWatcher::ConfigWatcher(const Config &current, const QString &path, QObject *parent)
+    : QObject(parent), m_path(path), m_current(current), m_fs(new QFileSystemWatcher(this)) {
+    QFile f(m_path);
+    if (f.open(QIODevice::ReadOnly))
+        m_lastBytes = f.readAll();
+    m_settle.setSingleShot(true);
+    m_settle.setInterval(200);
+    connect(&m_settle, &QTimer::timeout, this, &ConfigWatcher::reload);
+    connect(m_fs, &QFileSystemWatcher::fileChanged, &m_settle, qOverload<>(&QTimer::start));
+    connect(m_fs, &QFileSystemWatcher::directoryChanged, &m_settle, qOverload<>(&QTimer::start));
+    arm();
+}
+
+void ConfigWatcher::arm() {
+    const QString dir = QFileInfo(m_path).absolutePath();
+    QDir().mkpath(dir); // so the directory can be watched before the first save
+    if (!m_fs->directories().contains(dir))
+        m_fs->addPath(dir);
+    if (QFile::exists(m_path) && !m_fs->files().contains(m_path))
+        m_fs->addPath(m_path);
+}
+
+void ConfigWatcher::reload() {
+    arm();
+    QFile f(m_path);
+    const QByteArray bytes = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    if (bytes == m_lastBytes)
+        return;
+    m_lastBytes = bytes;
+    // a half-written file from an editor that does not save atomically: keep the old config until it parses
+    if (!bytes.isEmpty() && !QJsonDocument::fromJson(bytes).isObject())
+        return;
+    Config next = bytes.isEmpty() ? Config::defaults() : Config::fromJson(bytes);
+    if (next == m_current)
+        return;
+    const Config previous = m_current;
+    m_current = next;
+    emit changed(m_current, previous);
 }
 
 QString expandPath(const QString &path) {

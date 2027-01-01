@@ -28,6 +28,13 @@ class ProviderHub : public QAbstractListModel {
     // the windows the user is looking at (D-Bus SetFrontApps): [{ pid, app, cls }], the focused one and a fullscreen
     // or maximised one on the focused screen. A card about one of these apps does not pop up (island.js inFront)
     Q_PROPERTY(QVariantList frontApps READ frontApps WRITE setFrontApps NOTIFY frontAppsChanged)
+    // config.json general.hover_switch: hovering a page glyph in the expanded header switches to that page
+    Q_PROPERTY(bool hoverSwitch READ hoverSwitch WRITE setHoverSwitch NOTIFY hoverSwitchChanged)
+    // config.json pages.enabled ({page key: bool}, settings 页面管理): a page set false leaves the island's ring
+    Q_PROPERTY(QVariantMap pagesEnabled READ pagesEnabled WRITE setPagesEnabled NOTIFY pagesEnabledChanged)
+    // config.json pages.order (page keys, settings 页面管理 drag order): the island's page order; pages it leaves out
+    // follow in 岛仔's default order (island.js pagePos)
+    Q_PROPERTY(QStringList pagesOrder READ pagesOrder WRITE setPagesOrder NOTIFY pagesOrderChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -62,6 +69,9 @@ public:
 
     // Order breaks ties after urgency and updatedAt (lower first); the hub takes ownership when p has no parent
     void addProvider(Provider *p, int order = 0);
+    // deletes it now (its cards leave with the next rebuild); config reload turns a provider off or rebuilds it
+    void removeProvider(Provider *p);
+    void setProviderOrder(Provider *p, int order);
     QList<Provider *> providers() const;
     Provider *provider(const QString &id) const;
 
@@ -82,8 +92,15 @@ public:
     void setFullscreenOutputs(const QStringList &names);
     QVariantList frontApps() const { return m_frontApps; }
     void setFrontApps(const QVariantList &apps);
+    bool hoverSwitch() const { return m_hoverSwitch; }
+    void setHoverSwitch(bool on);
+    QVariantMap pagesEnabled() const { return m_pagesEnabled; }
+    void setPagesEnabled(const QVariantMap &enabled);
+    QStringList pagesOrder() const { return m_pagesOrder; }
+    void setPagesOrder(const QStringList &order);
 
-    // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf)
+    // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf).
+    // An action "settings:<section>" goes to no provider: the hub emits settingsRequested(section)
     Q_INVOKABLE void activate(const QString &cardId, const QString &actionId);
     // the text an approval card's input field submitted (contract: input)
     Q_INVOKABLE void answer(const QString &cardId, const QString &text);
@@ -100,7 +117,12 @@ signals:
     void activeOutputChanged();
     void fullscreenOutputsChanged();
     void frontAppsChanged();
+    void hoverSwitchChanged();
+    void pagesEnabledChanged();
+    void pagesOrderChanged();
     void interrupt(const QVariantMap &card);
+    // a card's action asked for the settings window at that section (the weather card's 去设置: "weather")
+    void settingsRequested(const QString &section);
     // an urgency-3 card left (answered or cancelled elsewhere, or no longer urgent)
     void interruptEnded(const QString &cardId);
 
@@ -125,6 +147,9 @@ private:
     QString m_activeOutput;
     QStringList m_fullscreenOutputs;
     QVariantList m_frontApps;
+    bool m_hoverSwitch = false;
+    QVariantMap m_pagesEnabled;
+    QStringList m_pagesOrder;
 };
 
 } // namespace island

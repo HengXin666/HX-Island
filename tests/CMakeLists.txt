@@ -11,6 +11,11 @@ function(island_test name)
 endfunction()
 
 island_test(tst_hub fake_provider.h)
+# config.json round trip (settings window writes), pages keys, the live watcher and applyConfig
+island_test(tst_config)
+# the settings window's controller: key writes, the city search against a loopback geocoder, the page list
+island_test(tst_settings ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/settings_controller.cpp)
+target_include_directories(tst_settings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 island_test(tst_reminders)
 island_test(tst_webx)
 island_test(tst_pxy)
@@ -64,6 +69,12 @@ foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     get_filename_component(t ${f} NAME_WE)
     if(n MATCHES "\\.qml$")
+        # the app's singletons (Dz, SetPal: QT_QML_SINGLETON_TYPE in the top CMakeLists) are singletons here too, or
+        # every Dz.k* reads undefined
+        get_source_file_property(_single ${f} DIRECTORY ${PROJECT_SOURCE_DIR} QT_QML_SINGLETON_TYPE)
+        if(_single)
+            string(APPEND _qmldir "singleton ")
+        endif()
         string(APPEND _qmldir "${t} 1.0 ${n}\n")
     endif()
     add_custom_command(OUTPUT ${_islandqml}/${n} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${f} ${_islandqml}/${n}

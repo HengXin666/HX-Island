@@ -27,6 +27,8 @@
 #include "core/bootstrap.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
+#include "ui/settings_controller.h"
+#include "ui/settings_window.h"
 #include "ui/todo_cli.h"
 #include "ui/tray_cli.h"
 #include "ui/tray_icon_provider.h"
@@ -133,6 +135,17 @@ QObject *makeTray(QQmlEngine &engine, const IslandConfig &cfg, const AppOptions 
 #endif
 }
 
+#ifdef ISLAND_REAL_HUB
+// --fixtures runs never touch the user's config: the settings window edits a temp copy of fixtures/settings-config.json
+QString fixtureConfig(const QString &fixturesDir) {
+    const QString tmp = QDir::temp().filePath(QStringLiteral("hx-island-fixture-config.json"));
+    QFile::remove(tmp);
+    QFile::copy(QDir(fixturesDir).filePath(QStringLiteral("settings-config.json")), tmp);
+    QFile::setPermissions(tmp, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return tmp;
+}
+#endif
+
 int runShots(QGuiApplication &app, QQmlEngine &engine, const QVariantMap &props, const AppOptions &opt) {
     auto *view = new QQuickView(&engine, nullptr);
     view->setColor(Qt::transparent);
@@ -193,19 +206,65 @@ int main(int argc, char *argv[]) {
         disableLayerShell();
 
     hxui::init(app);
+#ifdef ISLAND_REAL_HUB
+    if (opt.settings && opt.fixtures.isEmpty() && opt.settingsShots.isEmpty()) {
+        switch (askRunningIslandToOpenSettings(opt.settingsSection)) {
+        case SettingsAsk::Opened:
+            return 0;
+        case SettingsAsk::Refused:
+            std::fprintf(stderr, "hx-island: 正在运行的岛没有接受打开设置 (旧版本?), 重启岛后再试\n");
+            return 1;
+        case SettingsAsk::NoIsland:
+            break; // start the island with the window open
+        }
+    }
+#endif
     QQmlEngine engine;
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
     engine.addImageProvider(QStringLiteral("glow"), new GlowProvider);
     applyTheme(engine, cfg, opt.theme);
+#ifdef ISLAND_REAL_HUB
+    if (!opt.settingsShots.isEmpty()) {
+        SettingsWindow shots(&engine, fixtureConfig(opt.fixtures.isEmpty() ? QStringLiteral("fixtures") : opt.fixtures));
+        return shots.shoot(opt.settingsShots) ? 2 : 0;
+    }
+#endif
     FixtureHub *fixtures = nullptr;
     QObject *hub = makeHub(engine, opt, &fixtures);
+#ifdef ISLAND_REAL_HUB
+    // the settings window: the weather card's 去设置, the tray drawer's 设置…, hx-island --settings (also from a
+    // second process, over D-Bus); config.json changes (the window's writes, hand edits) apply live
+    SettingsWindow *settingsWindow = nullptr;
+    if (!opt.shooting()) {
+        const QString configPath = fixtures ? fixtureConfig(opt.fixtures) : Config::defaultPath();
+        settingsWindow = new SettingsWindow(&engine, configPath, &app);
+        if (!fixtures)
+            (new SettingsService(settingsWindow))->exportOnBus();
+        const auto open = [settingsWindow](const QString &section) { settingsWindow->open(section); };
+        if (fixtures) {
+            QObject::connect(fixtures, &FixtureHub::settingsRequested, settingsWindow, open);
+        } else if (auto *real = qobject_cast<ProviderHub *>(hub)) {
+            QObject::connect(real, &ProviderHub::settingsRequested, settingsWindow, open);
+            auto *watcher = new ConfigWatcher(Config::load(configPath), configPath, &app);
+            QObject::connect(watcher, &ConfigWatcher::changed, real,
+                             [real](const Config &next, const Config &previous) { applyConfig(real, next, previous); });
+        }
+        if (opt.settings)
+            QTimer::singleShot(0, settingsWindow, [settingsWindow, section = opt.settingsSection] { settingsWindow->open(section); });
+    }
+#endif
     QObject *tray = makeTray(engine, cfg, opt);
     // screenshots never read or write the user's pin
     const QString pagerFile = opt.shooting() ? QDir::temp().filePath(QStringLiteral("hx-island-shots-pager.conf")) : QString();
     if (!pagerFile.isEmpty())
         QFile::remove(pagerFile);
     auto *pager = new PageFocus(pagerFile, &engine);
+#ifdef ISLAND_REAL_HUB
+    if (settingsWindow) // 打开 on a feature card in the settings window: the island shows that page when it opens
+        QObject::connect(settingsWindow->controller(), &SettingsController::pageRequested, pager,
+                         [pager](const QString &key) { pager->choose(QStringLiteral("dz:") + key); });
+#endif
     auto *palette = new ArtPalette(&engine);
     auto *audio = new AudioLevels(&engine);
     QVariantMap props{{QStringLiteral("hub"), QVariant::fromValue(hub)},

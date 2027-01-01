@@ -24,6 +24,15 @@ Card stat(const QString &id, qint64 at, const QString &value = QStringLiteral("1
     return c;
 }
 
+// the pager's card entries, without 岛仔's card-less pages ("dz:<key>", each default-on page is always there)
+QStringList cardIds(const QStringList &order) {
+    QStringList out;
+    for (const auto &id : order)
+        if (!id.startsWith(QLatin1String("dz:")))
+            out.append(id);
+    return out;
+}
+
 void collect(QQuickItem *root, const QString &name, QList<QPointer<QQuickItem>> &out) {
     if (!root)
         return;
@@ -45,6 +54,8 @@ private slots:
         auto *fake = new FakeProvider(QStringLiteral("fake"));
         hub.addProvider(fake);
         fake->set({stat("fake/a", 100), stat("fake/b", 200)});
+        // stat cards feed 岛仔's 系统性能 page, off by default: turned on as settings 页面管理 would
+        hub.setPagesEnabled({{QStringLiteral("performance"), true}});
         PageFocus pager(dir.filePath(QStringLiteral("pager.conf")));
         QQuickView view;
         view.engine()->addImportPath(QStringLiteral(ISLAND_QML_IMPORT));
@@ -68,11 +79,12 @@ private slots:
         QTest::qWait(400); // the morph settles
 
         const QStringList order = pager.order();
-        QCOMPARE(order.size(), 2);
+        QCOMPARE(cardIds(order).size(), 2);
+        QVERIFY(order.contains(QStringLiteral("dz:music"))); // every default-on page is in the ring, with or without a card
         QList<QPointer<QQuickItem>> glyphs, pages;
         collect(island, QStringLiteral("pageGlyph"), glyphs);
         collect(island, QStringLiteral("pageContent"), pages);
-        QCOMPARE(glyphs.size(), 2);
+        QVERIFY(glyphs.size() > 1);
         QCOMPARE(pages.size(), 1);
         QPointer<QQuickItem> page = qobject_cast<QQuickItem *>(pages.first()->property("item").value<QObject *>());
         QVERIFY(page);
@@ -89,7 +101,7 @@ private slots:
         QCOMPARE(pager.order(), order);
         QList<QPointer<QQuickItem>> after;
         collect(island, QStringLiteral("pageGlyph"), after);
-        QCOMPARE(after.size(), 2);
+        QCOMPARE(after.size(), glyphs.size());
         for (const auto &g : std::as_const(glyphs))
             QVERIFY2(g, "a page glyph was recreated while open");
         QVERIFY2(page, "the page was reloaded while open");
@@ -97,7 +109,7 @@ private slots:
 
         QTest::mouseMove(&view, QPoint(240, 630));
         QVERIFY(QTest::qWaitFor([&] { return !island->property("warm").toBool(); }, 3000));
-        const QStringList now = pager.order();
+        const QStringList now = cardIds(pager.order());
         QCOMPARE(now.size(), 3); // the card that left is gone, the two that came are in, after the one that stayed
         QCOMPARE(now.first(), QStringLiteral("fake/a"));
         QVERIFY(now.contains("fake/net") && now.contains("fake/top"));
