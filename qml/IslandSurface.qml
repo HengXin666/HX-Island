@@ -165,7 +165,8 @@ Item {
         const c = cards.find(x => x && (x.kind === "wireless" || x.kind === "bluetooth") && x.detail && x.detail.devices)
         if (!c)
             return []
-        return c.detail.devices.slice().sort((a, b) => (a.battery >= 0 ? a.battery : 999) - (b.battery >= 0 ? b.battery : 999)).slice(0, 2)
+        // bluetooth_ui.rs wireless_resident_eligible: connected with a battery reading (no history, no unknowns)
+        return c.detail.devices.filter(d => d && d.connected !== false && d.battery >= 0).sort((a, b) => (a.battery >= 0 ? a.battery : 999) - (b.battery >= 0 ? b.battery : 999)).slice(0, 2)
     }
     // config.json weather.pill: the cached weather (glyph + temperature) beside the hint's clock and in the idle pill
     readonly property var weatherPill: {
