@@ -1,0 +1,1 @@
+{"code":true,"message":"ok","data":{"object":"token_usage","name":"t","total_granted":5000000,"total_used":1250000,"total_available":3750000,"unlimited_quota":false,"expires_at":0}}

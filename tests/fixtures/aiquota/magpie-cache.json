@@ -1,0 +1,5 @@
+{"askgo-plugin/a@example.com":{"at":"Mon 2026-12-28 2:48 AM (UTC+08:00)","quota":{"provider":"askgo-plugin","name":"AskGo","icon":"file:missing.png","plan":"免费版","user":"a@example.com",
+  "windows":[{"name":"积分","used":0,"unit":"积分","balance":305,"balanceText":"305","spent":0},
+             {"name":"每日积分","used":0,"unit":"积分","balance":50,"balanceText":"50","aside":true}],"readAt":"Mon 2026-12-28 2:48 AM (UTC+08:00)"}},
+ "kiro/b@example.com":{"at":"Mon 2026-12-28 2:48 AM (UTC+08:00)","quota":{"provider":"kiro","name":"Kiro","icon":"kiro-color","plan":"Kiro Free","user":"b@example.com",
+  "windows":[{"name":"Credits","used":10,"limit":50,"resetsAt":"Tue 2026-12-01 8:00 AM (UTC+08:00)"}],"readAt":"Mon 2026-12-28 2:48 AM (UTC+08:00)"}}}

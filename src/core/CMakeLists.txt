@@ -1,5 +1,5 @@
 # islandcore: cards, providers, ProviderHub and the tray host (QtGui only for tray icons); no QtQuick, linked by the island app and the tests
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui DBus Network Qml)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui DBus Network Qml Sql)
 
 set(ISLAND_PROVIDERS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../providers)
 
@@ -28,6 +28,7 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/clip_parse.h ${ISLAND_PROVIDERS_DIR}/clip_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/clip_provider.h ${ISLAND_PROVIDERS_DIR}/clip_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/aiquota_parse.h ${ISLAND_PROVIDERS_DIR}/aiquota_parse.cpp
+    ${ISLAND_PROVIDERS_DIR}/aiquota_local.h ${ISLAND_PROVIDERS_DIR}/aiquota_local.cpp
     ${ISLAND_PROVIDERS_DIR}/aiquota_provider.h ${ISLAND_PROVIDERS_DIR}/aiquota_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
@@ -58,6 +59,8 @@ set_target_properties(islandcore PROPERTIES AUTOMOC ON)
 target_compile_features(islandcore PUBLIC cxx_std_20)
 target_include_directories(islandcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. )
 target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::Qml)
+# CC Switch keeps its providers in sqlite (aiquota_local.cpp reads it read only)
+target_link_libraries(islandcore PRIVATE Qt6::Sql)
 # the notify provider's monitor is its own libdbus connection (QtDBus cannot be a BecomeMonitor connection)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DBUS1 REQUIRED IMPORTED_TARGET dbus-1)
