@@ -198,11 +198,9 @@ Item {
                            : root.kind === "media" ? media
                            : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
                            : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
-                           : root.kind === "agenda" ? agenda
                            : root.kind === "progress" && root.card && root.card.provider === "agenda" ? focusRun
                            : root.kind === "weather" ? weather
-                           : root.kind === "notify" ? notify : root.kind === "otp" ? otp
-                           : root.kind === "shelf" ? shelf : root.kind === "clip" ? clip
+                           : root.kind === "otp" ? otp
                            : root.kind === "quota" ? quota
                            : root.kind !== "" ? stat : null
         }
@@ -270,7 +268,14 @@ Item {
                 bind("cards", () => root.shownCards)
                 bind("hub", () => root.hub)
                 bind("tray", () => root.tray)
+                // 保持展开 and a file dragged out of the shelf hold the island open (the workbench page)
+                bind("keepOpen", () => root.keepOpen)
+                if (item.keepOpenToggled)
+                    item.keepOpenToggled.connect(() => root.keepOpen = !root.keepOpen)
+                if (item.draggingChanged)
+                    item.draggingChanged.connect(() => root.dragging = item.dragging)
             }
+            Component.onDestruction: root.dragging = false
         }
     }
     Component {
@@ -292,26 +297,9 @@ Item {
     Component { id: proxy; ProxyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }
     Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }
-    Component { id: agenda; AgendaPage { card: root.card || ({}); hub: root.hub } }
     Component { id: focusRun; FocusPage { card: root.card || ({}); hub: root.hub } }
     Component { id: weather; WeatherPage { card: root.card || ({}) } }
-    Component { id: notify; NotifyPage { card: root.card || ({}); hub: root.hub } }
     Component { id: otp; OtpPage { card: root.card || ({}); hub: root.hub } }
-    Component {
-        id: shelf
-        ShelfPage {
-            card: root.card || ({})
-            hub: root.hub
-            keepOpen: root.keepOpen
-            onKeepOpenToggled: root.keepOpen = !root.keepOpen
-            onDraggingChanged: root.dragging = dragging
-            Component.onDestruction: root.dragging = false
-        }
-    }
-    Component {
-        id: clip
-        ClipPage { card: root.card || ({}); hub: root.hub; keepOpen: root.keepOpen; onKeepOpenToggled: root.keepOpen = !root.keepOpen }
-    }
     Component { id: quota; QuotaPage { card: root.card || ({}) } }
     Component {
         id: approval
