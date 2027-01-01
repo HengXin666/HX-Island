@@ -28,6 +28,11 @@ QString maskOtp(const QString &code);
 QString maskIn(const QString &text, const QString &code);
 // notification body markup (<b>, <a href>, &amp;) as plain text, whitespace runs collapsed
 QString plainText(const QString &markup);
+// notification body markup as Qt StyledText that is safe to show: text is escaped, only <b> <i> <u> <br> and
+// <a href> with an http, https or mailto link survive (balanced), bare http(s) links become links, line breaks
+// become <br>; every occurrence of `code` (a verification code) is masked. img, script, style and any other tag
+// is dropped, its text kept
+QString safeRichText(const QString &markup, const QString &code = {});
 
 struct Notice {
     quint32 id = 0;      // the server's id, from its reply to Notify
@@ -37,6 +42,7 @@ struct Notice {
     QString desktopEntry;
     QString summary;     // plain text, the code already masked
     QString body;        // plain text, the code already masked
+    QString rich;        // safeRichText of the body (links, bold), the code already masked
     bool hasDefault = false; // the notification has a "default" action (a click on it opens the chat)
     qint64 at = 0;       // ms
     bool operator==(const Notice &) const = default;
@@ -76,9 +82,28 @@ private:
     QList<AppGroup> m_groups;
 };
 
+// One desktop notification as the island's drop-down banner (notify/banner)
+struct Banner {
+    Notice notice;
+    QString rich;             // safeRichText(body)
+    QString image;            // a picture the notification carries: file:// URL or data:image/png URL; empty = none
+    QList<std::pair<QString, QString>> actions; // key, label; "default" is kept out (a click on the banner)
+    bool hasDefault = false;
+    int urgency = 1;          // the hint: 0 low, 1 normal, 2 critical
+    int timeoutMs = 0;        // how long it stays; 0 = until dismissed (critical, or expire_timeout 0)
+    bool operator==(const Banner &) const = default;
+};
+// How long a banner stays: expire_timeout when the app gave one (> 0), never for critical or 0, else `lingerMs`
+// stretched by 60 ms per character of text so a long body can be read, at most 20 s
+int bannerTimeout(int expireTimeout, int urgency, int lingerMs, qsizetype textLength);
+// notify/banner (kind banner): title the app, subtitle the summary, value the plain body, icon the app's, urgency
+// 2 (3 when critical); actions "act:<key>" with their labels; detail {id, rich, image, timeoutMs, critical,
+// hasDefault, queued, at}
+Card bannerCard(const Banner &b, int queued);
+
 // The inbox card (notify/inbox, kind notify): the newest app's icon and name, the total unread as value, and per
-// app {app, name, icon, unread, rows: [{id, summary, body, at}]} in items (rows newest first, at most `rows`; body
-// empty unless showBody). No card when nothing is unread
+// app {app, name, icon, unread, rows: [{id, summary, body, rich, at}]} in items (rows newest first, at most `rows`;
+// body and rich empty unless showBody). No card when nothing is unread
 std::optional<Card> inboxCard(const NoticeBook &book, bool showBody, int rows = 3);
 // The 复制 card (notify/otp, kind otp): the code as value, the app as title, urgency 2; active once copied
 Card otpCard(const Otp &otp, const Notice &from, bool copied, int hideSec = 0);

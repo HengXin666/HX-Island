@@ -36,6 +36,7 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/net_provider.h ${ISLAND_PROVIDERS_DIR}/net_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/notify_parse.h ${ISLAND_PROVIDERS_DIR}/notify_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/notify_monitor.h ${ISLAND_PROVIDERS_DIR}/notify_monitor.cpp
+    ${ISLAND_PROVIDERS_DIR}/notify_server.h ${ISLAND_PROVIDERS_DIR}/notify_server.cpp
     ${ISLAND_PROVIDERS_DIR}/notify_provider.h ${ISLAND_PROVIDERS_DIR}/notify_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/osd_event.h ${ISLAND_PROVIDERS_DIR}/osd_event.cpp
     ${ISLAND_PROVIDERS_DIR}/osd_provider.h ${ISLAND_PROVIDERS_DIR}/osd_provider.cpp
