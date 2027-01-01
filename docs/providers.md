@@ -106,7 +106,7 @@
 - 缓存 `$XDG_CACHE_HOME/hx-island/weather.json`: 地点, 单位和 Open-Meteo 原样的回复, 带读取时刻; 启动时只读缓存出卡 (不联网), 页面写「几点更新」, 上次读失败时标出来. 换了 `city` / `lat` / `lon` / `units` 时旧缓存照显示, 第一次展开马上重读
 - 卡片 `weather/now`: kind `weather`, urgency 0 (只在展开里), value 温度, icon 天气图标 (HX-UI-Qt 的 Lucide 天气图标), `detail` 见 contract.md
 - 下雨提醒 `weather/rain`: 每次读到预报 (以及启动时 3 h 内的缓存) 在逐小时预报里找 12 h 内第一个降水概率 >= `rain_threshold` (50 %) 且有雨雪的小时; 现在已经在下就不提醒. 只挂一个单次定时器, 在开始前 `rain_lead_min` (60 min) 出卡 (已经不到 60 min 就马上出), 雨开始一小时后同一个定时器收卡. kind reminder, active, urgency 1: 收起的岛显示伞和「14:00 前后有雨」, 不自动展开, 不出声; 「知道了」关掉, 同一场雨之后不再提醒
-- `pill: true`: 提示小黑丸 (和 `alwaysShowPill` 的空闲小黑丸) 在时间旁显示天气图标和温度, 用的是缓存里的值, 不为它联网
+- `pill: true`: 提示小黑丸  在时间旁显示天气图标和温度, 用的是缓存里的值, 不为它联网
 
 ## notify
 
@@ -192,7 +192,7 @@
 | 天气 | `providers.weather.city` `lat` `lon` `ip_locate` `cities` (收藏的城市) |
 | 时光岛 / 性能 / 无线 | `time_island.shortcut`; `performance.page` `bar` `temperature`; `wireless.style` `pick` |
 
-`compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛不显示 (窗口侧 `[island] alwaysShowPill=true` 留一颗小黑丸). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
+`compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛显示岛仔的常驻栏 (窗口侧 `[island] alwaysShowPill=false` 可隐藏). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
 
 ```json
 {

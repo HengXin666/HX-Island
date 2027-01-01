@@ -120,7 +120,15 @@ Item {
                 break
         }
     }
+    // the direction of a turn comes from the arrow / wheel / key that asked for it (岛仔 turns by dir, so the wrap from
+    // the last page to the first still slides forward, daozai src/app.rs:2816); a dot or another request compares
+    // positions (app.rs:2798)
+    property int turnDir: 0
     function step(d) {
+        if (!multi)
+            return
+        turnDir = d
+        Qt.callLater(() => { root.turnDir = 0 }) // a request the owner refuses leaves no stale direction
         if (multi)
             pageRequested(ring[Island.ringStep(ring.length, index, d)]) // one page over, wraps (daozai src/app.rs:2808)
     }
@@ -132,7 +140,9 @@ Item {
     property real turnE: A.PAGE_TURN_DURATION // page_e(): seconds since the turn
     readonly property bool turning: turnE < A.PAGE_TURN_DURATION
     onShownIdChanged: {
-        turnTo = index === lastIndex ? 0 : index > lastIndex ? A.PAGE_SLIDE : -A.PAGE_SLIDE
+        turnTo = index === lastIndex ? 0 : turnDir !== 0 ? (turnDir > 0 ? A.PAGE_SLIDE : -A.PAGE_SLIDE)
+                                              : index > lastIndex ? A.PAGE_SLIDE : -A.PAGE_SLIDE
+        turnDir = 0
         lastIndex = index
         body.contentY = 0
         turnE = Theme.reducedMotion ? A.PAGE_TURN_DURATION : 0
@@ -171,7 +181,7 @@ Item {
         visible: !root.focusCard && root.pageTitle !== "" && !titleLoader.active
         x: 15; y: 25 - titleA.ascent
         spacing: 1.5
-        Text { id: titleA; readonly property real ascent: fm.ascent; text: root.pageTitle; color: "#ffffff"; font.pointSize: 14.5 * 0.75; /* 14.5 px at 96 dpi: pixelSize is int */ font.weight: Font.Bold
+        Text { id: titleA; readonly property real ascent: fm.ascent; text: root.pageTitle; color: "#ffffff"; font.family: Dz.kFONT; font.pointSize: 14.5 * 0.75; /* 14.5 px: main.cpp pins QT_FONT_DPI=96 */ font.weight: Font.Bold
                FontMetrics { id: fm; font: titleA.font } }
         Text { text: root.pageTitleAccent; color: root.pageTitleAccentColor; font: titleA.font }
     }
@@ -185,17 +195,37 @@ Item {
         active: !root.focusCard && root.headerTitle !== null && typeof root.headerTitle === "object" && root.headerTitle.createObject !== undefined
         sourceComponent: active ? root.headerTitle : null
     }
-    Row { // centre: date (11, #D2D2D6) + clock (12.5 Bold), baseline 22.5, clamped to x 155..300 (daozai src/app.rs:5708-5750)
+    // centre group: [battery][date][clock] centred as one, +6 when the battery is there, clamped to x 155..300
+    // (daozai src/app.rs:5705-5750): battery at gx + 8.5, y 18.6, k 0.8; date (11, #D2D2D6) and clock (12.5 Bold)
+    // on baseline 22.5. While the island morphs, IslandSurface draws the battery and the clock on their way between
+    // the resident bar and here (headerHandOff)
+    property var battery: null          // { pct, charging } when 岛仔's show_battery and a battery exist
+    property bool headerHandOff: false
+    property real headerReveal: 1       // the content's reveal: the date slides 10 px in with it (app.rs:5746)
+    readonly property string dateText: (now.getMonth() + 1) + "月" + now.getDate() + "日 " + weekdays[now.getDay()]
+    readonly property string clockText: Qt.formatTime(now, "hh:mm")
+    TextMetrics { id: dateTm; font.family: Dz.kFONT; font.pointSize: 11 * 0.75; text: root.dateText }
+    TextMetrics { id: clockTm; font.family: Dz.kFONT; font.pointSize: 12.5 * 0.75; font.weight: Font.Bold; text: root.clockText }
+    readonly property real batterySpace: battery ? 24 : 0
+    readonly property real headerGroupW: batterySpace + dateTm.advanceWidth + 8 + clockTm.advanceWidth
+    readonly property real headerGroupX: Math.max(155, Math.min(300 - headerGroupW, width / 2 - headerGroupW / 2 + (battery ? 6 : 0)))
+    readonly property real headerDateX: headerGroupX + batterySpace
+    readonly property real headerClockX: headerDateX + dateTm.advanceWidth + 8
+    Item {
         id: dateClock
         z: 3
+        anchors.fill: parent
         visible: !root.focusCard
-        x: Math.max(155, Math.min(300 - width, (root.width - width) / 2))
-        y: 22.5 - dateFm.ascent
-        spacing: 8
-        FontMetrics { id: dateFm; font.pixelSize: 11 }
-        Text { text: (root.now.getMonth() + 1) + "月" + root.now.getDate() + "日 " + root.weekdays[root.now.getDay()]
-               color: "#d2d2d6"; font.pixelSize: 11; anchors.baseline: clockText.baseline }
-        Text { id: clockText; text: Qt.formatTime(root.now, "hh:mm"); color: "#ffffff"; font.pointSize: 12.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+        DzBattery {
+            visible: !!root.battery && !root.headerHandOff
+            cx: root.headerGroupX + 8.5; cy: 18.6; k: 0.8
+            pct: root.battery ? root.battery.pct : -1
+            charging: !!root.battery && root.battery.charging
+        }
+        Text { objectName: "headerDate"; x: root.headerDateX + (1 - root.headerReveal) * 10; y: 22.5 - baselineOffset; text: root.dateText
+               color: "#d2d2d6"; font.family: Dz.kFONT; font.pointSize: 11 * 0.75 }
+        Text { objectName: "headerClock"; visible: !root.headerHandOff; x: root.headerClockX; y: 22.5 - baselineOffset; text: root.clockText
+               color: "#ffffff"; font.family: Dz.kFONT; font.pointSize: 12.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 } }
     }
     Loader { // page header actions (the 300–380 band), when the page gives them as a Component
         z: 3
@@ -443,6 +473,21 @@ Item {
                            : root.kind !== "" ? stat : null
         }
     }
+    // the outgoing page (daozai src/app.rs:6045-6062): it stays where it was and fades out on smoothstep 0..0.20 s while
+    // the new page slides and fades in. The copy follows the page while nothing turns and freezes the moment a turn
+    // starts, so it still holds the old page's last frame
+    ShaderEffectSource {
+        id: ghost
+        objectName: "pageGhost"
+        x: body.x; y: body.y
+        width: body.width
+        sourceItem: body
+        live: !root.turning
+        hideSource: false
+        visible: root.turning && root.turnTo !== 0 && opacity > 0.001
+        opacity: root.turning ? A.pageOutgoingOpacity(1, root.turnE) : 0
+    }
+    Binding { target: ghost; property: "height"; value: body.height; when: !root.turning; restoreMode: Binding.RestoreNone }
     Rectangle { // where the scrolled page is: a 2 px bar in the right margin, only when the page is taller
         objectName: "pageScroll"
         visible: root.overflowing

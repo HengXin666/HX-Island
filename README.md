@@ -183,7 +183,7 @@ qdbus6 org.kde.plasmashell /PlasmaShell evaluateScript "$(cat plasmoid/tools/che
 | `[island] layer` | `overlay` | `overlay` 盖在最大化窗口和面板上; `top` 让全屏窗口盖住它 |
 | `[island] exclusiveZone` | `-1` | `placement=below` 时: -1 不理面板的 strut, 0 让合成器把表面推到面板下面 |
 | `[island] allScreens` | `false` | 每块屏都有岛 (这时鼠标最后碰过的那块屏也算当前屏) |
-| `[island] alwaysShowPill` | `false` | 没有正在发生的事时也留一颗小黑丸 |
+| `[island] alwaysShowPill` | `true` | 空闲时显示岛仔的常驻栏 (时钟/电量/天气…); `false` 则空闲时只留顶边细条 |
 | `[island] hoverHoldMs` | `300` | 悬停多久展开, 0 只能点开 |
 | `[island] pinnedPage` | | 固定的那一页, 由界面里的图钉写入 |
 | `[panel] thickness` | `50` | 顶部面板的厚度 |

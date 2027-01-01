@@ -1,7 +1,7 @@
 // IslandSurface: the island on one screen, one black shape (HxUi IslandShape) on a fully transparent surface, centred
 // in the top panel strip (pillTop px from the screen edge), growing downward only. Four states:
-//   idle      nothing ([island] alwaysShowPill=false, default): only a thin strip at the screen's top edge takes the
-//             pointer; or a small black "camera" pill (alwaysShowPill=true, or pinned tray icons)
+//   idle      岛仔's resident bar ([island] alwaysShowPill=true, default); with alwaysShowPill=false only a thin strip at the screen's top edge takes the
+//             pointer; pinned tray icons replace the bar
 //   hint      the first 2.5 s after start with nothing live: face + 灵动岛 + the time, so the island says what it is.
 //             Hovering never shows it: holding the pointer on the top edge grows the island straight from idle to
 //             expanded in one morph, with no stop at a pill size on the way
@@ -27,6 +27,7 @@ import QtQuick
 import HxUi
 import "island.js" as Island
 import "dzanim.js" as A
+import "dzbar.js" as DzBar
 
 Item {
     id: root
@@ -197,6 +198,9 @@ Item {
     property bool pagesReady: false
     readonly property bool bigShape: open && pagesReady
     readonly property bool split: settings.splitBubble === true && shown === "compact" && !!second
+    // opening from / closing to 岛仔's resident bar (not from a live activity's pill): the pill → top bar morph runs
+    readonly property bool barMorph: pinned.length === 0 && !main && (shown === "expanded" || (shown === "idle" && closing))
+    readonly property bool morphActive: springs && barMorph && (open ? shell.morphing || shell.progress < 0.999 : closing)
     readonly property bool hiddenIdle: shown === "idle" && !alwaysShowPill && pinned.length === 0
     // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
     // is back at pill size; the small surface is the panel strip, which holds every pill-sized morph (hint, compact,
@@ -498,10 +502,15 @@ Item {
         ResidentBar { // idle: 岛仔's resident bar (常驻态), its items in their order (daozai src/bar_layout.rs, app.rs:5700)
             id: residentBar
             objectName: "residentBar"
-            visible: root.shown === "idle" && root.pinned.length === 0
-            anchors.centerIn: parent
+            visible: (root.shown === "idle" || root.barMorph) && root.pinned.length === 0 && opacity > 0.001
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: (root.idleH - height) / 2 // stays in the top band while the shape grows (岛仔 draws it at y 0..30)
             width: implicitWidth
             animate: visible && !root.hiddenIdle
+            // while the island opens from / closes to the bar: its items fade as 1 - smoothstep(0, .22, p), the battery
+            // and the clock travel to the top bar in morphLayer (daozai src/app.rs:5700-5760)
+            opacity: root.barMorph || root.closing ? 1 - A.smoothstep(0, 0.22, Math.max(0, shell.progress)) : 1
+            handOff: root.morphActive
             order: root.general.resident_order || []
             battery: root.showItem("show_battery") && root.batteryCard
                      ? { pct: Math.round(root.batteryCard.progress * 100), charging: !!(root.batteryCard.detail && root.batteryCard.detail.charging) } : null
@@ -567,6 +576,49 @@ Item {
             onVisibleChanged: if (visible) root.fadeIn(dropHint)
             anchors.centerIn: parent
         }
+        Item { // pill → top bar: the battery ring and the clock ride one path between the resident slots and the top bar
+            id: morphLayer
+            objectName: "barMorph"
+            anchors.fill: parent
+            z: 3
+            visible: root.morphActive
+            readonly property var ev: expandedLoader.item
+            readonly property real p: Math.max(0, shell.progress)
+            readonly property real m: A.barMorph(p)
+            readonly property real bk: A.lerp(1, 0.8, m)
+            // start: the resident bar's slots (their springs' current x); end: ExpandedView's centre group
+            readonly property real pbx: residentBar.x + residentBar.cx(DzBar.BATTERY)
+            readonly property real pby: residentBar.y + 15
+            readonly property real hbx: expandedLoader.x + (ev ? ev.headerGroupX + 8.5 : pbx)
+            readonly property real hby: 18.6
+            readonly property real pcx: residentBar.x + residentBar.cx(DzBar.CLOCK) - pillClock.width / 2
+            readonly property real hcx: expandedLoader.x + (ev ? ev.headerClockX : pcx)
+            DzBattery {
+                visible: !!residentBar.battery && residentBar.on(DzBar.BATTERY)
+                cx: A.lerp(morphLayer.pbx, morphLayer.hbx, morphLayer.m)
+                cy: A.lerp(morphLayer.pby, morphLayer.hby, morphLayer.m)
+                k: morphLayer.bk
+                pct: residentBar.battery ? residentBar.battery.pct : -1
+                charging: !!residentBar.battery && residentBar.battery.charging
+            }
+            // the clock: two sizes cross-fade along the same path instead of changing size per frame
+            readonly property real clockX: A.lerp(pcx, hcx, m)
+            readonly property real clockBase: A.lerp(residentBar.y + 21, 23, m)
+            Text {
+                id: pillClock
+                visible: residentBar.clock !== ""
+                text: residentBar.clock
+                opacity: 1 - A.smoothstep(0.25, 0.6, morphLayer.m)
+                x: morphLayer.clockX; y: morphLayer.clockBase - baselineOffset
+                color: "#ffffff"; font.family: Dz.kFONT; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 }
+            }
+            Text {
+                text: morphLayer.ev ? morphLayer.ev.clockText : residentBar.clock
+                opacity: A.smoothstep(0.35, 0.75, morphLayer.m)
+                x: morphLayer.clockX; y: morphLayer.clockBase - 0.5 - baselineOffset
+                color: "#ffffff"; font.family: Dz.kFONT; font.pointSize: 12.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 }
+            }
+        }
         Loader {
             id: expandedLoader
             width: 420
@@ -583,6 +635,9 @@ Item {
                 pinnedId: root.pager.pinned
                 focusCard: root.shown === "focus" ? root.focusCard : null
                 focusBusy: root.leaving
+                battery: residentBar.battery
+                headerHandOff: root.morphActive
+                headerReveal: expandedLoader.opacity
                 onPageRequested: id => root.pager.choose(id)
                 onPinRequested: id => id === root.pager.pinned ? root.pager.unpin() : root.pager.pin(id)
                 onAct: (card, id) => root.act(card, id)

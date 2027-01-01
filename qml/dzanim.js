@@ -61,3 +61,8 @@ function pageSlideOffset(toOffset, e) { return toOffset * (1.0 - smoothstep(0.0,
 function pageOutgoingOpacity(fromOpacity, e) { return fromOpacity * (1.0 - smoothstep(0.0, 0.20, e)) }
 function pageOutgoingTitleOpacity(fromOpacity, e) { return fromOpacity * (1.0 - smoothstep(0.0, 0.10, e)) }
 function pageHeaderAlpha(e) { return smoothstep(0.10, 0.23, e) }
+
+// anim.rs:81 ease_in_out (cubic)
+function easeInOut(t) { t = clamp01(t); return t < 0.5 ? 4.0 * t * t * t : 1.0 - Math.pow(-2.0 * t + 2.0, 3) / 2.0 }
+// the pill → top bar morph's path parameter (daozai src/app.rs:5701): m = ease_in_out(smoothstep(0, .85, p))
+function barMorph(p) { return easeInOut(smoothstep(0.0, 0.85, p)) }

@@ -11,6 +11,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
+import HxUi
 import "dzbar.js" as DzBar
 
 Item {
@@ -28,6 +29,9 @@ Item {
     property var wireless: []      // [{ name, battery, charging, kind }] at most two
     property var order: []         // general.resident_order keys
     property bool animate: visible
+    // expanding / collapsing: the battery and the clock are drawn by the pill → top bar morph (IslandSurface), the
+    // other items fade as 1 - smoothstep(0, .22, p) (daozai src/app.rs:5700-5760)
+    property bool handOff: false
 
     // 岛仔 colours (src/theme.rs, src/performance_ui.rs)
     readonly property color cWhite: "#ffffff"
@@ -78,7 +82,50 @@ Item {
             DzBar.reorder(l, fullOrder)
         return l
     }
-    function cx(slot) { return width / 2 + (layout.x[slot] === null ? 0 : layout.x[slot]) }
+    // 岛仔 bar_layout.rs Motion::step: every slot rides a Spring(360, 0.76) towards its layout x; a slot that just
+    // appeared snaps there; the row is centred on this frame's actual bounds (center_offset), so items close up
+    // continuously when one grows, appears or leaves instead of jumping
+    property var sx: []          // spring positions per slot
+    property var sv: []          // spring velocities
+    property var prevOn: []      // the slot had an x in the previous target
+    property real centerOffset: 0
+    property bool settled: true
+    property bool motionReady: false
+    function stepMotion(dt) {
+        const xs = layout.x, ws = layout.widths
+        const k = 360, c = 2 * 0.76 * Math.sqrt(360)
+        const p = sx.slice(), v = sv.slice(), was = prevOn.slice()
+        let left = Infinity, right = -Infinity, still = true
+        const h0 = Math.min(Math.max(dt, 0), 0.1), n = Math.max(1, Math.ceil(h0 * 480)), h = h0 / n
+        for (let i = 0; i < xs.length; ++i) {
+            const x = xs[i]
+            if (x === null || x === undefined) { was[i] = false; continue }
+            if (!motionReady || !was[i] || !animate || Theme.reducedMotion || p[i] === undefined) {
+                p[i] = x; v[i] = 0
+            } else {
+                for (let j = 0; j < n; ++j) {
+                    const a = -k * (p[i] - x) - c * v[i]
+                    v[i] += a * h; p[i] += v[i] * h
+                }
+            }
+            was[i] = true
+            if (Math.abs(p[i] - x) > 0.01 || Math.abs(v[i]) > 0.5)
+                still = false
+            left = Math.min(left, p[i] - ws[i] / 2); right = Math.max(right, p[i] + ws[i] / 2)
+        }
+        sx = p; sv = v; prevOn = was
+        centerOffset = left <= right ? (left + right) / 2 : 0
+        motionReady = true
+        settled = still
+    }
+    onLayoutChanged: { settled = false; stepMotion(0) }
+    Component.onCompleted: stepMotion(0)
+    FrameAnimation { running: !bar.settled && bar.animate; onTriggered: bar.stepMotion(frameTime) }
+    function cx(slot) {
+        if (layout.x[slot] === null || layout.x[slot] === undefined)
+            return width / 2
+        return width / 2 + (sx[slot] !== undefined ? sx[slot] - centerOffset : layout.x[slot])
+    }
     function on(slot) { return layout.x[slot] !== null && layout.x[slot] !== undefined }
 
     implicitWidth: layout.width
@@ -113,23 +160,12 @@ Item {
         color: bar.cWhite
     }
 
-    // ---- battery: paint.rs battery(cx, 15, pct, charging, 1) ----
-    Item {
-        anchors.fill: parent
-        visible: !!bar.battery && bar.on(DzBar.BATTERY)
-        readonly property real level: bar.battery && bar.battery.pct >= 0 ? bar.battery.pct / 100 : 1
-        readonly property color col: bar.battery && bar.battery.charging ? bar.cCharge : level < 0.2 ? bar.cRed : bar.cBatt
-        Ring {
-            cx: bar.cx(DzBar.BATTERY); cy: 15; r: 8.2; w: 2.6
-            track: Qt.rgba(parent.col.r, parent.col.g, parent.col.b, 0.22); ink: parent.col
-            value: parent.level >= 0.999 ? 1 : Math.max(0.02, parent.level)
-        }
-        BText {
-            visible: !!bar.battery && bar.battery.pct >= 0
-            readonly property real sz: bar.battery && bar.battery.pct >= 100 ? 5.8 : 6.6
-            size: sz; h: 0; px: bar.cx(DzBar.BATTERY); base: 15 + sz * 0.36
-            text: bar.battery ? String(Math.round(bar.battery.pct)) : ""; color: parent.col
-        }
+    // ---- battery: paint.rs battery(cx, 15, pct, charging, 1); the morph to the top bar draws it instead (fadeBC) ----
+    DzBattery {
+        visible: !!bar.battery && bar.on(DzBar.BATTERY) && !bar.handOff
+        cx: bar.cx(DzBar.BATTERY); cy: 15; k: 1
+        pct: bar.battery ? bar.battery.pct : -1
+        charging: !!bar.battery && bar.battery.charging
     }
 
     // ---- mascot: pet.rs draw_face, awake: two capsule eyes 3.6 wide, 4.4 + 3.6 tall, 5.6 off centre, blinking ----
@@ -158,7 +194,7 @@ Item {
     // ---- clock: paint.rs clock(x, 21, text, PILL_CLOCK) centred on its slot ----
     BText {
         objectName: "residentClock"
-        visible: bar.clock !== "" && bar.on(DzBar.CLOCK)
+        visible: bar.clock !== "" && bar.on(DzBar.CLOCK) && !bar.handOff
         size: 15.5; h: 0; px: bar.cx(DzBar.CLOCK); base: 21
         text: bar.clock
     }

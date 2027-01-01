@@ -71,6 +71,10 @@ void setupEnvironment(const IslandConfig &cfg, bool shooting) {
     // HX-UI-Qt imports QtQuick.Controls.Basic itself; Basic loads no style images or fonts
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
+    // 岛仔 sizes its text in px (theme.rs); QML writes px as pointSize * 0.75, which only holds at 96 logical dpi, so pin
+    // the font dpi: a forced font DPI in KDE (forceFontDPI) no longer shifts the island's type (#118)
+    if (qEnvironmentVariableIsEmpty("QT_FONT_DPI"))
+        qputenv("QT_FONT_DPI", "96");
     if (shooting)
         qputenv("HXUI_REDUCED_MOTION", "1"); // every Behavior lands on its end state at once
 }
