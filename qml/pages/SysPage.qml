@@ -189,11 +189,14 @@ Item {
             anchors.fill: parent
             anchors.margins: 11
             readonly property real textW: width - bar.width - 8
+            // rows by baseline, not by the font's box: CJK fallback fonts stand taller than the Latin one
             Row {
                 id: head
+                height: 16
                 spacing: 6
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: m.dot }
                 Text {
+                    anchors.verticalCenter: parent.verticalCenter
                     text: m.label
                     color: "#d1d1d6"
                     font.pixelSize: Theme.fontBody
@@ -213,17 +216,17 @@ Item {
                 font.features: { "tnum": 1 }
                 elide: Text.ElideLeft
             }
-            Item { // the figure and its unit on one baseline
+            Item { // the figure and its unit on one baseline, y 46
                 id: figure
-                y: head.height + 1
                 width: body.textW
-                height: num.implicitHeight
+                height: 50
                 Text {
                     id: num
+                    y: 46 - baselineOffset
                     width: Math.min(implicitWidth, parent.width - (unitText.visible ? unitText.implicitWidth + 2 : 0))
                     text: m.number
                     color: m.number === "–" ? root.muted : "#ffffff"
-                    font.pixelSize: Theme.fontDisplay + 8
+                    font.pixelSize: Theme.fontDisplay + 4
                     font.weight: Font.Bold
                     font.features: { "tnum": 1 }
                     elide: Text.ElideRight
@@ -242,7 +245,11 @@ Item {
             }
             Text {
                 id: lineText
-                y: figure.y + figure.height - 2
+                y: 50
+                height: 15
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 15
+                verticalAlignment: Text.AlignVCenter
                 width: body.textW
                 text: m.line
                 textFormat: Text.PlainText
@@ -255,8 +262,9 @@ Item {
                 visible: m.footLabel !== ""
                 anchors.bottom: parent.bottom
                 width: body.textW
-                height: footValue.implicitHeight
+                height: 15
                 Text {
+                    anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, parent.width - footValue.implicitWidth - 6)
                     text: m.footLabel
                     color: "#d1d1d6"
@@ -266,6 +274,7 @@ Item {
                 Text {
                     id: footValue
                     anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, parent.width * 0.6)
                     horizontalAlignment: Text.AlignRight
                     text: m.footValue

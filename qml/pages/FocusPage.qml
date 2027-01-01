@@ -125,7 +125,7 @@ Item {
             id: time
             objectName: "focusCountdown"
             anchors.horizontalCenter: parent.horizontalCenter
-            y: -2
+            y: 38 - baselineOffset // the digits stand on y 38, whatever the font's ascent
             width: Math.min(implicitWidth, parent.width - 2 * (reset.width + 8))
             horizontalAlignment: Text.AlignHCenter
             text: Agenda.mmss(root.leftMs)
@@ -140,7 +140,7 @@ Item {
             objectName: "focusReset"
             anchors.left: time.right
             anchors.leftMargin: 12
-            y: 6
+            y: time.y + time.baselineOffset - 28 // centred on the digits
             width: 27; height: 27; radius: 13.5
             color: resetTap.pressed ? "#3a3a3e" : resetHover.hovered ? "#323236" : Island.style.card
             Icon { anchors.centerIn: parent; name: "rotate-ccw"; size: 15; strokeWidth: 2.6; color: "#e6e6e6" }
@@ -152,7 +152,12 @@ Item {
         Text {
             objectName: "focusPhase"
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 42
+            anchors.top: time.baseline
+            anchors.topMargin: 3
+            height: 18
+            lineHeightMode: Text.FixedHeight
+            lineHeight: 18
+            verticalAlignment: Text.AlignVCenter
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: root.resting ? "休息时间" : "专注时间"
