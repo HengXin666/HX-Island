@@ -171,3 +171,8 @@ island_test(tst_osd)
 
 # wireless: BlueZ + UPower as a read-only client, against fakes on a private dbus-daemon (skipped without dbus-daemon)
 island_test(tst_wireless)
+
+# 音乐氛围光 (#v1): the ambient light captures sound only while a song plays and the effect is on
+island_test(tst_ambient_light)
+target_link_libraries(tst_ambient_light PRIVATE Qt6::Quick)
+target_compile_definitions(tst_ambient_light PRIVATE ISLAND_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../qml")
