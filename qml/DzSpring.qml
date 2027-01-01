@@ -14,7 +14,9 @@ FrameAnimation {
     property real vel: 0
     property real stiffness: A.CLOSE[0]
     property real zeta: A.CLOSE[1]
-    property real scale: 1          // settled(scale): within 0.2 % of it and nearly still (anim.rs:48)
+    // settled(scale) of anim.rs:48 (within 0.2 % of scale, nearly still). 1 by default: the spring stops (and lands
+    // on its target) only within 0.002 px at under 0.02 px/s, so its path is 岛仔's to the pixel until it rests
+    property real scale: 1
     // 岛仔 snaps a closing shape that crosses its rest size from outside (app.rs:5525-5528): NaN turns it off
     property real floor: NaN
     property bool enabled: true

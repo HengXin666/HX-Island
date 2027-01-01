@@ -428,14 +428,12 @@ Item {
         enabled: !Theme.reducedMotion
         target: expandedLoader.item ? root.openH : Dz.kPH
         stiffness: A.OPEN_H[0] * root.rate2; zeta: A.OPEN_H[1]
-        scale: target
     }
     DzSpring { // page_width (OPEN_W); 419 unless a page is wider
         id: pageWS
         enabled: !Theme.reducedMotion
         target: Dz.kPW
         stiffness: A.OPEN_W[0] * root.rate2; zeta: A.OPEN_W[1]
-        scale: target
     }
     DzSpring { // w
         id: wS
@@ -444,7 +442,6 @@ Item {
         stiffness: root.bigShape ? A.OPEN_W[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
         zeta: root.bigShape ? A.OPEN_W[1] : root.swelling ? A.SWELL_K[1] : A.CLOSE[1]
         floor: root.open ? NaN : root.restW
-        scale: Dz.kPW
     }
     DzSpring { // h: open, it heads for page_height's target
         id: hS
@@ -453,7 +450,6 @@ Item {
         stiffness: root.bigShape ? A.OPEN_H[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
         zeta: root.bigShape ? A.OPEN_H[1] : root.swelling ? A.SWELL_K[1] : A.CLOSE[1]
         floor: root.open ? NaN : root.restH
-        scale: Math.max(pageHS.target, 1)
     }
     Item {
         id: shell
