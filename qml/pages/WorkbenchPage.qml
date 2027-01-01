@@ -24,7 +24,7 @@ Item {
     readonly property var feed: Wb.feed(cards)
     readonly property var info: Wb.section(section)
     readonly property var titleParts: info.title
-    readonly property color accent: Theme[info.accent] !== undefined ? Theme[info.accent] : Theme.brand
+    readonly property color accent: info.accent
     // spec §4: the two columns and the type sizes
     readonly property int leftW: Math.round(width * 0.45)
     readonly property int gap: 12

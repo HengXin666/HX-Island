@@ -2,13 +2,15 @@
 // feed each section, the times and sizes its rows print.
 .pragma library
 
-// the sections in the order of the page's switch: id, label on the switch, the two-colour page name, accent key
+// the sections in the order of the page's switch: id, label on the switch, the two-colour page name and its accent.
+// The island is black in both themes, so the accents are 岛仔's fixed ones (daozai src/theme.rs LINK_SOFT, GREEN,
+// YELLOW; the purple of the AI page), like island.js pageDefs
 const sections = [
-    { id: "agenda", label: "日程", title: ["今日", "日程"], accent: "info" },
-    { id: "todo", label: "待办", title: ["待办", "清单"], accent: "success" },
-    { id: "inbox", label: "消息", title: ["通知", "消息"], accent: "warning" },
-    { id: "shelf", label: "置物架", title: ["置物", "架"], accent: "chart4" },
-    { id: "clip", label: "剪贴板", title: ["剪贴", "板"], accent: "chart4" }
+    { id: "agenda", label: "日程", title: ["今日", "日程"], accent: "#5aa9ff" },
+    { id: "todo", label: "待办", title: ["待办", "清单"], accent: "#30d158" },
+    { id: "inbox", label: "消息", title: ["通知", "消息"], accent: "#ffc43d" },
+    { id: "shelf", label: "置物架", title: ["置物", "架"], accent: "#a970ff" },
+    { id: "clip", label: "剪贴板", title: ["剪贴", "板"], accent: "#a970ff" }
 ]
 
 function section(id) {
