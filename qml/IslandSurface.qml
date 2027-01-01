@@ -303,44 +303,33 @@ Item {
         TapHandler { onTapped: root.expandTo(root.second ? root.second.id : "") }
     }
 
-    // 刘海 shoulders: the notch's top corners flare outward (concave), FLARE × FLARE_H, lerped collapsed 5 × 8 →
-    // expanded 17.6 × 16 by the open progress (daozai src/app.rs:68-69, 4056-4066, src/shape.rs:63-94)
-    readonly property real flareP: Math.max(0, Math.min(1, (shell.height - Dz.kBAR_H) / Math.max(1, Dz.kPH - Dz.kBAR_H)))
-    readonly property real flareW: 5 + (Dz.kFLARE - 5) * flareP
-    readonly property real flareH: 8 + (Dz.kFLARE_H - 8) * flareP
-    Repeater {
-        model: root.pad === 0 ? [-1, 1] : []
-        Canvas {
-            required property int modelData
-            z: shell.z
-            visible: shell.visible
-            opacity: shell.opacity
-            width: Math.ceil(root.flareW) + 1; height: Math.ceil(root.flareH)
-            x: modelData < 0 ? shell.x - root.flareW : shell.x + shell.width - 1
-            y: shell.y
-            readonly property real fw: root.flareW
-            readonly property real fh: root.flareH
-            onFwChanged: requestPaint()
-            onFhChanged: requestPaint()
-            onPaint: {
-                const g = getContext("2d"); g.reset()
-                g.fillStyle = String(shell.fill)
-                g.beginPath()
-                if (modelData < 0) { // outer top point (0,0) → panel wall (fw, fh)
-                    g.moveTo(0, 0); g.lineTo(fw + 1, 0); g.lineTo(fw + 1, fh); g.lineTo(fw, fh); g.quadraticCurveTo(fw, 0, 0, 0)
-                } else {
-                    g.moveTo(fw + 1, 0); g.lineTo(0, 0); g.lineTo(0, fh); g.lineTo(1, fh); g.quadraticCurveTo(1, 0, fw + 1, 0)
-                }
-                g.closePath(); g.fill()
-            }
-        }
+    // the island's silhouette: 岛仔's one closed outline (刘海 shoulders, walls, bottom corners; daozai src/shape.rs),
+    // shaped continuously by the open progress and drawn under the shell's content. The shell only springs the size
+    // and holds the content; it paints nothing itself
+    readonly property color bodyFill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
+    DzOutline {
+        id: outline
+        objectName: "islandOutline"
+        anchors.fill: parent
+        z: -0.5
+        visible: shell.visible
+        opacity: shell.opacity
+        shapeX: shell.x; shapeY: shell.y; shapeW: shell.width; shapeH: shell.height
+        // progress 0: the collapsed height it returns to (the resident bar, or the pill of a live activity)
+        restH: root.shown === "compact" || root.shown === "hint" || (root.open && root.main) ? root.pillH : root.idleH
+        pageH: (root.open || root.closing) && expandedLoader.item ? root.openH : Dz.kPH
+        pageW: Dz.kPW
+        pill: root.pad !== 0 // off the top edge (placement=panel): 岛仔's 胶囊, no shoulders
+        fill: root.bodyFill
+        Behavior on fill { ColorAnimation { duration: Theme.durBase } }
     }
     IslandShape {
         id: shell
         objectName: "islandShell" // HX_ISLAND_FRAMELOG reads its size per frame (surface_window.cpp)
         anchors.horizontalCenter: parent.horizontalCenter
-        // centred on the panel strip while pill sized, then pinned to pillTop so it grows downward only
-        y: Math.max(root.pad, root.pad + (root.pillH - height) / 2)
+        // 刘海: hangs from the screen's top edge in every state (daozai src/side_dock.rs island_rect: gap 0 for the
+        // notch). 胶囊 (pillTop > 0): centred on the panel strip while pill sized, then pinned so it grows downward
+        y: root.pad === 0 ? 0 : Math.max(root.pad, root.pad + (root.pillH - height) / 2)
         // fades away into idle instead of vanishing; fades in from the small pill it then grows out of
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
@@ -348,9 +337,9 @@ Item {
         targetWidth: root.bigShape ? Dz.kPW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: root.bigShape ? Dz.kRAD : root.pad === 0 && (root.shown === "idle" || root.shown === "compact") ? Dz.kRAD_COLLAPSED : root.shown === "drop" ? 26 : targetHeight / 2
-        shadow: false // Apple's island: pure black on nothing, no halo
-        fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
+        radius: 0
+        shadow: false // the outline (DzOutline) draws the body and 岛仔's shadow
+        fill: "transparent"
 
         TapHandler {
             enabled: root.forcedState === "" && !root.open
@@ -364,13 +353,6 @@ Item {
                 model: root.pinned
                 PinnedTrayIcon { required property var modelData; item: modelData; onActivated: key => root.tray.activate(key, 0, 0) }
             }
-        }
-        Rectangle { // 刘海: the notch hangs from the screen edge, so its top corners are square (daozai src/app.rs:68 FLARE)
-            visible: root.pad === 0
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: Math.min(parent.height / 2, Dz.kRAD)
-            color: shell.fill
-            z: -1
         }
         Row { // idle (resident bar): battery, clock, weather, quota rings, music — daozai src/bar_layout.rs:22 DEFAULT_ORDER, gap 12 (bar_layout.rs:190)
             id: idleWeather
@@ -456,7 +438,7 @@ Item {
         Rectangle { // dragging files over the open island
             anchors.fill: parent
             z: 2
-            radius: shell.radius // parent is the shape's content item, which has no radius
+            radius: outline.params.radius // parent is the shape's content item, which has no radius
             visible: root.dropping && root.open
             color: Qt.rgba(0, 0, 0, 0.86)
             ShelfDropHint { anchors.fill: parent; anchors.margins: 14; detail: false }
