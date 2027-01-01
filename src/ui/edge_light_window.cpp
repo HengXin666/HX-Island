@@ -2,6 +2,8 @@
 
 #include "ui/layer_shell.h"
 
+#include <QGuiApplication>
+
 #ifdef HAS_LAYERSHELL
 #include <LayerShellQt/Window>
 #endif
@@ -42,7 +44,11 @@ void EdgeLightWindow::setThickness(int px) {
     }
 }
 
-void EdgeLightWindow::setTargetScreen(QScreen *screen) {
+void EdgeLightWindow::setScreenName(const QString &name) {
+    QScreen *screen = nullptr;
+    for (QScreen *s : QGuiApplication::screens())
+        if (s->name() == name)
+            screen = s;
     if (screen == m_screen)
         return;
     m_screen = screen;

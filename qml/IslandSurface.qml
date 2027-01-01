@@ -350,7 +350,8 @@ Item {
     readonly property string ambientPlace: pref("music.ambient.placement", "island")
     readonly property string ambientStyle: pref("music.ambient.style", "glow")
     readonly property real ambientIntensity: pref("music.ambient.intensity", 0.7)
-    readonly property var ambientScreen: Window.window ? Window.window.screen : null
+    readonly property string ambientScreen: Screen.name // the edge strips go on this island's screen
+    readonly property size ambientScreenSize: Qt.size(Screen.width, Screen.height)
     readonly property var ambientColors: {
         const src = pref("music.ambient.color", "art")
         if (src === "custom")

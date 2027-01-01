@@ -3,7 +3,7 @@
 // (exclusive zone -1), taking no keyboard and no pointer (an empty input region: clicks go through to what is under
 // it). Wayland with layer-shell only: anywhere else it never shows. `shown` maps and unmaps it; the layer-shell role is
 // set up before the first map. QML: HxIsland.Ambient / EdgeLightWindow, content as children.
-//   EdgeLightWindow { edge: "bottom"; thickness: 64; targetScreen: screen; shown: playing; AmbientLight { ... } }
+//   EdgeLightWindow { edge: "bottom"; thickness: 64; screenName: Screen.name; shown: playing; AmbientLight { ... } }
 #pragma once
 
 #include <QPointer>
@@ -16,7 +16,8 @@ class EdgeLightWindow : public QQuickWindow {
     Q_OBJECT
     Q_PROPERTY(QString edge READ edge WRITE setEdge NOTIFY edgeChanged)               // top | bottom | left | right
     Q_PROPERTY(int thickness READ thickness WRITE setThickness NOTIFY thicknessChanged)
-    Q_PROPERTY(QScreen *targetScreen READ targetScreen WRITE setTargetScreen NOTIFY targetScreenChanged)
+    // the screen by name (QML: Screen.name of the island's window)
+    Q_PROPERTY(QString screenName READ screenName WRITE setScreenName NOTIFY targetScreenChanged)
     Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY shownChanged)
     Q_PROPERTY(bool supported READ supported CONSTANT)                                // layer-shell on Wayland
 public:
@@ -26,8 +27,8 @@ public:
     void setEdge(const QString &edge);
     int thickness() const { return m_thickness; }
     void setThickness(int px);
-    QScreen *targetScreen() const { return m_screen; }
-    void setTargetScreen(QScreen *screen);
+    QString screenName() const { return m_screen ? m_screen->name() : QString(); }
+    void setScreenName(const QString &name);
     bool shown() const { return m_shown; }
     void setShown(bool on);
     static bool supported();

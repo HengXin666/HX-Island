@@ -12,7 +12,7 @@ import HxIsland.Ambient
 Item {
     id: root
     property var host: null // the IslandSurface
-    readonly property var targetScreen: host ? host.ambientScreen : null
+    readonly property string screenName: host ? host.ambientScreen : ""
     readonly property string placement: host ? host.ambientPlace : "edges" // edges | bottom
     readonly property bool on: !!host && host.ambientOn
     readonly property var card: host ? host.glowCard : null
@@ -21,9 +21,9 @@ Item {
     readonly property real intensity: host ? host.ambientIntensity : 0.7
     readonly property var colors: host ? host.ambientColors : []
     property int thickness: 72
-    readonly property bool wanted: on && !!card && !!targetScreen && (placement === "edges" || placement === "bottom")
-    readonly property real sw: targetScreen ? targetScreen.geometry.width : 1
-    readonly property real sh: targetScreen ? targetScreen.geometry.height : 1
+    readonly property bool wanted: on && !!card && screenName !== "" && (placement === "edges" || placement === "bottom")
+    readonly property real sw: host ? Math.max(1, host.ambientScreenSize.width) : 1
+    readonly property real sh: host ? Math.max(1, host.ambientScreenSize.height) : 1
     readonly property real perimeter: 2 * (sw + sh)
 
     Repeater {
@@ -38,7 +38,7 @@ Item {
                 id: strip
                 edge: slot.modelData.e
                 thickness: root.thickness
-                targetScreen: root.targetScreen
+                screenName: root.screenName
                 shown: root.wanted
                 readonly property real len: edge === "top" || edge === "bottom" ? root.sw : root.sh
                 // each strip's line on its screen edge, drawn so its inside is local +y (AmbientLight "line")
