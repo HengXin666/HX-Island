@@ -124,6 +124,16 @@ Rectangle {
         { scene: "otp-stress", state: "compact", h: 130, name: "compact-otp-stress" },
         { scene: "otp-stress", state: "expanded", page: "notify/otp-stress", h: 400, name: "expanded-otp-stress" },
         { scene: "notify-stress", state: "expanded", page: "notify/stress", h: 520, name: "light-expanded-notify-stress", light: true },
+        // a desktop notification dropping down from the island (notify/banner): short, long (four lines, then opened
+        // by a click to the whole body), with a picture, with the app's actions, critical
+        { scene: "banner-short", state: "banner", h: 160, name: "banner-short" },
+        { scene: "banner-long", state: "banner", h: 200, name: "banner-long" },
+        { scene: "banner-long", state: "banner", h: 340, name: "banner-long-open", bannerFull: true },
+        { scene: "banner-image", state: "banner", h: 180, name: "banner-image" },
+        { scene: "banner-image", state: "banner", h: 340, name: "banner-image-open", bannerFull: true },
+        { scene: "banner-actions", state: "banner", h: 180, name: "banner-actions" },
+        { scene: "banner-critical", state: "banner", h: 180, name: "banner-critical" },
+        { scene: "banner-actions", state: "banner", h: 180, name: "light-banner-actions", light: true },
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 360, name: "expanded-shelf" },
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 400, name: "shelf-selected", select: 2 },
         { scene: "shelf", state: "expanded", page: "clip/history", h: 400, name: "expanded-clip" },
@@ -190,7 +200,7 @@ Rectangle {
 
     function shotList() {
         return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
-            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.menu || s.chain || s.select || s.clipOpen ? 500 : 350 }))
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.bannerFull ? 700 : s.menu || s.chain || s.select || s.clipOpen ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
@@ -215,6 +225,11 @@ Rectangle {
             Qt.callLater(() => openClip(shot.clipOpen))
         if (shot.hover)
             Qt.callLater(() => hoverTray(shot.hover))
+        Qt.callLater(() => { // after the scene's card reached it (a new notification closes it)
+            const banner = findByName(island, "notifyBanner")
+            if (banner)
+                banner.full = !!shot.bannerFull
+        })
     }
     // the tray icon under a pointer (its disc, the line under the grid, its tooltip after the delay)
     function hoverTray(key) {

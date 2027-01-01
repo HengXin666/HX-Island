@@ -97,7 +97,7 @@ struct Banner {
 // stretched by 60 ms per character of text so a long body can be read, at most 20 s
 int bannerTimeout(int expireTimeout, int urgency, int lingerMs, qsizetype textLength);
 // notify/banner (kind banner): title the app, subtitle the summary, value the plain body, icon the app's, urgency
-// 2 (3 when critical); actions "act:<key>" with their labels; detail {id, rich, image, timeoutMs, critical,
+// 1 (critical is detail.critical, never the reminder surface); actions "act:<key>" with their labels; detail {id, rich, image, timeoutMs, critical,
 // hasDefault, queued, at}
 Card bannerCard(const Banner &b, int queued);
 

@@ -164,7 +164,7 @@ Card bannerCard(const Banner &b, int queued) {
     c.value = b.notice.body;
     c.icon = b.notice.icon;
     c.app = b.notice.desktopEntry;
-    c.urgency = b.urgency >= 2 ? 3 : 2;
+    c.urgency = 1; // never the reminder surface (urgency 3) or a pill activity: the banner is its own state
     c.active = true;
     c.updatedAt = b.notice.at;
     for (const auto &[key, label] : b.actions)
