@@ -51,6 +51,10 @@ target_link_libraries(tst_icons PRIVATE Qt6::Quick)
 target_compile_definitions(tst_icons PRIVATE HXUI_ICONS_QML="${hxuiqt_SOURCE_DIR}/src/generated/Icons.qml"
     ISLAND_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 
+# the input method environment: Wayland text-input first, the requested module as fallback, never xcb
+island_test(tst_im_env ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/im_env.cpp)
+target_include_directories(tst_im_env PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
 # the island never changes page by itself (selection state machine, pin persisted)
 island_test(tst_page_focus ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 target_include_directories(tst_page_focus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)

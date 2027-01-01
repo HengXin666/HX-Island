@@ -29,6 +29,8 @@ Rectangle {
         placeholderText: "搜索设置"
         placeholderTextColor: SetPal.searchHint
         selectByMouse: true
+        focusPolicy: Qt.StrongFocus
+        activeFocusOnPress: true
         background: null
     }
     Item { // 清空搜索

@@ -16,6 +16,8 @@ Window {
     minimumWidth: 600
     minimumHeight: 450
     title: "HX-Island 设置"
+    // an ordinary xdg toplevel (never the island's layer surface): it takes keyboard focus, so text-input reaches it
+    flags: Qt.Window
     color: SetPal.content
     readonly property string theme: { win.controller.revision; return win.controller.value("general.settings_theme") || "system" }
     Binding {
