@@ -244,7 +244,7 @@ Item {
             // 岛仔 collapses at once on its critically damped CLOSE spring; the content fades with the progress
             // (reveal) on the way, and the pages go once the shape is back at rest size (daozai src/app.rs:5464-5478)
             pagesReady = false
-            if (expandedLoader.item && shell.morphing) {
+            if (expandedLoader.item && shell.moving()) {
                 closing = true
             } else {
                 pagesLoaded = false
@@ -427,18 +427,21 @@ Item {
     readonly property bool springs: !Theme.reducedMotion && root.forcedState === ""
     DzSpring { // page_height (OPEN_H)
         id: pageHS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
         enabled: root.springs
         target: expandedLoader.item ? root.openH : Dz.kPH
         stiffness: A.OPEN_H[0] * root.rate2; zeta: A.OPEN_H[1]
     }
     DzSpring { // page_width (OPEN_W); 419 unless a page is wider
         id: pageWS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
         enabled: root.springs
         target: Dz.kPW
         stiffness: A.OPEN_W[0] * root.rate2; zeta: A.OPEN_W[1]
     }
     DzSpring { // w
         id: wS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
         enabled: root.springs
         target: root.bigShape ? pageWS.target : root.swelling ? root.restW * A.SWELL[0] : root.restW
         stiffness: root.bigShape ? A.OPEN_W[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
@@ -447,6 +450,7 @@ Item {
     }
     DzSpring { // h: open, it heads for page_height's target
         id: hS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
         enabled: root.springs
         target: root.bigShape ? pageHS.target : root.swelling ? root.restH * A.SWELL[1] : root.restH
         stiffness: root.bigShape ? A.OPEN_H[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
@@ -466,7 +470,11 @@ Item {
         visible: opacity > 0
         readonly property real targetWidth: wS.target
         readonly property real targetHeight: hS.target
-        readonly property bool morphing: wS.running || hS.running || pageHS.running
+        // in motion: set after the frame's bindings settle (callLater), so the clip and the close sequence that read
+        // it never feed back into the springs inside one change (a QML binding loop through the page's layout)
+        property bool morphing: false
+        function moving() { return wS.running || hS.running || pageHS.running }
+        function syncMorphing() { morphing = moving() }
         // 0 = rest, 1 = the open page (a little over 1 while it overshoots), daozai src/app.rs:3303-3312
         readonly property real progress: (hS.pos - root.restH) / Math.max(1, pageHS.pos - root.restH)
         width: wS.pos
