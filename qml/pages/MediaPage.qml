@@ -5,7 +5,7 @@
 // as 岛仔: 「词」 (HXLoLi Studio's desktop lyrics: on white, off grey; there while the card is Studio's, playing or
 // paused; a tap sends lyrics on / off) | prev | play / pause | next | 「岛上歌词」 pill (shows or hides the lyric
 // column on the island; off gives the left column the whole width) | volume (live when the card has a volume
-// action). Long titles and artists elide on one line. The song's level is the ambient light around the island
+// action: a click mutes or unmutes, the wheel steps 5%). Long titles and artists elide on one line. The song's level is the ambient light around the island
 // (AmbientGlow, the frame's), not drawn here.
 //   MediaPage { card: activity; hub: Hub }
 import QtQuick
@@ -325,12 +325,29 @@ Item {
         }
 
         GlyphButton {
+            id: volumeButton
             objectName: "volumeButton"
             enabled: !!root.volume
             x: Math.min(root.width - width, Math.round(415 * root.fx - width / 2))
             anchors.verticalCenter: parent.verticalCenter
-            iconName: "volume-2"; size: 20; tip: root.volume ? root.volume.label : ""
+            iconName: root.volume && root.volume.icon ? root.volume.icon : "volume-2"; size: 20
+            tip: root.volume ? root.volume.label : ""
+            // a click mutes or goes back; the wheel over it steps 5% a notch instead of flipping the page
             onClicked: root.hub.activate(root.card.id, root.volume.id)
+            WheelHandler {
+                enabled: volumeButton.enabled
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                property real acc: 0
+                onWheel: event => {
+                    acc += event.angleDelta.y
+                    const notches = Math.trunc(acc / 120)
+                    if (notches !== 0) {
+                        root.hub.activate(root.card.id, "volume:" + (notches > 0 ? "+" : "-") + Math.abs(notches) * 5)
+                        acc -= notches * 120
+                    }
+                    event.accepted = true
+                }
+            }
         }
     }
 }

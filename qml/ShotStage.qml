@@ -235,7 +235,11 @@ Rectangle {
         { scene: "sys-stress", state: "expanded", page: "top/full", h: 240, name: "p3-sys-stress" },
         { scene: "sys-off", state: "expanded", page: "top/top", h: 240, name: "p3-sys-off" },
         { scene: "tabs", state: "expanded", page: "hako/last", h: 260, name: "p3-sys-other" },
-        { scene: "media", state: "expanded", page: "tray", h: 240, name: "p3-tray" }
+        { scene: "media", state: "expanded", page: "tray", h: 240, name: "p3-tray" },
+        // the music page with what the mpris provider really sends: Studio's sung lines and volume; a blog page in the
+        // browser, no cover, muted, a long title and a long line (lane p6, #94)
+        { scene: "media-studio-real", state: "expanded", h: 240, name: "frame-music-studio-real" },
+        { scene: "media-browser-muted", state: "expanded", h: 240, name: "frame-music-browser-muted" }
     ]
 
     function shotList() {

@@ -1,5 +1,8 @@
-// mpris: what a click on the progress line asks the player (src/providers/mpris_provider.h)
+// mpris: what a click on the progress line or the volume button asks the player, and Studio's lyric lines on the card
+// (src/providers/mpris_provider.h, studio_lyrics.h)
 #include <QDBusObjectPath>
+#include <QDBusVariant>
+#include <QSignalSpy>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QtTest>
@@ -8,6 +11,15 @@
 #include "providers/mpris_provider.h"
 
 using namespace island;
+
+namespace {
+std::optional<Action> findAction(const Card &c, const char *id) {
+    for (const Action &a : c.actions)
+        if (a.id == QLatin1String(id))
+            return a;
+    return std::nullopt;
+}
+} // namespace
 
 class TstMpris : public QObject {
     Q_OBJECT
@@ -123,6 +135,140 @@ private slots:
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("island-tst-nobody")));
         sendLocalCommand(QStringLiteral("island-tst-nobody"), "lyrics on", &owner);
         QTRY_VERIFY(owner.findChildren<QLocalSocket *>().isEmpty());
+    }
+
+    // a player with Volume and CanControl gets the volume button; a click mutes and goes back, the wheel steps
+    void volumeFollowsThePlayer() {
+        MprisPlayer p;
+        p.service = QStringLiteral("org.mpris.MediaPlayer2.hxloli_studio");
+        p.status = QStringLiteral("Playing");
+        QVERIFY(!findAction(mprisCard(p, nullptr), "volume"));
+        QCOMPARE(mprisVolumeTarget(p, QStringLiteral("volume")), std::nullopt);
+
+        QVERIFY(applyMprisProperties(p, {{QStringLiteral("Volume"), 0.6}, {QStringLiteral("CanControl"), true}}, 0));
+        Card c = mprisCard(p, nullptr);
+        const auto vol = findAction(c, "volume");
+        QVERIFY(vol);
+        QCOMPARE(vol->label, QStringLiteral("音量 60%"));
+        QCOMPARE(vol->icon, QStringLiteral("volume-2"));
+        QCOMPARE(c.detail.value(QStringLiteral("volume")).toDouble(), 0.6);
+
+        QCOMPARE(*mprisVolumeTarget(p, QStringLiteral("volume")), 0.0);
+        QCOMPARE(*mprisVolumeTarget(p, QStringLiteral("volume:+5")), 0.65);
+        QCOMPARE(*mprisVolumeTarget(p, QStringLiteral("volume:-100")), 0.0);
+        QCOMPARE(*mprisVolumeTarget(p, QStringLiteral("volume:+80")), 1.0);
+        QCOMPARE(*mprisVolumeTarget(p, QStringLiteral("volume:40")), 0.4);
+        QCOMPARE(mprisVolumeTarget(p, QStringLiteral("volume:loud")), std::nullopt);
+
+        applyMprisProperties(p, {{QStringLiteral("Volume"), 0.0}}, 0);
+        QCOMPARE(findAction(mprisCard(p, nullptr), "volume")->icon, QStringLiteral("volume-x"));
+        QCOMPARE(*mprisVolumeTarget(p, QStringLiteral("volume")), 0.6); // unmute: back to where it was
+
+        const QDBusMessage m = mprisVolumeMessage(p, 0.25);
+        QCOMPARE(m.service(), p.service);
+        QCOMPARE(m.interface(), QStringLiteral("org.freedesktop.DBus.Properties"));
+        QCOMPARE(m.member(), QStringLiteral("Set"));
+        QCOMPARE(m.arguments().at(0).toString(), QStringLiteral("org.mpris.MediaPlayer2.Player"));
+        QCOMPARE(m.arguments().at(1).toString(), QStringLiteral("Volume"));
+        QCOMPARE(m.arguments().at(2).value<QDBusVariant>().variant().toDouble(), 0.25);
+
+        applyMprisProperties(p, {{QStringLiteral("CanControl"), false}}, 0);
+        QVERIFY(!findAction(mprisCard(p, nullptr), "volume"));
+    }
+
+    // the lines Studio sings land in card.detail.lyrics as the music page reads them
+    void cardCarriesTheSungLines() {
+        MprisPlayer p;
+        p.service = QStringLiteral("org.mpris.MediaPlayer2.hxloli_studio");
+        p.status = QStringLiteral("Paused");
+        QVERIFY(isStudio(p.service));
+        QVERIFY(!isStudio(QStringLiteral("org.mpris.MediaPlayer2.mpv")));
+        const StudioLyricLines l = StudioLyricLines::fromJson(
+            R"({"title":"春日影","prev":"悴んだ心 ふるえる眼差し","line":"世界で 僕は ひとりぼっちだった","next":"散ることしか知らない春は","translation":"在这世界上 我曾孤身一人"})");
+        QCOMPARE(l.title, QStringLiteral("春日影"));
+        const QVariantMap lyrics = mprisCard(p, &l).detail.value(QStringLiteral("lyrics")).toMap();
+        QCOMPARE(lyrics.value(QStringLiteral("prev")).toString(), QStringLiteral("悴んだ心 ふるえる眼差し"));
+        QCOMPARE(lyrics.value(QStringLiteral("line")).toString(), QStringLiteral("世界で 僕は ひとりぼっちだった"));
+        QCOMPARE(lyrics.value(QStringLiteral("next")).toString(), QStringLiteral("散ることしか知らない春は"));
+        QCOMPARE(lyrics.value(QStringLiteral("translation")).toString(), QStringLiteral("在这世界上 我曾孤身一人"));
+        const StudioLyricLines none = StudioLyricLines::fromJson("{}");
+        QVERIFY(none.empty());
+        QVERIFY(!mprisCard(p, &none).detail.contains(QStringLiteral("lyrics")));
+        QVERIFY(!mprisCard(p, nullptr).detail.contains(QStringLiteral("lyrics")));
+    }
+
+    // a fake Studio: the island subscribes once, reads each pushed line, and clears when Studio goes away
+    void studioPushesLines() {
+        QLocalServer studio;
+        const QString name = QStringLiteral("island-tst-lyrics-%1").arg(QCoreApplication::applicationPid());
+        QLocalServer::removeServer(name);
+        QVERIFY(studio.listen(name));
+        QPointer<QLocalSocket> peer;
+        QByteArray asked;
+        int connections = 0;
+        connect(&studio, &QLocalServer::newConnection, &studio, [&] {
+            peer = studio.nextPendingConnection();
+            ++connections;
+            connect(peer, &QLocalSocket::readyRead, peer, [&] {
+                asked += peer->readAll();
+                peer->write(R"({"title":"春日影","prev":"","line":"一","next":"二"})" "\n");
+            });
+        });
+        StudioLyrics lyrics(name);
+        QSignalSpy spy(&lyrics, &StudioLyrics::changed);
+        lyrics.watch();
+        lyrics.watch(); // already connecting: no second connection
+        QTRY_COMPARE(lyrics.lines().line, QStringLiteral("一"));
+        QCOMPARE(asked, QByteArray("lyrics watch\n"));
+        QCOMPARE(connections, 1);
+        QVERIFY(lyrics.watching());
+        peer->write(R"({"title":"春日影","prev":"一","line":"二","next":"三"})" "\n");
+        QTRY_COMPARE(lyrics.lines().line, QStringLiteral("二"));
+        QCOMPARE(lyrics.lines().prev, QStringLiteral("一"));
+        peer->write(R"({"title":"春日影","prev":"一","line":"二","next":"三"})" "\n"); // same line again: no event
+        QTest::qWait(50);
+        QCOMPARE(spy.count(), 2);
+        peer->disconnectFromServer(); // Studio quit
+        QTRY_VERIFY(!lyrics.watching());
+        QVERIFY(lyrics.lines().empty());
+        QCOMPARE(spy.count(), 3);
+    }
+
+    // a Studio from before lyrics watch hangs up without a word: not asked again until a new Studio appears
+    void olderStudioIsAskedOnce() {
+        QLocalServer studio;
+        const QString name = QStringLiteral("island-tst-oldstudio-%1").arg(QCoreApplication::applicationPid());
+        QLocalServer::removeServer(name);
+        QVERIFY(studio.listen(name));
+        int connections = 0;
+        connect(&studio, &QLocalServer::newConnection, &studio, [&] {
+            QLocalSocket *c = studio.nextPendingConnection();
+            ++connections;
+            connect(c, &QLocalSocket::readyRead, c, [c] {
+                c->readAll();
+                c->disconnectFromServer();
+            });
+        });
+        StudioLyrics lyrics(name);
+        lyrics.watch();
+        QTRY_COMPARE(connections, 1);
+        QTRY_VERIFY(!lyrics.watching());
+        lyrics.watch();
+        QTest::qWait(50);
+        QCOMPARE(connections, 1);
+        lyrics.forget();
+        lyrics.watch();
+        QTRY_COMPARE(connections, 2);
+
+        // nobody listening yet (Studio's socket comes up after its bus name): a later watch() tries again
+        StudioLyrics early(name + QStringLiteral("-later"));
+        early.watch();
+        QTRY_VERIFY(!early.watching());
+        QLocalServer late;
+        QLocalServer::removeServer(name + QStringLiteral("-later"));
+        QVERIFY(late.listen(name + QStringLiteral("-later")));
+        early.watch();
+        QTRY_VERIFY(late.hasPendingConnections());
     }
 };
 
