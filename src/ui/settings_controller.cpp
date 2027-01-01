@@ -67,7 +67,7 @@ QVariantList providerCatalog() {
             provider("notify", "通知", "按应用的未读通知与验证码"),
             provider("shelf", "置物架", "拖到岛上的文件"),
             provider("clip", "剪贴板", "Klipper 的历史与固定"),
-            provider("aiquota", "AI 额度", "Claude Code, Codex 与 DeepSeek 的额度"),
+            provider("aiquota", "AI 额度", "Claude Code, Codex, DeepSeek, 喜鹊与 CC Switch 的额度"),
             provider("osd", "系统提示", "音量, 亮度, 大小写, 输入法, 电源与蓝牙")};
 }
 

@@ -1,0 +1,1 @@
+{"env":{"ANTHROPIC_BASE_URL":"https://relay.example.com/claude","ANTHROPIC_AUTH_TOKEN":"sk-test-claude"},"statusLine":{"type":"command","command":"x"}}

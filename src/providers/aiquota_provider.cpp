@@ -6,6 +6,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonArray>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -22,6 +24,8 @@ constexpr qint64 kTailBytes = 256 * 1024;  // token_count events come every turn
 constexpr int kCodexFiles = 8;
 constexpr int kDebounceMs = 1500;
 constexpr qint64 kFetchGapMs = 60000;
+constexpr int kBackgroundMs = 10 * 60 * 1000; // local sources in the background: at most every 10 min
+constexpr qint64 kCap = 4 << 20;
 
 QByteArray readHead(const QString &path, qint64 max) {
     QFile f(path);
@@ -57,6 +61,13 @@ AiQuotaProvider::AiQuotaProvider(const Config &cfg, QObject *parent) : Provider(
         m_deepseek.note = QStringLiteral("展开时查询余额");
     }
 
+    m_local = cfg.boolean(id(), QStringLiteral("local"), true);
+    m_magpieDir = expandPath(cfg.string(id(), QStringLiteral("magpie_dir"), QStringLiteral("~/.config/magpie")));
+    m_ccSwitchDb = expandPath(cfg.string(id(), QStringLiteral("ccswitch_db"), QStringLiteral("~/.cc-switch/cc-switch.db")));
+    m_background.setInterval(kBackgroundMs);
+    m_background.setTimerType(Qt::VeryCoarseTimer);
+    connect(&m_background, &QTimer::timeout, this, &AiQuotaProvider::refreshLocal);
+
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(kDebounceMs);
     connect(&m_debounce, &QTimer::timeout, this, &AiQuotaProvider::reload);
@@ -71,6 +82,196 @@ AiQuotaProvider::AiQuotaProvider(const Config &cfg, QObject *parent) : Provider(
     m_clock.setTimerType(Qt::VeryCoarseTimer);
     connect(&m_clock, &QTimer::timeout, this, &AiQuotaProvider::reload);
     reload();
+    if (m_local) {
+        refreshLocal();
+        m_background.start();
+    }
+}
+
+void AiQuotaProvider::readRoutes() {
+    QList<AiRoute> all = readCcSwitch(m_ccSwitchDb);
+    const auto claude = claudeRoute(readHead(m_claudeDir + QStringLiteral("/settings.json"), kCap));
+    const auto codex = codexRoute(readHead(m_codexDir + QStringLiteral("/config.toml"), kCap),
+                                  readHead(m_codexDir + QStringLiteral("/auth.json"), kCap));
+    // the live settings decide where the CLI goes now: CC Switch's current provider may have been switched away
+    m_claudeRouted = claude.has_value();
+    m_codexRouted = codex.has_value();
+    if (claude)
+        all << *claude;
+    if (codex)
+        all << *codex;
+    const QUrl magpie = magpieGateway(readHead(m_magpieDir + QStringLiteral("/gateway.json"), kCap));
+    QList<AiRoute> keep;
+    for (const auto &r : std::as_const(all)) {
+        if (r.isLoopback() && (r.base.port() == magpie.port() || (magpie.isEmpty() && r.base.port() == 3425)))
+            continue; // magpie: its accounts are its own source
+        bool dup = false;
+        for (auto &k : keep)
+            if (k.host() == r.host() && k.key == r.key) {
+                dup = true;
+                if (r.origin == QLatin1String("CC Switch")) // CC Switch has the name its owner gave it
+                    k = r;
+            }
+        if (!dup)
+            keep << r;
+    }
+    if (!(keep == m_routes)) {
+        m_routes = keep;
+        m_relays = QList<QuotaSource>(m_routes.size());
+    }
+}
+
+void AiQuotaProvider::refreshLocal() {
+    if (!m_local)
+        return;
+    m_lastLocal = nowMs();
+    readRoutes();
+    fetchMagpie();
+    for (int i = 0; i < m_routes.size(); ++i)
+        fetchRelay(i, 0);
+    emit cardsChanged();
+}
+
+void AiQuotaProvider::setLocal(QList<QuotaSource> magpie) {
+    if (magpie == m_magpie)
+        return;
+    m_magpie = std::move(magpie);
+    emit cardsChanged();
+}
+
+void AiQuotaProvider::fetchMagpie() {
+    const QString iconsDir = m_magpieDir + QStringLiteral("/icons");
+    const QString cache = m_magpieDir + QStringLiteral("/quotas.json");
+    const QUrl gw = magpieGateway(readHead(m_magpieDir + QStringLiteral("/gateway.json"), kCap));
+    const auto fromCache = [this, cache, iconsDir] {
+        setLocal(QFileInfo(cache).isFile() ? parseMagpieQuotas(readHead(cache, 64 << 20), iconsDir, nowMs())
+                                           : QList<QuotaSource>());
+    };
+    if (gw.isEmpty()) {
+        fromCache();
+        return;
+    }
+    if (!m_localNam)
+        m_localNam = makeLocalNam(this);
+    QUrl url = gw;
+    url.setPath(QStringLiteral("/v1/magpie/quotas"));
+    QNetworkRequest req(url);
+    req.setRawHeader("Accept", "application/json");
+    req.setTransferTimeout(5000);
+    QNetworkReply *reply = m_localNam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, iconsDir, fromCache] {
+        reply->deleteLater();
+        const QByteArray body = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
+        const QJsonDocument doc = QJsonDocument::fromJson(body);
+        if (doc.isObject() && doc.object().value(QLatin1String("data")).isArray())
+            setLocal(parseMagpieQuotas(body, iconsDir, nowMs()));
+        else
+            fromCache(); // magpie is not running (or an old one without the endpoint): its last cache, marked
+    });
+}
+
+void AiQuotaProvider::fetchRelay(int index, int step) {
+    if (index < 0 || index >= m_routes.size())
+        return;
+    const AiRoute route = m_routes.at(index);
+    QuotaSource base;
+    base.id = QStringLiteral("relay:%1:%2").arg(route.app, route.host());
+    base.name = route.name;
+    base.origin = route.origin;
+    base.account = route.host();
+    if (route.key.isEmpty()) {
+        base.status = QStringLiteral("没有配置密钥, 查不了额度");
+        m_relays[index] = base;
+        return;
+    }
+    if (!m_relayNam)
+        m_relayNam = new QNetworkAccessManager(this); // a remote host: the desktop proxy applies
+    if (!m_localNam)
+        m_localNam = makeLocalNam(this);
+    QNetworkAccessManager *nam = route.isLoopback() ? m_localNam : m_relayNam; // a local gateway: never via a proxy
+    const QUrl root = relayRoot(route.base);
+    const auto get = [nam, route, root](const QString &path) {
+        QUrl u = root;
+        u.setPath(path);
+        QNetworkRequest req(u);
+        req.setRawHeader("Authorization", "Bearer " + route.key.toUtf8());
+        req.setRawHeader("Accept", "application/json");
+        req.setTransferTimeout(8000);
+        return nam->get(req);
+    };
+    const auto fail = [this, index, base](QNetworkReply *r) {
+        QuotaSource s = base;
+        const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        // the key never reaches a log or a card: only the status
+        s.status = status > 0 ? QStringLiteral("中转站无法访问 (HTTP %1)").arg(status) : QStringLiteral("中转站无法访问 (网络)");
+        if (status == 404)
+            s.status = QStringLiteral("这个中转站没有公开额度接口");
+        s.note = s.status;
+        // keep the last numbers this run had, marked
+        if (index < m_relays.size() && m_relays[index].hasData()) {
+            s.windows = m_relays[index].windows;
+            s.balance = m_relays[index].balance;
+            s.updatedAt = m_relays[index].updatedAt;
+        }
+        if (index < m_relays.size())
+            m_relays[index] = s;
+        emit cardsChanged();
+    };
+    if (step == 0) {
+        QNetworkReply *r = get(QStringLiteral("/api/usage/token"));
+        connect(r, &QNetworkReply::finished, this, [this, r, index, base, fail] {
+            r->deleteLater();
+            if (index >= m_relays.size())
+                return;
+            const auto parsed = r->error() == QNetworkReply::NoError ? parseNewApiTokenUsage(r->readAll()) : std::nullopt;
+            if (parsed) {
+                QuotaSource s = *parsed;
+                s.id = base.id;
+                s.name = base.name;
+                s.origin = base.origin;
+                s.account = base.account;
+                s.updatedAt = nowMs();
+                m_relays[index] = s;
+                emit cardsChanged();
+                return;
+            }
+            const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (status >= 500 || (r->error() != QNetworkReply::NoError && status == 0))
+                fail(r); // the relay itself is down: no second try
+            else
+                fetchRelay(index, 1); // not a new-api: the OpenAI-style billing endpoints
+        });
+        return;
+    }
+    QNetworkReply *sub = get(QStringLiteral("/v1/dashboard/billing/subscription"));
+    connect(sub, &QNetworkReply::finished, this, [this, sub, index, base, fail, get] {
+        sub->deleteLater();
+        if (index >= m_relays.size())
+            return;
+        if (sub->error() != QNetworkReply::NoError) {
+            fail(sub);
+            return;
+        }
+        const QByteArray subBody = sub->readAll();
+        QNetworkReply *use = get(QStringLiteral("/v1/dashboard/billing/usage"));
+        connect(use, &QNetworkReply::finished, this, [this, use, index, base, subBody] {
+            use->deleteLater();
+            if (index >= m_relays.size())
+                return;
+            const auto parsed = parseBillingUsage(subBody, use->error() == QNetworkReply::NoError ? use->readAll() : QByteArray());
+            QuotaSource s = parsed ? *parsed : base;
+            s.id = base.id;
+            s.name = base.name;
+            s.origin = base.origin;
+            s.account = base.account;
+            if (parsed)
+                s.updatedAt = nowMs();
+            else
+                s.status = s.note = QStringLiteral("这个中转站没有公开额度接口");
+            m_relays[index] = s;
+            emit cardsChanged();
+        });
+    });
 }
 
 QuotaSource AiQuotaProvider::readClaude() {
@@ -224,6 +425,8 @@ void AiQuotaProvider::armClock() {
 }
 
 void AiQuotaProvider::setExpanded(bool expanded) {
+    if (expanded && m_local && nowMs() - m_lastLocal >= kFetchGapMs)
+        refreshLocal();
     if (expanded && !m_deepseekKeyFile.isEmpty() && !m_reply && nowMs() - m_lastFetch >= kFetchGapMs)
         fetchBalance();
 }
@@ -262,9 +465,18 @@ void AiQuotaProvider::fetchBalance() {
 
 QList<QuotaSource> AiQuotaProvider::sources() const {
     QList<QuotaSource> out;
-    for (const auto *s : {&m_claude, &m_codex, &m_deepseek})
-        if (!s->id.isEmpty())
-            out.append(*s);
+    // an official record with no numbers is not shown when that CLI goes through magpie or a relay: its quota is
+    // the local source's
+    if (!m_claude.id.isEmpty() && (m_claude.hasData() || !m_claudeRouted))
+        out.append(m_claude);
+    if (!m_codex.id.isEmpty() && (m_codex.hasData() || !m_codexRouted))
+        out.append(m_codex);
+    if (!m_deepseek.id.isEmpty())
+        out.append(m_deepseek);
+    out += m_magpie;
+    for (const auto &r : m_relays)
+        if (!r.id.isEmpty())
+            out.append(r);
     return out;
 }
 
@@ -299,8 +511,13 @@ QList<Card> AiQuotaProvider::cards() const {
         c.value = QStringLiteral("%1已用尽").arg(who);
     else if (used >= 0)
         c.value = QStringLiteral("%1剩 %2%").arg(who).arg(100 - qRound(used * 100));
-    else if (!m_deepseek.balance.isEmpty())
-        c.value = QStringLiteral("DeepSeek %1").arg(m_deepseek.balance);
+    else {
+        for (const auto &s : list)
+            if (!s.balance.isEmpty()) {
+                c.value = QStringLiteral("%1 %2").arg(s.name, s.balance);
+                break;
+            }
+    }
     c.urgency = quotaAlert(list, nowMs(), m_alertPct, m_soonMin) ? 1 : 0;
     c.active = c.urgency > 0;
     return {c};

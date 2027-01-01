@@ -3,6 +3,10 @@
 // Codex: the newest rollout jsonl under ~/.codex/sessions (token_count rate_limits). Both read from files only,
 // woken by QFileSystemWatcher; idle has no periodic timer, only one single-shot at the next reset.
 // DeepSeek: GET /user/balance with a key read from a configured file, once per expand (at most every 60 s).
+// Local sources (aiquota_local.h): magpie's accounts (its loopback gateway, else its cache file), the current CC Switch
+// provider and the relays Claude Code / Codex are pointed at, each its own source with its logo. Asked on expand (at
+// most every 60 s) and every 10 min in the background; an official Claude / Codex record with no numbers is dropped
+// when that CLI goes through magpie or a relay.
 #pragma once
 
 #include <QFileSystemWatcher>
@@ -13,6 +17,7 @@
 
 #include "../core/config.h"
 #include "../core/provider.h"
+#include "aiquota_local.h"
 #include "aiquota_parse.h"
 
 class QNetworkReply;
@@ -34,6 +39,9 @@ public:
     QStringList watchedPaths() const;
     // re-read every file now (the watcher's debounce calls it)
     void reload();
+    // re-read the local routes and ask magpie and the relays now (expand, the 10 min timer, tests)
+    void refreshLocal();
+    QList<AiRoute> routes() const { return m_routes; }
 
 private:
     struct CodexFile {
@@ -46,6 +54,10 @@ private:
     void rewatch(const QStringList &paths);
     void armClock();
     void fetchBalance();
+    void readRoutes();
+    void fetchMagpie();
+    void fetchRelay(int index, int step);
+    void setLocal(QList<QuotaSource> magpie);
 
     QStringList m_claudeFiles;
     QString m_claudeDir;
@@ -66,6 +78,19 @@ private:
     QNetworkAccessManager *m_nam = nullptr;
     QPointer<QNetworkReply> m_reply;
     qint64 m_lastFetch = 0;
+
+    bool m_local = true;
+    QString m_magpieDir;
+    QString m_ccSwitchDb;
+    QTimer m_background;
+    qint64 m_lastLocal = 0;
+    QList<AiRoute> m_routes;          // the non-loopback relays, one per host + key
+    bool m_claudeRouted = false;      // Claude Code goes through magpie or a relay
+    bool m_codexRouted = false;
+    QList<QuotaSource> m_magpie;
+    QList<QuotaSource> m_relays;      // parallel to m_routes
+    QNetworkAccessManager *m_localNam = nullptr;
+    QNetworkAccessManager *m_relayNam = nullptr;
 };
 
 } // namespace island

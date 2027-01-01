@@ -32,7 +32,14 @@ struct QuotaSource {
     QString balance;   // API balance (DeepSeek): "¥110.00"
     QString note;      // why there are no numbers, or what they mean
     qint64 updatedAt = 0; // ms: when the tool wrote the record
-    bool alert = false;   // balance unusable (DeepSeek is_available false)
+    bool alert = false;   // balance unusable (DeepSeek is_available false), account refused (magpie)
+    // where a local source came from (aiquota_local.h): 喜鹊 / CC Switch / Claude Code 设置 / Codex 设置, empty for
+    // the official records
+    QString origin;
+    QString account; // the account, masked ("hx…6@gmail.com")
+    QString brand;   // a bundled logo key (assets/ai-icons/<brand>.png), empty when none fits
+    QString icon;    // a logo QML can load (file:// of magpie's icon, image://appicon/magpie), empty when none
+    QString status;  // why the numbers may be old or missing: "中转站无法访问 (HTTP 502)", "喜鹊未运行 · 缓存"
 
     bool operator==(const QuotaSource &) const = default;
     bool hasData() const { return !windows.isEmpty() || !balance.isEmpty(); }

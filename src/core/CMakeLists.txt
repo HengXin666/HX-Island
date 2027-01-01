@@ -28,6 +28,7 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/clip_parse.h ${ISLAND_PROVIDERS_DIR}/clip_parse.cpp
     ${ISLAND_PROVIDERS_DIR}/clip_provider.h ${ISLAND_PROVIDERS_DIR}/clip_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/aiquota_parse.h ${ISLAND_PROVIDERS_DIR}/aiquota_parse.cpp
+    ${ISLAND_PROVIDERS_DIR}/aiquota_local.h ${ISLAND_PROVIDERS_DIR}/aiquota_local.cpp
     ${ISLAND_PROVIDERS_DIR}/aiquota_provider.h ${ISLAND_PROVIDERS_DIR}/aiquota_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
@@ -63,6 +64,10 @@ target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::Gui Qt6::DBus Qt6::Networ
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DBUS1 REQUIRED IMPORTED_TARGET dbus-1)
 target_link_libraries(islandcore PRIVATE PkgConfig::DBUS1)
+# CC Switch keeps its providers in sqlite: aiquota_local.cpp opens it read only with the C library (no QtSql, whose
+# AppImage deployment drags in every SQL driver)
+pkg_check_modules(SQLITE3 REQUIRED IMPORTED_TARGET sqlite3)
+target_link_libraries(islandcore PRIVATE PkgConfig::SQLITE3)
 target_compile_definitions(islandcore PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(islandcore PRIVATE -Wall -Wextra)

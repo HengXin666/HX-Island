@@ -137,7 +137,7 @@ Item {
         for (const c of quotaCards)
             for (const it of (c.items || []))
                 if (it && it.windows && it.windows.length)
-                    out.push({ provider: String(it.provider || it.id || "").toLowerCase(),
+                    out.push({ provider: String(it.provider || it.id || "").toLowerCase(), icon: it.icon || "",
                                remaining: it.windows.map(w => Math.max(0, Math.min(100, (1 - (w.used || 0)) * 100))) })
         return out
     }

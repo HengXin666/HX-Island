@@ -49,7 +49,7 @@ jobs:
             libgl1-mesa-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev wayland-protocols \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
             libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
-            libpipewire-0.3-dev libdbus-1-dev
+            libpipewire-0.3-dev libdbus-1-dev libsqlite3-dev
 
       - uses: jurplel/install-qt-action@v4
         with:
