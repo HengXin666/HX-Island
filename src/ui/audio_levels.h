@@ -18,6 +18,7 @@
 #include <array>
 #include <memory>
 
+#include "ui/ambient_fx.h"
 #include "ui/audio_route.h"
 
 namespace island {
@@ -30,6 +31,11 @@ class AudioLevels : public QObject {
     Q_PROPERTY(qreal level READ level NOTIFY frameChanged)
     Q_PROPERTY(qreal bass READ bass NOTIFY frameChanged)
     Q_PROPERTY(QList<qreal> glow READ glow NOTIFY frameChanged)
+    // the ambient light (AmbientLight.qml): kFineBands log bands 40 Hz .. 16 kHz, a count of bass beats so far, and
+    // whether a capture stream exists at all (none while nothing asks: paused, hidden, effect off)
+    Q_PROPERTY(QList<qreal> fine READ fine NOTIFY frameChanged)
+    Q_PROPERTY(int beats READ beats NOTIFY beat)
+    Q_PROPERTY(bool capturing READ capturing NOTIFY capturingChanged)
 public:
     explicit AudioLevels(QObject *parent = nullptr);
     ~AudioLevels() override;
@@ -40,6 +46,10 @@ public:
     qreal level() const { return m_level; }
     qreal bass() const { return m_bass; }
     QList<qreal> glow() const { return m_glow; }
+    QList<qreal> fine() const { return m_fine; }
+    int beats() const { return m_beats; }
+    bool capturing() const { return m_stream != nullptr; }
+    int viewers() const { return int(m_viewers.size()); }
 
     // a viewer (the bars of a playing song on screen) wants levels, or no longer does. source: the song's card id;
     // for "mpris/<name>" the stream listens to the output that player plays to, else to the default output
@@ -54,6 +64,8 @@ signals:
     void audibleChanged();
     void bandsChanged();
     void frameChanged();
+    void beat();
+    void capturingChanged();
 
 private:
     friend struct Stream;
@@ -65,6 +77,7 @@ private:
     void deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light, bool audible);
     void setFrame(qreal level, qreal bass, const std::array<float, 3> &light);
     void failed();
+    void deliverFine(const QList<qreal> &fine, bool hit);
 
     QHash<QObject *, QString> m_viewers; // viewer -> its song's card id
     PlayerHint m_player;
@@ -76,6 +89,8 @@ private:
     qreal m_level = 0;
     qreal m_bass = 0;
     QList<qreal> m_glow;
+    QList<qreal> m_fine;
+    int m_beats = 0;
     bool m_still = false;
     qint64 m_startedAt = 0;
     int m_frames = 0;

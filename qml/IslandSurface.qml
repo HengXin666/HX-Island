@@ -339,10 +339,55 @@ Item {
                 : shown === "expanded" && expandedLoader.item ? expandedLoader.item.card : null
         return c && Island.template(c) === "media" && !Island.video(c) && c.active ? c : null
     }
+    // 音乐 > 氛围光 (music.ambient.*, live from the settings window): "glow" is the three-colour halo below; the
+    // other styles are AmbientLight around the outline, or AmbientEdges on the screen's edges / bottom
+    property QtObject prefs: null
+    function pref(key, fallback) {
+        if (!prefs)
+            return fallback
+        void prefs.revision
+        const v = prefs.value(key)
+        return v === undefined || v === null ? fallback : v
+    }
+    readonly property bool ambientOn: pref("music.ambient.enabled", true)
+    readonly property string ambientPlace: pref("music.ambient.placement", "island")
+    readonly property string ambientStyle: pref("music.ambient.style", "glow")
+    readonly property real ambientIntensity: pref("music.ambient.intensity", 0.7)
+    readonly property string ambientScreen: Screen.name // the edge strips go on this island's screen
+    readonly property size ambientScreenSize: Qt.size(Screen.width, Screen.height)
+    readonly property var ambientColors: {
+        const src = pref("music.ambient.color", "art")
+        if (src === "custom")
+            return [pref("music.ambient.custom_color", "#8b6cff"), pref("music.ambient.custom_color", "#8b6cff"), pref("music.ambient.custom_color", "#8b6cff")]
+        const art = src === "art" && glowCard && root.palette ? root.palette.colors(glowCard.icon || "") : []
+        const accent = Theme.brand.toString()
+        return art.length >= 3 ? art : [accent, Qt.lighter(accent, 1.3).toString(), Qt.darker(accent, 1.2).toString()]
+    }
+    AmbientLight {
+        z: -2
+        anchors.fill: parent
+        on: root.ambientOn && root.ambientPlace === "island" && root.ambientStyle !== "glow"
+        card: on ? root.glowCard : null
+        audio: root.audio
+        style: root.ambientStyle
+        intensity: root.ambientIntensity
+        colors: root.ambientColors
+        track: "island"
+        islandBox: Qt.rect(shell.x, shell.y, shell.width, shell.height)
+        progress: outline.progress
+        pill: root.capsule
+        reach: Math.max(4, Math.min(15, root.height - shell.y - shell.height - 1)) // daozai message_light.rs REACH
+    }
+    // loaded only when wanted: its strips are layer-shell windows (HxIsland.Ambient, registered by the app)
+    Loader {
+        active: root.ambientOn && (root.ambientPlace === "edges" || root.ambientPlace === "bottom")
+        source: "AmbientEdges.qml"
+        onLoaded: item.host = root
+    }
     AmbientGlow {
         z: -2
         shape: shell
-        card: root.glowCard
+        card: root.ambientOn && root.ambientPlace === "island" && root.ambientStyle === "glow" ? root.glowCard : null
         audio: root.audio
         palette: root.palette
         roomX: (root.width - shell.width) / 2
