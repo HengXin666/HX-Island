@@ -164,7 +164,21 @@
 
 文件不存在或读不懂就全用默认值; 每个 provider 节里写了的键覆盖默认值. 岛监视这个文件 (`ConfigWatcher`: 文件和它的目录, 最后一次变化后 200 ms, 内容真的变了且能解析才算): 开关变了的 provider 停掉或启动, 节里有键变了的 provider 用新配置重建, 其他的照常跑, `order` / `compact` / `general` 就地更新.
 
-设置窗口 (`src/ui/settings_controller.cpp`, `qml/settings/`) 每改一个控件就写一次: 重新读文件, 只改那个键, 整个文件用 QSaveFile 原子替换 (0600), 它不认识的键和手写的键都保留. 它写的键: `general.hover_switch` (展开后在页面图标上停约 200 ms 切页, 默认关), `pages.order` (页 id 的数组, 没列的排在后面) / `pages.enabled` (`{页 id: bool}`, 没写 = 开; 岛侧应用见 t1), `providers.<id>.enabled`, `providers.weather.city` + `lat` + `lon` (城市搜索选中的), `ip_locate`, `units`, `pill`, `providers.aiquota.deepseek_key_file` / `deepseek_url` / `alert_pct` / `soon_min` / `codex_dir` / `claude_dir`. 打开它: 托盘页的「设置…」, 卡片动作 `settings:<分区>`, `hx-island --settings [分区]`; 岛在运行时第二个进程调会话总线上岛自己的 `org.hx.Island1` `/org/hx/Island1/Settings` `org.hx.Island1.Settings.Open(s 分区)` 后退出 (调用失败也不起第二个岛), 窗口只有一个, 关掉就销毁. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
+设置窗口 (`src/ui/settings_controller.cpp`, `qml/settings/`) 每改一个控件就写一次: 重新读文件, 只改那个键, 整个文件用 QSaveFile 原子替换 (0600), 它不认识的键和手写的键都保留. 它写的键: `general.hover_switch` (展开后在页面图标上停约 200 ms 切页, 默认关), `pages.order` (页 key 的数组, 即 island.js `daozaiPages` 的 key; 岛的页序按它排, 没列的和不认识的 key 按岛仔默认顺序排在后面, 空或没写 = 岛仔默认顺序) / `pages.enabled` (`{页 key: bool}`, 没写 = 岛仔默认开关), 两者都实时生效, `providers.<id>.enabled`, `providers.weather.city` + `lat` + `lon` (城市搜索选中的), `ip_locate`, `units`, `pill`, `providers.aiquota.deepseek_key_file` / `deepseek_url` / `alert_pct` / `soon_min` / `codex_dir` / `claude_dir`. 打开它: 托盘页的「设置…」, 卡片动作 `settings:<分区>`, `hx-island --settings [分区]`; 岛在运行时第二个进程调会话总线上岛自己的 `org.hx.Island1` `/org/hx/Island1/Settings` `org.hx.Island1.Settings.Open(s 分区)` 后退出 (调用失败也不起第二个岛), 窗口只有一个, 关掉就销毁. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
+
+岛仔 1:1 设置窗口 (#74) 另写这些键, 一次写多个用 `SettingsController::setValues` (一次原子写, null 删键). 目前岛只读 `general.hover_switch`, `pages.order`, `pages.enabled` 和 `providers.*`; 下面其余的键先存着, 岛侧还没读 (窗口里照样显示存下的值):
+
+| 分区 | 键 |
+| --- | --- |
+| 通用 | `general.autostart` `language` `settings_theme` (system / light / dark, 设置窗口自己的主题) `expand` `expand_speed` `hide_fullscreen` `game_guard` `auto_avoid` `avoid_browsers` `render_compat` `wide_strip` `timezone` `period` `show_clock` `show_seconds` `show_battery` `show_weather` `show_quota` `show_wireless` `show_performance` `resident_date` `resident_order` (常驻项 key 的数组, null = 默认) |
+| 外观 / 位置 | `appearance.shape` `size` `minimal`; `position.display` `offset` `panel_mode` `panel_fit` |
+| 页面管理 | `pages.order` `pages.enabled` `pages.hidden` (关闭并隐藏的页 key) |
+| 音乐 | `music.island_lyrics` `expanded_lyrics` `lyrics_offset` `browser_media` |
+| 专注 / 健康 | `providers.agenda.focus_work_min` `focus_break_min` `water_*`; `health.sit_enabled` `sit_min` `nap_quiet` `nap_from` `nap_to` |
+| 待办 / 日程 | `tasks.caldav_sync` `caldav_auto`; `calendar.auto_sync`; `providers.agenda.ics` `caldav_url` `meeting_lead_min` |
+| 通知 / 邮箱 | `notify.enabled` `system` `show_body` `sound` `glow` `linger_s` `apps.<wechat / wecom / dingtalk / feishu>`; `mail.code_popup` `codes_only` `sync_actions`; `providers.otp.enabled` `otp_hide_s` |
+| 天气 | `providers.weather.city` `lat` `lon` `ip_locate` `cities` (收藏的城市) |
+| 时光岛 / 性能 / 无线 | `time_island.shortcut`; `performance.page` `bar` `temperature`; `wireless.style` `pick` |
 
 `compact` 决定收起的岛显示什么, 按苹果灵动岛的优先级: 等你授权 > 正在录音 > 提醒正在响 > 正在播放 > 进行中的任务; 不在表里的模板 (proxy, stat: pxy 节点数, webx 在线/总数, hako, top) 只在展开里出现. 空闲 (没有正在发生的) 时岛不显示 (窗口侧 `[island] alwaysShowPill=true` 留一颗小黑丸). 想让某个统计也上收起的岛, 把它的模板加进 `compact` (要 urgency >= 1), 详见 contract.md
 
