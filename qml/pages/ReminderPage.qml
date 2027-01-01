@@ -17,14 +17,18 @@ Item {
     property var card
     property bool busy: false
     readonly property bool isTransient: true // "transient" is a reserved word in QML: the frame reads isTransient
-    readonly property var titleParts: meeting ? ["会议", "提醒"] : ["到点", "提醒"]
-    readonly property color accent: meeting ? "#0a84ff" : Theme.info
+    readonly property var titleParts: ["到点", "提醒"] // = island.js transientTitle, which the frame reads
+    readonly property color accent: meeting ? "#0a84ff" : "#3eacf8"
     readonly property var fallbackActions: [
         { id: "snooze", label: "10 分钟后", style: "plain" },
         { id: "silence", label: "静音", style: "plain" },
         { id: "done", label: "知道了", style: "primary" }
     ]
-    readonly property var actions: card && card.actions && card.actions.length ? card.actions : fallbackActions
+    // 静音 goes first, so it is the one that drops out when the capsules do not all fit (TransientActions)
+    readonly property var actions: {
+        const a = card && card.actions && card.actions.length ? card.actions : fallbackActions
+        return a.filter(x => x.id === "silence").concat(a.filter(x => x.id !== "silence"))
+    }
     // "会议 15:00" (agenda_provider.cpp): the start time, else not a meeting
     readonly property var startMatch: /^会议\s*(\d{1,2}):(\d{2})/.exec(card && card.value || "")
     readonly property bool meeting: !!startMatch
@@ -53,9 +57,10 @@ Item {
     readonly property string countdown: !meeting ? "" : minutesLeft > 90 ? Math.floor(minutesLeft / 60) + " 小时后"
                                       : minutesLeft > 0 ? minutesLeft + " 分钟后" : minutesLeft > -5 ? "正在开始" : "已开始"
     signal act(string actionId)
-    // 岛仔's meeting card is 360 x 136, its strip 334 x 44 (app.rs notice_size), at 520/419
-    implicitWidth: meeting ? 446 : 414
-    implicitHeight: meeting ? 169 : 55
+    // 岛仔's meeting card is 360 x 136, its strip 334 x 44 (app.rs notice_size), at 520/419; the meeting card asks
+    // for the frame's 440 x 110 content area and lays out to 169 high (reminder.png) when it is given that much
+    implicitWidth: meeting ? 440 : 414
+    implicitHeight: meeting ? 110 : 55
 
     TransientBar {
         visible: !root.meeting
@@ -69,19 +74,19 @@ Item {
         onTriggered: id => root.act(id)
     }
 
-    Item { // the meeting card; below 150 high (the pager's content area) the hairline goes and the rows close up
+    Item { // the meeting card; below 150 high (the frame's 110 content area) the rows close up
         id: meetingCard
         visible: root.meeting
         readonly property bool roomy: root.height >= 150
         anchors.fill: parent
         anchors.leftMargin: 20
         anchors.rightMargin: 20
-        anchors.topMargin: roomy ? 22 : 8
-        anchors.bottomMargin: roomy ? 16 : 8
+        anchors.topMargin: roomy ? 22 : 4
+        anchors.bottomMargin: roomy ? 16 : 2
 
         Rectangle { // the calendar tile
             id: tile
-            width: meetingCard.roomy ? 45 : 36
+            width: meetingCard.roomy ? 45 : 38
             height: width
             radius: width * 0.25
             color: root.accent
@@ -96,7 +101,7 @@ Item {
             y: meetingCard.roomy ? -6 : -4
             text: root.startText
             color: "#ffffff"
-            font.pixelSize: meetingCard.roomy ? 37 : 30
+            font.pixelSize: meetingCard.roomy ? 37 : 32
             font.weight: Font.Bold
             font.features: { "tnum": 1 }
             elide: Text.ElideRight
@@ -134,12 +139,12 @@ Item {
             elide: Text.ElideRight
             maximumLineCount: 1
         }
-        Rectangle {
-            visible: meetingCard.roomy
+        Rectangle { // the hairline over the bottom row
+            visible: meetingCard.height >= 90
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: bottomRow.top
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: meetingCard.roomy ? 12 : 6
             height: 1
             color: "#242424"
         }

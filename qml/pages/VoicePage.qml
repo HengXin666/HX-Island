@@ -11,7 +11,7 @@ Item {
     property var card
     property QtObject hub
     readonly property bool isTransient: true // "transient" is a reserved word in QML: the frame reads isTransient
-    readonly property var titleParts: ["语音", "听写"]
+    readonly property var titleParts: ["正在", "听写"] // = island.js transientTitle
     readonly property color accent: Theme.brand
     readonly property string words: card ? card.value || "" : ""
     implicitWidth: 414

@@ -22,7 +22,7 @@ Item {
     readonly property bool isTransient: true // "transient" is a reserved word in QML: the frame reads isTransient
     readonly property var titleParts: ["需要", "授权"]
     readonly property bool high: Island.highRisk(card)
-    readonly property color accent: high ? "#ff453a" : Theme.warning
+    readonly property color accent: high ? "#ff5a5a" : "#ffc43d" // = island.js transientTitle
     readonly property var input: card && card.input && card.input.prompt !== undefined ? card.input : null
     readonly property bool waiting: busy || (!!input && input.busy === true)
     readonly property var who: card && card.requester || ({})
@@ -47,8 +47,9 @@ Item {
     }
     onInputChanged: if (input && !waiting) field.forceActiveFocus()
     readonly property bool hasDetail: detailText !== "" || hasChain || !!input
-    readonly property int detailH: !hasDetail ? 0 : input ? 32 : chainOpen ? 60 : 20
-    implicitWidth: 446
+    readonly property int detailH: !hasDetail ? 0 : input ? 32 : chainOpen ? 46 : 20
+    // at most the frame's 440 x 110 content area: the strip, then one row (the command, the chain, the password)
+    implicitWidth: 440
     implicitHeight: 55 + (hasDetail ? detailH + 8 : 0)
 
     TransientBar {
