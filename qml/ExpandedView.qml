@@ -28,6 +28,7 @@ Item {
     property var pageKeys: Island.pageKeysDefault
     property int battery: -1
     property bool hoverSwitch: false
+    property var clockNow: null // shots: a fixed clock for the top bar
     property var focusCard: null     // non-null: focus mode
     property var transientCard: null // a live transient activity, shown over the page until flipped away
     property bool focusBusy: false   // the interrupt is leaving: actions are off
@@ -229,6 +230,7 @@ Item {
         battery: root.battery
         playing: root.playing
         hoverSwitch: root.hoverSwitch
+        fixedNow: root.clockNow
         contentY: root.contentY
         contentH: root.pageH
         dotsY: root.implicitHeight - (root.frameH - root.dotsY)

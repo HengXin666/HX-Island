@@ -44,6 +44,7 @@ Item {
                                     // approval leaves focus), which must not move the shape before it shrinks
     property bool closing: false    // collapsing: until the shape is back to pill size
     property bool introHint: false  // the first 2.5 s after start
+    property var clockNow: null     // shots: the open island's clock
     property string hintTime: "" // shots: the resident pill's clock ("" the live one)
     readonly property bool dropping: dropZone.over // files are being dragged over the island
 
@@ -411,6 +412,7 @@ Item {
                 pageId: root.forcedPage !== "" ? root.forcedPage : root.navId !== "" ? root.navId : root.pager.page
                 pageKeys: root.hub && root.hub.pages !== undefined ? root.hub.pages : []
                 battery: root.battery
+                clockNow: root.clockNow
                 hoverSwitch: !!root.hub && !!root.hub.pageHoverSwitch
                 transientCard: root.shown === "focus" ? null : root.transientCard
                 pinnedId: root.pager.pinned

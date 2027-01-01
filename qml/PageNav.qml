@@ -30,18 +30,20 @@ Item {
     signal settingsPressed()
 
     // the clock: read while open only, once a minute on the minute
-    property date now: new Date()
+    property var fixedNow: null // shots: the clock reads this instead
+    property date live: new Date()
+    readonly property date now: fixedNow ? fixedNow : live
     readonly property var weekdays: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
     Timer {
-        running: root.visible
+        running: root.visible && !root.fixedNow
         repeat: true
         interval: 60000 - Date.now() % 60000 + 50
         onTriggered: {
-            root.now = new Date()
+            root.live = new Date()
             interval = 60000 - Date.now() % 60000 + 50
         }
     }
-    onVisibleChanged: if (visible) now = new Date()
+    onVisibleChanged: if (visible) live = new Date()
 
     Row { // the page's name: first part white, second in the page's colour, 16 bold
         id: title
