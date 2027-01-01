@@ -59,9 +59,9 @@ QList<AiRoute> readCcSwitch(const QString &dbPath);
 std::optional<AiRoute> ccSwitchRoute(const QString &app, const QString &name, const QByteArray &settingsConfig);
 // ~/.claude/settings.json: env ANTHROPIC_BASE_URL (+ token)
 std::optional<AiRoute> claudeRoute(const QByteArray &settingsJson);
-// ~/.codex/config.toml: model_provider, then [model_providers.<it>] base_url; the key from env_key's variable or
-// auth.json OPENAI_API_KEY
-std::optional<AiRoute> codexRoute(const QByteArray &configToml, const QByteArray &authJson);
+// ~/.codex/config.toml: model_provider, then [model_providers.<it>] base_url; the key only from that provider's
+// env_key variable (never auth.json's official OPENAI_API_KEY; no key: 「未配置密钥」)
+std::optional<AiRoute> codexRoute(const QByteArray &configToml);
 
 // The relay's root for its management endpoints: scheme + host + port ("/v1", "/claude" ... dropped)
 QUrl relayRoot(const QUrl &base);

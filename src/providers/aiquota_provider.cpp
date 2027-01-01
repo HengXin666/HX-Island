@@ -11,6 +11,8 @@
 #include <QJsonArray>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPromise>
+#include <QThreadPool>
 
 #include "../core/http.h"
 
@@ -24,7 +26,6 @@ constexpr qint64 kTailBytes = 256 * 1024;  // token_count events come every turn
 constexpr int kCodexFiles = 8;
 constexpr int kDebounceMs = 1500;
 constexpr qint64 kFetchGapMs = 60000;
-constexpr int kBackgroundMs = 10 * 60 * 1000; // local sources in the background: at most every 10 min
 constexpr qint64 kCap = 4 << 20;
 
 QByteArray readHead(const QString &path, qint64 max) {
@@ -42,6 +43,20 @@ QByteArray readTail(const QString &path, qint64 size, qint64 max) {
 }
 
 QString parentOf(const QString &path) { return QFileInfo(path).absolutePath(); }
+
+// f() on the thread pool; the future's then(this, ...) brings the result back to the provider's thread (and is
+// dropped when the provider is gone). Disk and SQLite reads never run on the GUI thread
+template <typename T, typename F>
+QFuture<T> offThread(F f) {
+    auto promise = std::make_shared<QPromise<T>>();
+    QFuture<T> future = promise->future();
+    promise->start();
+    QThreadPool::globalInstance()->start([promise, f]() mutable {
+        promise->addResult(f());
+        promise->finish();
+    });
+    return future;
+}
 
 } // namespace
 
@@ -64,9 +79,6 @@ AiQuotaProvider::AiQuotaProvider(const Config &cfg, QObject *parent) : Provider(
     m_local = cfg.boolean(id(), QStringLiteral("local"), true);
     m_magpieDir = expandPath(cfg.string(id(), QStringLiteral("magpie_dir"), QStringLiteral("~/.config/magpie")));
     m_ccSwitchDb = expandPath(cfg.string(id(), QStringLiteral("ccswitch_db"), QStringLiteral("~/.cc-switch/cc-switch.db")));
-    m_background.setInterval(kBackgroundMs);
-    m_background.setTimerType(Qt::VeryCoarseTimer);
-    connect(&m_background, &QTimer::timeout, this, &AiQuotaProvider::refreshLocal);
 
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(kDebounceMs);
@@ -82,27 +94,33 @@ AiQuotaProvider::AiQuotaProvider(const Config &cfg, QObject *parent) : Provider(
     m_clock.setTimerType(Qt::VeryCoarseTimer);
     connect(&m_clock, &QTimer::timeout, this, &AiQuotaProvider::reload);
     reload();
-    if (m_local) {
-        refreshLocal();
-        m_background.start();
-    }
+    if (m_local)
+        refreshLocal(); // once at startup; then only when the island opens (no background timer: idle stays idle)
 }
 
-void AiQuotaProvider::readRoutes() {
-    QList<AiRoute> all = readCcSwitch(m_ccSwitchDb);
-    const auto claude = claudeRoute(readHead(m_claudeDir + QStringLiteral("/settings.json"), kCap));
-    const auto codex = codexRoute(readHead(m_codexDir + QStringLiteral("/config.toml"), kCap),
-                                  readHead(m_codexDir + QStringLiteral("/auth.json"), kCap));
+AiQuotaProvider::LocalScan AiQuotaProvider::scanLocal(const QString &ccSwitchDb, const QString &claudeDir,
+                                                     const QString &codexDir, const QString &magpieDir) {
+    LocalScan out;
+    out.routes = readCcSwitch(ccSwitchDb); // SQLite, up to its 200 ms busy wait: on the pool, never the GUI thread
+    const auto claude = claudeRoute(readHead(claudeDir + QStringLiteral("/settings.json"), kCap));
+    const auto codex = codexRoute(readHead(codexDir + QStringLiteral("/config.toml"), kCap));
     // the live settings decide where the CLI goes now: CC Switch's current provider may have been switched away
-    m_claudeRouted = claude.has_value();
-    m_codexRouted = codex.has_value();
+    out.claudeRouted = claude.has_value();
+    out.codexRouted = codex.has_value();
     if (claude)
-        all << *claude;
+        out.routes << *claude;
     if (codex)
-        all << *codex;
-    const QUrl magpie = magpieGateway(readHead(m_magpieDir + QStringLiteral("/gateway.json"), kCap));
+        out.routes << *codex;
+    out.magpie = magpieGateway(readHead(magpieDir + QStringLiteral("/gateway.json"), kCap));
+    return out;
+}
+
+void AiQuotaProvider::applyRoutes(const LocalScan &scan) {
+    m_claudeRouted = scan.claudeRouted;
+    m_codexRouted = scan.codexRouted;
+    const QUrl &magpie = scan.magpie;
     QList<AiRoute> keep;
-    for (const auto &r : std::as_const(all)) {
+    for (const auto &r : std::as_const(scan.routes)) {
         if (r.isLoopback() && (r.base.port() == magpie.port() || (magpie.isEmpty() && r.base.port() == 3425)))
             continue; // magpie: its accounts are its own source
         bool dup = false;
@@ -122,14 +140,20 @@ void AiQuotaProvider::readRoutes() {
 }
 
 void AiQuotaProvider::refreshLocal() {
-    if (!m_local)
+    if (!m_local || m_scanning)
         return;
     m_lastLocal = nowMs();
-    readRoutes();
-    fetchMagpie();
-    for (int i = 0; i < m_routes.size(); ++i)
-        fetchRelay(i, 0);
-    emit cardsChanged();
+    m_scanning = true;
+    const QString cc = m_ccSwitchDb, claudeDir = m_claudeDir, codexDir = m_codexDir, magpieDir = m_magpieDir;
+    offThread<LocalScan>([cc, claudeDir, codexDir, magpieDir] { return scanLocal(cc, claudeDir, codexDir, magpieDir); })
+        .then(this, [this](const LocalScan &scan) {
+            m_scanning = false;
+            applyRoutes(scan);
+            fetchMagpie(scan.magpie);
+            for (int i = 0; i < m_routes.size(); ++i)
+                fetchRelay(i, 0);
+            emit cardsChanged();
+        });
 }
 
 void AiQuotaProvider::setLocal(QList<QuotaSource> magpie) {
@@ -139,13 +163,16 @@ void AiQuotaProvider::setLocal(QList<QuotaSource> magpie) {
     emit cardsChanged();
 }
 
-void AiQuotaProvider::fetchMagpie() {
+void AiQuotaProvider::fetchMagpie(const QUrl &gw) {
     const QString iconsDir = m_magpieDir + QStringLiteral("/icons");
     const QString cache = m_magpieDir + QStringLiteral("/quotas.json");
-    const QUrl gw = magpieGateway(readHead(m_magpieDir + QStringLiteral("/gateway.json"), kCap));
     const auto fromCache = [this, cache, iconsDir] {
-        setLocal(QFileInfo(cache).isFile() ? parseMagpieQuotas(readHead(cache, 64 << 20), iconsDir, nowMs())
-                                           : QList<QuotaSource>());
+        // the cache can be tens of MB: read and parse it on the pool
+        const qint64 now = nowMs();
+        offThread<QList<QuotaSource>>([cache, iconsDir, now] {
+            return QFileInfo(cache).isFile() ? parseMagpieQuotas(readHead(cache, 64 << 20), iconsDir, now)
+                                             : QList<QuotaSource>();
+        }).then(this, [this](const QList<QuotaSource> &list) { setLocal(list); });
     };
     if (gw.isEmpty()) {
         fromCache();
@@ -180,7 +207,7 @@ void AiQuotaProvider::fetchRelay(int index, int step) {
     base.origin = route.origin;
     base.account = route.host();
     if (route.key.isEmpty()) {
-        base.status = QStringLiteral("没有配置密钥, 查不了额度");
+        base.status = QStringLiteral("未配置密钥");
         m_relays[index] = base;
         return;
     }
