@@ -305,14 +305,16 @@ function pageOfId(id, c) {
 
 // the stops of the ring: [{ key, id }] in page order; id is a card id, "tray", or "page:<key>" for a page with no
 // card. ids: the page ids in their (locked) order (PageFocus.order); current: the id shown, kept as the stop of a
-// merged page
-function pageRing(keys, ids, cardById, current) {
+// merged page; known: id -> page key as last seen, so a card that is away for a moment while the island is open
+// (re-sorting, or gone with its page shown as a stand-in) keeps its stop
+function pageRing(keys, ids, cardById, current, known) {
     const out = []
+    const keyOf = id => cardById[id] ? pageOfId(id, cardById[id]) : known && known[id] !== undefined ? known[id] : pageOfId(id, null)
     for (let k = 0; k < keys.length; ++k) {
         const key = keys[k]
         const mine = []
         for (let i = 0; i < ids.length; ++i)
-            if (pageOfId(ids[i], cardById[ids[i]] || null) === key)
+            if (keyOf(ids[i]) === key)
                 mine.push(ids[i])
         if (!mine.length)
             out.push({ key: key, id: "page:" + key })

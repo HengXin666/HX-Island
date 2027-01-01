@@ -52,11 +52,24 @@ Item {
     readonly property int dotsY: 163
 
     readonly property var keys: Island.pageKeys(pageKeys)
-    readonly property var ring: Island.pageRing(keys, pageIds, cardById, pageId)
+    // id -> page key as last seen while open: a card away for a moment keeps its stop (pageRing)
+    property var knownKeys: ({})
+    function learnKeys() {
+        const m = Object.assign({}, knownKeys)
+        for (const id of pageIds)
+            if (cardById[id])
+                m[id] = Island.pageOfId(id, cardById[id])
+        knownKeys = m
+    }
+    onCardByIdChanged: learnKeys()
+    onPageIdsChanged: learnKeys()
+    Component.onCompleted: learnKeys()
+    readonly property var ring: Island.pageRing(keys, pageIds, cardById, pageId, knownKeys)
     readonly property int index: {
         let i = ring.findIndex(e => e.id === pageId)
         if (i < 0) {
-            const key = pageId === "" ? "" : Island.pageOfId(pageId, cardById[pageId] || null)
+            const key = pageId === "" ? "" : cardById[pageId] ? Island.pageOfId(pageId, cardById[pageId])
+                      : knownKeys[pageId] !== undefined ? knownKeys[pageId] : Island.pageOfId(pageId, null)
             i = ring.findIndex(e => e.key === key)
         }
         return Math.max(0, i)
