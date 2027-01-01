@@ -30,6 +30,8 @@ class ProviderHub : public QAbstractListModel {
     Q_PROPERTY(QVariantList frontApps READ frontApps WRITE setFrontApps NOTIFY frontAppsChanged)
     // config.json general.hover_switch: hovering a page glyph in the expanded header switches to that page
     Q_PROPERTY(bool hoverSwitch READ hoverSwitch WRITE setHoverSwitch NOTIFY hoverSwitchChanged)
+    // config.json pages.enabled ({page key: bool}, settings 页面管理): a page set false leaves the island's ring
+    Q_PROPERTY(QVariantMap pagesEnabled READ pagesEnabled WRITE setPagesEnabled NOTIFY pagesEnabledChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -89,6 +91,8 @@ public:
     void setFrontApps(const QVariantList &apps);
     bool hoverSwitch() const { return m_hoverSwitch; }
     void setHoverSwitch(bool on);
+    QVariantMap pagesEnabled() const { return m_pagesEnabled; }
+    void setPagesEnabled(const QVariantMap &enabled);
 
     // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf).
     // An action "settings:<section>" goes to no provider: the hub emits settingsRequested(section)
@@ -109,6 +113,7 @@ signals:
     void fullscreenOutputsChanged();
     void frontAppsChanged();
     void hoverSwitchChanged();
+    void pagesEnabledChanged();
     void interrupt(const QVariantMap &card);
     // a card's action asked for the settings window at that section (the weather card's 去设置: "weather")
     void settingsRequested(const QString &section);
@@ -137,6 +142,7 @@ private:
     QStringList m_fullscreenOutputs;
     QVariantList m_frontApps;
     bool m_hoverSwitch = false;
+    QVariantMap m_pagesEnabled;
 };
 
 } // namespace island

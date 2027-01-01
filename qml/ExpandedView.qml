@@ -37,7 +37,7 @@ Item {
         const bySlot = {}, out = []
         for (const id of pageIds) {
             const s = slotFor(id)
-            if (s < 99 && !Island.pageOn(s))
+            if (s < 99 && !Island.pageOn(s, hub && hub.pagesEnabled ? hub.pagesEnabled : null))
                 continue
             if (s >= 98) { out.push({ id: id, s: s }); continue }
             const c = cardById[id] || null, prim = Island.primaryKind(s)

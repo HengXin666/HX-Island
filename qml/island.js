@@ -272,13 +272,17 @@ function slotOf(id, c) {
     }
     return daozaiIndex(c)
 }
-// 岛仔 pages that are on by default (visible_pages, daozai src/model.rs:575)
-function pageOn(i) {
-    return i >= 0 && i < daozaiPages.length && !daozaiPages[i].off
+// 岛仔 pages that are on: config.json pages.enabled ({key: bool}, settings 页面管理) over 岛仔's defaults
+// (visible_pages, daozai src/model.rs:575)
+function pageOn(i, enabled) {
+    if (i < 0 || i >= daozaiPages.length)
+        return false
+    const set = enabled ? enabled[daozaiPages[i].key] : undefined
+    return set === undefined ? !daozaiPages[i].off : !!set
 }
 // the pager input: every card ({id, rank, slot}) plus one card-less entry per default-on 岛仔 page with no card, so
 // each page shows (its empty state) in 岛仔's order even before anything feeds it
-function pagerEntries(cards, kinds, front) {
+function pagerEntries(cards, kinds, front, enabled) {
     const out = [], have = {}
     for (const c of cards) {
         if (template(c) === "osd")
@@ -288,7 +292,7 @@ function pagerEntries(cards, kinds, front) {
         out.push({ id: c.id, rank: liveRank(c, kinds, front), slot: s })
     }
     for (let i = 0; i < daozaiPages.length; ++i)
-        if (pageOn(i) && !have[i])
+        if (pageOn(i, enabled) && !have[i])
             out.push({ id: "dz:" + daozaiPages[i].key, rank: -1, slot: i })
     return out
 }

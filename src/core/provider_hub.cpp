@@ -110,6 +110,13 @@ void ProviderHub::setProviderOrder(Provider *p, int order) {
         rebuild();
 }
 
+void ProviderHub::setPagesEnabled(const QVariantMap &enabled) {
+    if (m_pagesEnabled == enabled)
+        return;
+    m_pagesEnabled = enabled;
+    emit pagesEnabledChanged();
+}
+
 void ProviderHub::setHoverSwitch(bool on) {
     if (m_hoverSwitch == on)
         return;
