@@ -28,6 +28,8 @@ struct DaozaiPage {
 
 // 岛仔's pages in its default order; the same table as qml/island.js daozaiPages (keep the two in step)
 const QList<DaozaiPage> &daozaiPages();
+// the owner's HX app a card comes from ("pxy", "idm", "tokei", "hako", "webx", "top"), "" for other cards
+QString hxAppOf(const QVariantMap &card);
 // the page a card feeds (island.js daozaiIndex), "" for cards 岛仔 has no page for (proxy, voice, approval, osd)
 QString pageOfCard(const QVariantMap &card);
 // does this card give its page something to show (the rules in docs/providers.md)

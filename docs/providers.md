@@ -77,7 +77,7 @@
 ## top
 
 - 只在展开时跑, 两次至少隔 10 s. CPU 取 `/proc/stat` 两次求差, 内存读 `/proc/meminfo`
-- 问题数只在有原生 `hx-top` 命令 (配置的 `top.command` 或 PATH) 时取: 跑 `--json problems --sample-ms 1000`, 它的 1 s 采样窗口就是 CPU 窗口. 不回退到 AppImage: 每次展开冷启动整个 AppImage 要几百 MB, 不值; 没有命令时窗口 500 ms, 卡片不显示问题数
+- 问题数: 跑 `hx-top --json problems --sample-ms 1000` (配置的 `top.command`, 否则 PATH 上的 `hx-top`, 否则最新的 `~/Apps/HX-Top*.AppImage`: 同一个二进制, `--json` 不要显示器), 它的 1 s 采样窗口就是 CPU 窗口; 用 AppImage 时两次至少隔 60 s (每次要挂载镜像). 都没有时窗口 500 ms, 卡片不显示问题数
 - 有问题 urgency 1; 打开最新的 HX-Top AppImage
 
 ## dbus
@@ -262,6 +262,15 @@ draws only items with data (no battery, no weather pill, no quota account, no de
 | 时光岛 time-island | a timeisland card (no provider yet: hidden) |
 | 系统性能 performance | a stat card (HX-Top and the other stat providers); off by default |
 | 无线设备 wireless | a wireless / bluetooth card with at least one device |
+| HX 应用 hx-apps | at least one of the owner's HX apps runs: a card from pxy, webx (not its reminders), hako, top, `dbus:hxidm`, `dbus:tokei` |
+
+HX 应用 takes 岛仔's 工作台 slot (OFFICE_PAGE 12, first in the default page order) and lists every running HX app as a
+工作台 card (`qml/pages/HxAppsPage.qml`): HX-Pxy node · latency, ↑/↓ and the 系统代理 switch; HX-IDM downloads with
+progress and speed (全部暂停); HX-Tokei today; HX-Hako last backup (现在备份); HX-webx services; HX-Top CPU, memory and
+problem count. Each app's cards feed this page (island.js `hxAppOf` / page_registry.cpp `hxAppOf`), so HX-IDM's
+progress card is no longer a 专注 page and its failure card no longer a 健康 reminder; HX-Top's card stays the
+系统性能 overview too. Rows use the app's own icon from the icon theme (hx-pxy, hx-idm, hx-tokei, hx-hako,
+com.hengxin666.HXTop), falling back to a glyph.
 
 The page a card feeds is `pageOfCard` (C++) / `daozaiIndex` (island.js): the card's own kind first, then its template
 or provider; the two tables must stay in step.

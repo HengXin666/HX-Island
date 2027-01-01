@@ -76,6 +76,8 @@ Item {
         }
         return null
     }
+    // HX 应用 (slot 12, 岛仔's 工作台): the owner's running HX apps with all their cards, whichever page each card feeds
+    readonly property var hxRows: shownSlot === 12 ? Island.hxAppRows(Object.keys(cardById).map(k => cardById[k])) : []
     readonly property var otpCard: shownSlot === 5 ? sideCard("otp") : null
     readonly property var clipCard: shownSlot === 3 ? sideCard("clip") : null
     readonly property var shelfCard: shownSlot === 3 ? sideCard("shelf") : null
@@ -446,7 +448,7 @@ Item {
             transform: Translate { id: shift }
             // 岛仔 pages by slot (also card-less: the page's own empty state); the pages other lanes add are loaded by file
             readonly property int slot: root.shownSlot
-            readonly property string named: !root.focusCard && [2, 4, 5, 9, 11].indexOf(slot) >= 0 ? Island.daozaiPages[slot].file : ""
+            readonly property string named: !root.focusCard && [2, 4, 5, 9, 11, 12].indexOf(slot) >= 0 ? Island.daozaiPages[slot].file : ""
             sourceComponent: named !== "" ? namedPage : root.kind === "tray" ? trayPage
                            : slot === 0 ? media : slot === 1 ? focusRun : slot === 3 ? shelf : slot === 6 ? quota
                            : slot === 7 ? agenda : slot === 8 ? weather : slot === 10 ? stat
@@ -545,6 +547,7 @@ Item {
                 if (item.card !== undefined) item.card = Qt.binding(() => content.slot === 5 && root.otpCard === root.card ? null : root.card)
                 if (item.otpCard !== undefined) item.otpCard = Qt.binding(() => root.otpCard)
                 if (item.hub !== undefined) item.hub = root.hub
+                if (item.cards !== undefined) item.cards = Qt.binding(() => root.hxRows) // HX 应用: every running HX app
             }
             onStatusChanged: if (status === Loader.Error) console.warn("[page] missing", content.named)
             property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
