@@ -28,6 +28,11 @@ struct NotifySettings {
     int bannerMs = 6'000;     // providers.notify.banner_s: how long when the app leaves it to the server
     bool takeover = false;    // providers.notify.takeover (接管系统通知): own the server name when it is free
     bool dnd = false;         // providers.notify.dnd: only critical ones drop down
+    // providers.notify.banner "auto" (the default): banners only while the island is the notification server
+    // (takeover on and the name was free). Mirroring Plasma, which pops every notification itself, a banner would
+    // show each one twice; those go to the 消息 page only. true / false in config force it on / off.
+    bool bannerAuto = false;
+    bool showsBanner(bool serving) const { return bannerAuto ? serving : banner; }
     static NotifySettings from(const Config &cfg);
 };
 

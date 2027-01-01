@@ -7,22 +7,29 @@ SetSection {
     id: sec
     readonly property bool master: sec.s.val("notify.enabled", true)
     readonly property bool osd: sec.s.val("providers.osd.enabled", true)
+    readonly property var banner: sec.s.val("providers.notify.banner", "auto")
     SetLabel { text: "提醒" }
     SetCard {
-        SetRow { title: "提醒总开关"; description: "关闭后饮水、专注、待办及聊天软件提醒都不显示"; checked: sec.master; onToggled: v => sec.s.put("notify.enabled", v) }
+        SetRow { title: "提醒总开关"; description: "关闭后岛上不再弹出提醒和通知横幅（消息页照常记录）"; checked: sec.master; onToggled: v => sec.s.put("notify.enabled", v) }
         SetSeparator {}
         SetControlRow {
             enabled: sec.master
             title: "提醒方式"
-            SetSegmented { itemWidth: 96; value: sec.s.val("notify.system", true); options: [{ value: false, label: "仅岛上" }, { value: true, label: "加系统通知" }]; onPicked: v => sec.s.put("notify.system", v) }
+            SetSegmented { enabled: false; itemWidth: 96; value: sec.s.val("notify.system", true); options: [{ value: false, label: "仅岛上" }, { value: true, label: "加系统通知" }]; onPicked: v => sec.s.put("notify.system", v) }
         }
-        SetRow { enabled: sec.master; title: "播放提示音"; description: "发送系统通知时播放声音"; checked: sec.s.val("notify.sound", false); onToggled: v => sec.s.put("notify.sound", v) }
+        SetRow { enabled: false; title: "播放提示音"; description: "暂未支持。发送系统通知时播放声音"; checked: sec.s.val("notify.sound", false); onToggled: v => sec.s.put("notify.sound", v) }
         SetSeparator {}
-        SetRow { enabled: sec.master; title: "消息亮光"; description: "来消息时，一束光沿岛的轮廓滑过一次"; checked: sec.s.val("notify.glow", true); onToggled: v => sec.s.put("notify.glow", v) }
+        SetRow { enabled: false; title: "消息亮光"; description: "暂未支持。来消息时，一束光沿岛的轮廓滑过一次"; checked: sec.s.val("notify.glow", true); onToggled: v => sec.s.put("notify.glow", v) }
     }
     SetLabel { text: "系统通知" }
     SetCard {
-        SetRow { title: "通知横幅"; description: "每条桌面通知从岛上垂下, 显示应用、标题、完整正文、图片和操作按钮"; checked: sec.s.val("providers.notify.banner", true); onToggled: v => sec.s.put("providers.notify.banner", v) }
+        SetControlRow {
+            title: "通知横幅"
+            SetSegmented { itemWidth: 82; value: sec.banner; options: [{ value: "auto", label: "仅接管时" }, { value: true, label: "总是" }, { value: false, label: "关闭" }]; onPicked: v => sec.s.put("providers.notify.banner", v) }
+        }
+        SetHint { text: sec.banner === "auto" ? "默认：只在岛接管系统通知时从岛上垂下横幅；由 Plasma 弹窗时，通知只进消息页，不会出现两次。"
+                                              : sec.banner === true ? "每条通知都从岛上垂下。未接管时 Plasma 也会弹一次，想只看岛上的横幅请打开下面的「接管系统通知」并关掉 Plasma 的通知弹窗。"
+                                                                    : "不显示横幅，通知只进消息页。" }
         SetRow { indent: 22; title: "勿扰"; description: "只有紧急通知弹出横幅, 其余只进消息页; Plasma 的勿扰也会被遵守"; checked: sec.s.val("providers.notify.dnd", false); onToggled: v => sec.s.put("providers.notify.dnd", v) }
         SetSeparator {}
         SetRow { title: "接管系统通知"; description: "通知服务名空闲时由岛来当通知服务 (操作按钮直接回给应用)。需要先在 Plasma 里关掉通知弹窗, 否则岛只做镜像, 两边都会显示"; checked: sec.s.val("providers.notify.takeover", false); onToggled: v => sec.s.put("providers.notify.takeover", v) }
@@ -36,11 +43,11 @@ SetSection {
     }
     SetLabel { text: "聊天软件" }
     SetCard {
-        SetRow { title: "微信"; description: "根据任务栏闪动提醒，不读取联系人或聊天正文"; checked: sec.s.val("notify.apps.wechat", false); onToggled: v => sec.s.put("notify.apps.wechat", v) }
+        SetRow { enabled: false; title: "微信"; description: "暂未支持。根据任务栏闪动提醒，不读取联系人或聊天正文"; checked: sec.s.val("notify.apps.wechat", false); onToggled: v => sec.s.put("notify.apps.wechat", v) }
         SetSeparator {}
-        SetRow { title: "企业微信"; checked: sec.s.val("notify.apps.wecom", false); onToggled: v => sec.s.put("notify.apps.wecom", v) }
-        SetRow { title: "飞书"; checked: sec.s.val("notify.apps.feishu", false); onToggled: v => sec.s.put("notify.apps.feishu", v) }
-        SetRow { title: "钉钉"; checked: sec.s.val("notify.apps.dingtalk", false); onToggled: v => sec.s.put("notify.apps.dingtalk", v) }
+        SetRow { enabled: false; description: "暂未支持"; title: "企业微信"; checked: sec.s.val("notify.apps.wecom", false); onToggled: v => sec.s.put("notify.apps.wecom", v) }
+        SetRow { enabled: false; description: "暂未支持"; title: "飞书"; checked: sec.s.val("notify.apps.feishu", false); onToggled: v => sec.s.put("notify.apps.feishu", v) }
+        SetRow { enabled: false; description: "暂未支持"; title: "钉钉"; checked: sec.s.val("notify.apps.dingtalk", false); onToggled: v => sec.s.put("notify.apps.dingtalk", v) }
         SetHint { text: "企业微信、飞书、钉钉需在客户端开启任务栏闪动；点击提醒打开对应窗口。" }
         SetSeparator {}
         Item {
@@ -54,10 +61,10 @@ SetSection {
             }
             SetButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "连接…"; onClicked: sec.s.put("providers.notify.enabled", true) }
         }
-        SetRow { indent: 22; title: "显示通知正文"; description: "适用于 QQ、系统通知和本机接入；屏幕共享时建议关闭"; checked: sec.s.val("notify.show_body", false); onToggled: v => sec.s.put("notify.show_body", v) }
+        SetRow { indent: 22; title: "显示通知正文"; description: "适用于 QQ、系统通知和本机接入；屏幕共享时建议关闭"; checked: sec.s.val("providers.notify.show_body", false); onToggled: v => sec.s.put("providers.notify.show_body", v) }
         SetControlRow {
-            title: "外部通知时长"
-            SetSegmented { itemWidth: 62; value: sec.s.val("notify.linger_s", 4.5); options: [{ value: 4.5, label: "4.5 秒" }, { value: 8, label: "8 秒" }, { value: 12, label: "12 秒" }]; onPicked: v => sec.s.put("notify.linger_s", v) }
+            title: "横幅停留时长"
+            SetSegmented { itemWidth: 62; value: sec.s.val("providers.notify.banner_s", 4.5); options: [{ value: 4.5, label: "4.5 秒" }, { value: 8, label: "8 秒" }, { value: 12, label: "12 秒" }]; onPicked: v => sec.s.put("providers.notify.banner_s", v) }
         }
     }
 }

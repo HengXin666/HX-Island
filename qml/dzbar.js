@@ -17,10 +17,12 @@ var DEFAULT_ORDER = ["battery", "pet", "clock", "weather", "quota", "music", "fo
 
 function quotaSlot(position) { return position < 3 ? QUOTA + position : WIDTHS.length + position - 3 }
 
-// Layout::new. o: { battery, quotas (count), music, focus, bell, pet, weather }
+// Layout::new. o: { battery, quotas (count), music, focus, bell, pet, weather, clockWidth (measured; 44 minimum) }
 function make(o) {
     var quotas = o.quotas || 0
     var widths = WIDTHS.slice()
+    if (o.clockWidth > widths[CLOCK])
+        widths[CLOCK] = Math.ceil(o.clockWidth) // a longer clock (seconds, 上午, a date) widens its slot
     for (var q = 3; q < quotas; ++q)
         widths.push(27)
     var x = []

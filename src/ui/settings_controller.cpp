@@ -9,6 +9,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QProcess>
 #include <QUrl>
 
 #include "core/config.h"
@@ -114,10 +115,23 @@ bool SettingsController::write(const std::function<void(QJsonObject &)> &edit) {
     return ok;
 }
 
-bool SettingsController::setValue(const QString &path, const QVariant &value) {
+bool SettingsController::writeValue(const QString &path, const QVariant &value) {
     const QJsonValue v = value.isValid() && !value.isNull() ? QJsonValue::fromVariant(value) : QJsonValue(QJsonValue::Undefined);
     return write([&](QJsonObject &root) { Config::setValueAt(root, path, v); });
 }
+
+bool SettingsController::setValue(const QString &path, const QVariant &value) {
+    const bool ok = writeValue(path, value);
+    if (ok && path == QLatin1String("general.autostart")) {
+        const QStringList args = autostartArgs(value.toBool());
+        if (launch)
+            launch(QStringLiteral("systemctl"), args);
+        else
+            QProcess::startDetached(QStringLiteral("systemctl"), args);
+    }
+    return ok;
+}
+
 
 bool SettingsController::setValues(const QVariantMap &values) {
     return write([&](QJsonObject &root) {

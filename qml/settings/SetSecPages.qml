@@ -7,9 +7,9 @@ import QtQuick.Layouts
 
 SetSection {
     id: sec
-    // 岛仔's PAGE_NAMES with the descriptions of extras.rs:3680 (工作台 first, off by default)
+    // 岛仔's PAGE_NAMES with the descriptions of extras.rs:3680 (HX 应用 in 工作台's slot, first)
     readonly property var catalog: [
-        { key: "workbench", name: "工作台", text: "日程、待办、文件和剪贴板放在一页", section: "general" },
+        { key: "hx-apps", name: "HX 应用", text: "正在运行的 HX 应用（HX-Pxy、HX-Top…）", section: "general" },
         { key: "music", name: "音乐", text: "播放控制与同步歌词", section: "music" },
         { key: "focus", name: "专注", text: "番茄钟与休息计时", section: "focus" },
         { key: "health", name: "健康", text: "喝水与久坐提醒", section: "focus" },

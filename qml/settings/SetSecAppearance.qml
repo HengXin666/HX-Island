@@ -20,13 +20,13 @@ SetSection {
         SetSeparator {}
         SetControlRow {
             title: "大小"
-            SetSlider { from: 80; to: 140; step: 5; value: sec.s.val("appearance.size", 100); suffix: "%"; onMoved: v => sec.s.put("appearance.size", v) }
+            SetSlider { enabled: false; from: 80; to: 140; step: 5; value: sec.s.val("appearance.size", 100); suffix: "%"; onMoved: v => sec.s.put("appearance.size", v) }
             SetButton { text: "恢复默认"; enabled: sec.s.val("appearance.size", 100) !== 100; onClicked: sec.s.put("appearance.size", null) }
         }
-        SetHint { text: "只调整岛体大小。展开面板放不下时会自动缩小。" }
+        SetHint { text: "大小暂未支持，岛体按 100% 绘制。" }
     }
     SetLabel { text: "岛体显示" }
     SetCard {
-        SetRow { title: "极简刘海"; description: "收起时显示一条细线"; checked: sec.s.val("appearance.minimal", false); onToggled: v => sec.s.put("appearance.minimal", v) }
+        SetRow { enabled: false; title: "极简刘海"; description: "暂未支持。收起时显示一条细线"; checked: sec.s.val("appearance.minimal", false); onToggled: v => sec.s.put("appearance.minimal", v) }
     }
 }

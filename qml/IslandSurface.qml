@@ -28,6 +28,7 @@ import HxUi
 import "island.js" as Island
 import "dzanim.js" as A
 import "dzbar.js" as DzBar
+import "dzclock.js" as Clock
 
 Item {
     id: root
@@ -58,8 +59,23 @@ Item {
     // pill and the hint alike (= ScreenManager::kPillHeight)
     readonly property int pillH: Dz.kBAR_H
     readonly property bool alwaysShowPill: settings.alwaysShowPill !== undefined ? !!settings.alwaysShowPill : true // 岛仔 always shows its resident bar
-    property string clockNow: Qt.formatTime(new Date(), "hh:mm")
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: { root.clockNow = Qt.formatTime(new Date(), "hh:mm"); root.nowMs = Date.now() } }
+    // the resident clock (通用 › 时间日期格式, live from the settings window): one single-shot timer aimed at the next
+    // minute (the next second only with 显示秒数 on while the bar is on screen); nothing ticks while the bar is hidden
+    readonly property var clockOpts: ({ h12: pref("general.clock_12h", general.clock_12h === true),
+                                        seconds: pref("general.show_seconds", general.show_seconds === true),
+                                        period: pref("general.period", general.period || "none"),
+                                        date: pref("general.resident_date", general.resident_date || "off") })
+    readonly property bool clockShown: shown === "idle" && showItem("show_clock") && !hiddenIdle
+    property string clockNow: Clock.format(new Date(), clockOpts)
+    function tickClock() {
+        const d = new Date()
+        clockNow = Clock.format(d, clockOpts)
+        clockTimer.interval = Clock.msToNext(d, clockOpts.seconds)
+        clockTimer.restart()
+    }
+    onClockOptsChanged: tickClock()
+    onClockShownChanged: if (clockShown) tickClock()
+    Timer { id: clockTimer; objectName: "clockTimer"; repeat: false; running: false; onTriggered: if (root.clockShown) root.tickClock() }
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
     // 展开速度 (general.expand_speed): 岛仔's hover dwell before opening and its spring rate (daozai src/model.rs:1029-1045).
     // hoverHoldMs 0 still means click only
@@ -94,7 +110,8 @@ Item {
     }
     // a desktop notification (notify/banner) is a state of the island, not a page or an activity
     readonly property var cards: allCards.filter(c => c.kind !== "banner")
-    readonly property var bannerCard: allCards.find(c => c.kind === "banner") || null
+    // 提醒总开关 (notify.enabled, settings 消息提醒): off, no banner drops down; the 消息 page still lists them
+    readonly property var bannerCard: pref("notify.enabled", true) ? (allCards.find(c => c.kind === "banner") || null) : null
     readonly property var compactKinds: hub && hub.compact !== undefined ? hub.compact : Island.compactDefault
     // the windows the user is looking at: an activity of theirs is not live (no pill, no bubble) while in front
     readonly property var frontApps: hub && hub.frontApps !== undefined ? hub.frontApps : []
@@ -149,6 +166,8 @@ Item {
     readonly property int focusLeftSec: timerCard ? timerCard.detail.leftSec : -1
     onFocusLeftSecChanged: focusStamp = Date.now()
     property real nowMs: Date.now()
+    // the focus countdown's second hand: runs only while a focus timer card is live
+    Timer { interval: 1000; running: !!root.timerCard; repeat: true; triggeredOnStart: true; onTriggered: root.nowMs = Date.now() }
     readonly property real focusLeft: timerCard ? Math.max(0, focusLeftSec - (nowMs - focusStamp) / 1000) : -1
     readonly property bool focusRest: !!timerCard && timerCard.detail.phase !== "work"
     readonly property real focusTotal: timerCard ? 60 * (focusRest ? (timerCard.detail.breakMin || 5) : (timerCard.detail.totalMin || timerCard.detail.workMin || 25)) : 0
