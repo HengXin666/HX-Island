@@ -2,6 +2,7 @@
 #include "ui/settings_controller.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -98,7 +99,9 @@ void SettingsController::refresh() {
 }
 
 QVariant SettingsController::value(const QString &path) const {
-    return Config::valueAt(m_effective, path).toVariant();
+    // the keys Config knows come with their defaults; the rest (general.*, appearance.*, music.*, ...) as written
+    const QJsonValue v = Config::valueAt(m_effective, path);
+    return (v.isUndefined() ? Config::valueAt(m_raw, path) : v).toVariant();
 }
 
 bool SettingsController::write(const std::function<void(QJsonObject &)> &edit) {
@@ -114,6 +117,48 @@ bool SettingsController::write(const std::function<void(QJsonObject &)> &edit) {
 bool SettingsController::setValue(const QString &path, const QVariant &value) {
     const QJsonValue v = value.isValid() && !value.isNull() ? QJsonValue::fromVariant(value) : QJsonValue(QJsonValue::Undefined);
     return write([&](QJsonObject &root) { Config::setValueAt(root, path, v); });
+}
+
+bool SettingsController::setValues(const QVariantMap &values) {
+    return write([&](QJsonObject &root) {
+        for (auto it = values.begin(); it != values.end(); ++it) {
+            const QVariant &v = it.value();
+            Config::setValueAt(root, it.key(), v.isValid() && !v.isNull() ? QJsonValue::fromVariant(v) : QJsonValue(QJsonValue::Undefined));
+        }
+    });
+}
+
+QVariantMap SettingsController::weatherNow() const {
+    const QString configured = value(QStringLiteral("providers.weather.cache_file")).toString();
+    QFile f(expandPath(configured.isEmpty() ? QStringLiteral("$XDG_CACHE_HOME/hx-island/weather.json") : configured));
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    const auto cache = parseWeatherCache(f.readAll());
+    if (!cache)
+        return {};
+    // only the place set now: an old IP place is not shown once IP locating is off (#69)
+    const bool ip = value(QStringLiteral("providers.weather.ip_locate")).toBool();
+    const QString city = value(QStringLiteral("providers.weather.city")).toString();
+    const QVariant lat = value(QStringLiteral("providers.weather.lat")), lon = value(QStringLiteral("providers.weather.lon"));
+    const WeatherPlace &p = cache->place;
+    const bool near = lat.isValid() && lon.isValid() && qAbs(lat.toDouble() - p.lat) < 0.02 && qAbs(lon.toDouble() - p.lon) < 0.02;
+    const bool match = p.source == QLatin1String("ip") ? ip && city.isEmpty() && !lat.isValid()
+                                                       : near || (!city.isEmpty() && (p.source == city || p.name == city));
+    if (!match)
+        return {};
+    const auto fc = parseForecast(cache->forecast);
+    if (!fc)
+        return {};
+    QVariantMap m{{QStringLiteral("place"), p.name},          {QStringLiteral("temp"), fc->now.temp},
+                  {QStringLiteral("feels"), fc->now.feels},    {QStringLiteral("humidity"), fc->now.humidity},
+                  {QStringLiteral("wind"), fc->now.wind},      {QStringLiteral("code"), fc->now.code},
+                  {QStringLiteral("day"), fc->now.isDay},      {QStringLiteral("text"), weatherText(fc->now.code)},
+                  {QStringLiteral("at"), cache->fetchedAt},    {QStringLiteral("unit"), cache->unit}};
+    if (!fc->days.isEmpty()) {
+        m.insert(QStringLiteral("high"), fc->days.first().max);
+        m.insert(QStringLiteral("low"), fc->days.first().min);
+    }
+    return m;
 }
 
 bool SettingsController::setPages(const QStringList &order, const QVariantMap &enabled) {

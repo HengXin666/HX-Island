@@ -27,6 +27,7 @@
 #include "core/bootstrap.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
+#include "ui/settings_controller.h"
 #include "ui/settings_window.h"
 #include "ui/todo_cli.h"
 #include "ui/tray_cli.h"
@@ -234,9 +235,10 @@ int main(int argc, char *argv[]) {
 #ifdef ISLAND_REAL_HUB
     // the settings window: the weather card's 去设置, the tray drawer's 设置…, hx-island --settings (also from a
     // second process, over D-Bus); config.json changes (the window's writes, hand edits) apply live
+    SettingsWindow *settingsWindow = nullptr;
     if (!opt.shooting()) {
         const QString configPath = fixtures ? fixtureConfig(opt.fixtures) : Config::defaultPath();
-        auto *settingsWindow = new SettingsWindow(&engine, configPath, &app);
+        settingsWindow = new SettingsWindow(&engine, configPath, &app);
         if (!fixtures)
             (new SettingsService(settingsWindow))->exportOnBus();
         const auto open = [settingsWindow](const QString &section) { settingsWindow->open(section); };
@@ -258,6 +260,11 @@ int main(int argc, char *argv[]) {
     if (!pagerFile.isEmpty())
         QFile::remove(pagerFile);
     auto *pager = new PageFocus(pagerFile, &engine);
+#ifdef ISLAND_REAL_HUB
+    if (settingsWindow) // 打开 on a feature card in the settings window: the island shows that page when it opens
+        QObject::connect(settingsWindow->controller(), &SettingsController::pageRequested, pager,
+                         [pager](const QString &key) { pager->choose(QStringLiteral("dz:") + key); });
+#endif
     auto *palette = new ArtPalette(&engine);
     auto *audio = new AudioLevels(&engine);
     QVariantMap props{{QStringLiteral("hub"), QVariant::fromValue(hub)},

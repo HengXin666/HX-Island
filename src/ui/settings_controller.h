@@ -28,7 +28,8 @@ QVariantList providerCatalog();
 
 class SettingsController : public QObject {
     Q_OBJECT
-    // the section shown: general | pages | weather | aiquota | providers | about
+    // the section shown: general appearance position pages music focus tasks notify mail calendar quota weather
+    // time-island performance wireless about (older names and page keys are mapped by SetRoot.qml)
     Q_PROPERTY(QString section READ section WRITE setSection NOTIFY sectionChanged)
     // bumps on every change: QML bindings that call value() read it first so they re-evaluate
     Q_PROPERTY(int revision READ revision NOTIFY changed)
@@ -63,6 +64,13 @@ public:
     Q_INVOKABLE QVariant value(const QString &path) const;
     // writes one key; an undefined or null value removes it (the default applies again). False when the write failed
     Q_INVOKABLE bool setValue(const QString &path, const QVariant &value);
+    // several keys in one write ({"providers.weather.city": "杭州", ...}); null removes a key
+    Q_INVOKABLE bool setValues(const QVariantMap &values);
+    // the weather the island last read for the place set now (the weather cache), for 天气's top card: { place, temp,
+    // feels, humidity, wind, code, day, text, high, low, at (ms), unit }; empty when there is none for this place
+    Q_INVOKABLE QVariantMap weatherNow() const;
+    // 打开 on a feature card: the island shows that page (a daozaiPages key) next time it opens
+    Q_INVOKABLE void openPage(const QString &key) { emit pageRequested(key); }
     // pages.order and pages.enabled in one write
     Q_INVOKABLE bool setPages(const QStringList &order, const QVariantMap &enabled);
     Q_INVOKABLE void searchCity(const QString &name);
@@ -80,6 +88,7 @@ signals:
     void sectionChanged();
     void changed();
     void searchChanged();
+    void pageRequested(const QString &key);
 
 private:
     bool write(const std::function<void(QJsonObject &)> &edit);
