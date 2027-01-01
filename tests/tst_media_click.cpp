@@ -306,6 +306,29 @@ private slots:
         QCOMPARE(r->player->status, QStringLiteral("Playing"));
     }
 
+    // the silhouette is 岛仔's one outline on the shell's box: flush with the screen's top edge, 5 × 8 shoulders and
+    // radius 12.5 on the pill, 17.6 × 16 and RAD 33 once open (daozai src/app.rs:4056-4066)
+    void outlineFollowsTheShell() {
+        auto r = rig(QStringLiteral("Playing"), QStringLiteral("outline"));
+        QVERIFY(cardActive(*r, true));
+        QQuickItem *shell = r->island->findChild<QQuickItem *>(QStringLiteral("islandShell"));
+        QQuickItem *outline = r->island->findChild<QQuickItem *>(QStringLiteral("islandOutline"));
+        QVERIFY(shell && outline);
+        QTRY_VERIFY_WITH_TIMEOUT(!shell->property("morphing").toBool(), 3000);
+        QCOMPARE(shell->y(), 0.0);
+        QVariantMap p = outline->property("params").toMap();
+        QCOMPARE(p.value(QStringLiteral("flare")).toDouble(), 5.0);
+        QCOMPARE(p.value(QStringLiteral("radius")).toDouble(), 12.5);
+        QVERIFY(hoverOpen(*r));
+        QCOMPARE(outline->property("shapeW").toDouble(), shell->width());
+        QCOMPARE(outline->property("shapeH").toDouble(), shell->height());
+        p = outline->property("params").toMap();
+        QVERIFY(qAbs(p.value(QStringLiteral("flare")).toDouble() - 17.6) < 0.05);
+        QVERIFY(qAbs(p.value(QStringLiteral("flareH")).toDouble() - 16.0) < 0.05);
+        QVERIFY(qAbs(p.value(QStringLiteral("radius")).toDouble() - 33.0) < 0.1);
+        QCOMPARE(shell->y(), 0.0);
+    }
+
     // a player without hxloli:lyricsShown (not HXLoLi Studio) has no lyrics switch
     void noLyricsSwitchForOtherPlayers() {
         auto r = rig(QStringLiteral("Playing"), QStringLiteral("other"));

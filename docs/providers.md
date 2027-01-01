@@ -166,7 +166,7 @@
 
 设置窗口 (`src/ui/settings_controller.cpp`, `qml/settings/`) 每改一个控件就写一次: 重新读文件, 只改那个键, 整个文件用 QSaveFile 原子替换 (0600), 它不认识的键和手写的键都保留. 它写的键: `general.hover_switch` (展开后在页面图标上停约 200 ms 切页, 默认关), `pages.order` (页 key 的数组, 即 island.js `daozaiPages` 的 key; 岛的页序按它排, 没列的和不认识的 key 按岛仔默认顺序排在后面, 空或没写 = 岛仔默认顺序) / `pages.enabled` (`{页 key: bool}`, 没写 = 岛仔默认开关), 两者都实时生效, `providers.<id>.enabled`, `providers.weather.city` + `lat` + `lon` (城市搜索选中的), `ip_locate`, `units`, `pill`, `providers.aiquota.deepseek_key_file` / `deepseek_url` / `alert_pct` / `soon_min` / `codex_dir` / `claude_dir`. 打开它: 托盘页的「设置…」, 卡片动作 `settings:<分区>`, `hx-island --settings [分区]`; 岛在运行时第二个进程调会话总线上岛自己的 `org.hx.Island1` `/org/hx/Island1/Settings` `org.hx.Island1.Settings.Open(s 分区)` 后退出 (调用失败也不起第二个岛), 窗口只有一个, 关掉就销毁. `order` 决定同 urgency 同 updatedAt 时谁在前, 没列的 provider 排在后面 (展开后的页序)
 
-岛仔 1:1 设置窗口 (#74) 另写这些键, 一次写多个用 `SettingsController::setValues` (一次原子写, null 删键). 目前岛只读 `general.hover_switch`, `pages.order`, `pages.enabled` 和 `providers.*`; 下面其余的键先存着, 岛侧还没读 (窗口里照样显示存下的值):
+岛仔 1:1 设置窗口 (#74) 另写这些键, 一次写多个用 `SettingsController::setValues` (一次原子写, null 删键). 目前岛只读 `general.hover_switch`, `pages.order`, `pages.enabled`, `appearance.shape` (`notch` 刘海, 默认, 贴屏幕顶边带外翻的肩; `capsule` 胶囊, 悬在顶边下方, 四角全圆; 实时生效) 和 `providers.*`; 下面其余的键先存着, 岛侧还没读 (窗口里照样显示存下的值):
 
 | 分区 | 键 |
 | --- | --- |

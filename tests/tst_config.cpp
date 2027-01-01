@@ -86,6 +86,14 @@ private slots:
         QVERIFY(Config::defaults().pageOrder().isEmpty());
     }
 
+    // settings 外观 形状: 刘海 unless the file says 胶囊; anything else is the 刘海 too
+    void islandShape() {
+        QCOMPARE(Config::defaults().islandShape(), QStringLiteral("notch"));
+        QCOMPARE(Config::fromJson(R"({"appearance": {"shape": "capsule"}})").islandShape(), QStringLiteral("capsule"));
+        QCOMPARE(Config::fromJson(R"({"appearance": {"shape": "lens"}})").islandShape(), QStringLiteral("notch"));
+        QVERIFY(!(Config::fromJson(R"({"appearance": {"shape": "capsule"}})") == Config::defaults()));
+    }
+
     void watcherReloadsOnlyOnRealChanges() {
         const QString p = write("watch.json", R"({"providers": {"weather": {"city": "a"}}})");
         ConfigWatcher w(Config::load(p), p);
@@ -121,6 +129,7 @@ private slots:
         ProviderHub *hub = createHub(a, this);
         QVERIFY(hub->provider("net") && hub->provider("weather") && hub->provider("shelf"));
         QVERIFY(hub->pagesOrder().isEmpty()); // no pages.order: 岛仔's default order (island.js pagePos)
+        QCOMPARE(hub->islandShape(), QStringLiteral("notch"));
         QPointer<Provider> net = hub->provider("net"), weather = hub->provider("weather"), shelf = hub->provider("shelf");
 
         QJsonObject root = QJsonDocument::fromJson(base).object();
@@ -130,6 +139,7 @@ private slots:
         // settings 页面管理: the order and the on / off switches reach the island live
         Config::setValueAt(root, "pages.order", QJsonArray{QStringLiteral("weather"), QStringLiteral("music")});
         Config::setValueAt(root, "pages.enabled.health", false);
+        Config::setValueAt(root, "appearance.shape", QStringLiteral("capsule"));
         const Config b = Config::fromJson(QJsonDocument(root).toJson());
         applyConfig(hub, b, a);
         QVERIFY(!net);                      // turned off: gone
@@ -140,6 +150,7 @@ private slots:
         QVERIFY(hub->hoverSwitch());
         QCOMPARE(hub->pagesOrder(), (QStringList{QStringLiteral("weather"), QStringLiteral("music")}));
         QCOMPARE(hub->pagesEnabled().value(QStringLiteral("health")), QVariant(false));
+        QCOMPARE(hub->islandShape(), QStringLiteral("capsule")); // 外观 形状, live
 
         Config::setValueAt(root, "providers.net.enabled", true);
         applyConfig(hub, Config::fromJson(QJsonDocument(root).toJson()), b);

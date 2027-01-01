@@ -23,6 +23,8 @@ struct Config {
     QJsonObject pages;
     // the rest of the settings window's 通用: hover_switch (hovering a page glyph ~200 ms switches to it)
     QJsonObject general;
+    // settings 外观: shape notch (刘海, default, hangs from the screen's top edge) | capsule (胶囊, floats below it)
+    QJsonObject appearance;
 
     bool enabled(const QString &id) const;
     QJsonObject section(const QString &id) const;
@@ -33,6 +35,7 @@ struct Config {
     QStringList pageOrder() const;
     bool pageEnabled(const QString &id) const;
     bool hoverSwitch() const;
+    QString islandShape() const;
 
     static QString defaultPath();
     static Config defaults();

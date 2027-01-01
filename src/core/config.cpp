@@ -126,9 +126,14 @@ bool Config::pageEnabled(const QString &id) const {
 
 bool Config::hoverSwitch() const { return general.value(QLatin1String("hover_switch")).toBool(false); }
 
+QString Config::islandShape() const {
+    return appearance.value(QLatin1String("shape")).toString() == QLatin1String("capsule") ? QStringLiteral("capsule")
+                                                                                           : QStringLiteral("notch");
+}
+
 bool operator==(const Config &a, const Config &b) {
     return a.order == b.order && a.compact == b.compact && a.providers == b.providers && a.pages == b.pages &&
-           a.general == b.general;
+           a.general == b.general && a.appearance == b.appearance;
 }
 
 QString Config::defaultPath() {
@@ -174,6 +179,7 @@ Config Config::fromJson(const QByteArray &json) {
     }
     c.pages = root.value(QLatin1String("pages")).toObject();
     c.general = root.value(QLatin1String("general")).toObject();
+    c.appearance = root.value(QLatin1String("appearance")).toObject();
     const auto given = root.value(QLatin1String("providers")).toObject();
     for (auto it = given.begin(); it != given.end(); ++it) {
         QJsonObject merged = c.providers.value(it.key()).toObject();
