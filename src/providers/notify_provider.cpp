@@ -417,14 +417,38 @@ void NotifyProvider::activate(const QString &cardId, const QString &actionId) {
     if (cardId != QLatin1String("notify/inbox"))
         return;
     if (actionId == QLatin1String("clear")) {
+        QList<quint32> ids;
+        for (const AppGroup &g : m_book.groups())
+            ids += noticeIds(g);
         if (m_book.clearAll())
             emit cardsChanged();
+        closeOnServer(ids, 2);
     } else if (actionId.startsWith(QLatin1String("open:"))) {
         openGroup(actionId.mid(5));
     } else if (actionId.startsWith(QLatin1String("dismiss:"))) {
-        if (m_book.closed(actionId.mid(8).toUInt(), 2))
+        const quint32 id = actionId.mid(8).toUInt();
+        if (m_book.closed(id, 2))
             emit cardsChanged();
+        closeOnServer({id}, 2);
     }
+}
+
+QList<quint32> NotifyProvider::noticeIds(const AppGroup &g) {
+    QList<quint32> ids;
+    for (const Notice &n : g.notices)
+        if (n.id)
+            ids.append(n.id);
+    return ids;
+}
+
+void NotifyProvider::closeOnServer(const QList<quint32> &ids, quint32 reason) {
+    // takeover: the island is the server, so the app hears NotificationClosed (dismissed by the user = 2) and its
+    // id leaves the open set; in mirror mode Plasma owns them
+    if (!serving())
+        return;
+    for (quint32 id : ids)
+        if (id)
+            m_server->close(id, reason);
 }
 
 void NotifyProvider::openApp(const QString &cardId) {
@@ -437,9 +461,11 @@ void NotifyProvider::openGroup(const QString &app) {
     if (!g)
         return;
     const QString launch = launchCommand(g->desktopEntry);
+    QList<quint32> ids = noticeIds(*g);
     const auto last = std::find_if(g->notices.cbegin(), g->notices.cend(), [](const Notice &n) { return n.hasDefault && n.id; });
     if (last != g->notices.cend() && serving()) {
-        m_server->invoke(last->id, QStringLiteral("default"));
+        m_server->invoke(last->id, QStringLiteral("default")); // ActionInvoked, then closed (2) unless resident
+        ids.removeAll(last->id);
     } else if (last != g->notices.cend()) {
         // the newest notification's own click (the chat it is about), through Plasma's InvokeAction; servers that
         // lack it answer with an error and the app's desktop entry opens instead
@@ -457,6 +483,7 @@ void NotifyProvider::openGroup(const QString &app) {
     }
     m_book.clear(app);
     emit cardsChanged();
+    closeOnServer(ids, 2); // the rest of the group is read now
 }
 
 void NotifyProvider::copyOtp() {

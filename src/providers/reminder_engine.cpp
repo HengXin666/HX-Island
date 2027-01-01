@@ -4,6 +4,8 @@
 
 #include <QDBusConnection>
 #include <QProcess>
+
+#include "../core/provider.h"
 #include <limits>
 
 namespace island {
@@ -21,7 +23,7 @@ constexpr qint64 kMaxArmMs = std::numeric_limits<int>::max() / 2;
 
 ReminderEngine::ReminderEngine(QString cardPrefix, QObject *parent)
     : QObject(parent), m_prefix(std::move(cardPrefix)), m_clock(&nowMs),
-      m_open([](const QString &url) { QProcess::startDetached(QStringLiteral("xdg-open"), {url}); }), m_sound(this) {
+      m_open([](const QString &url) { startDetachedClean(QStringLiteral("xdg-open"), {url}); }), m_sound(this) {
     m_timer.setSingleShot(true);
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &ReminderEngine::tick);

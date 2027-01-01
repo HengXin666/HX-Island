@@ -56,6 +56,9 @@ signals:
     void monitoringChanged(); // a monitor was (re)made: the server's owner changed
 
 private:
+    static QList<quint32> noticeIds(const AppGroup &g);
+    // takeover only: NotificationClosed(id, reason) to the apps, ids leave the server's open set
+    void closeOnServer(const QList<quint32> &ids, quint32 reason);
     struct Pending {
         Notice notice;
         quint32 replaces = 0;

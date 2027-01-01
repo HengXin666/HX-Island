@@ -1,5 +1,6 @@
 // Sound playback through an external player process, killed on silence
 #include "sound_player.h"
+#include "provider.h"
 
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -47,6 +48,7 @@ bool SoundPlayer::play(const QString &key, const QString &file) {
     if (player.isEmpty())
         return false;
     auto *proc = new QProcess(this);
+    proc->setProcessEnvironment(launchEnvironment());
     proc->setProcessChannelMode(QProcess::ForwardedErrorChannel);
     proc->setStandardOutputFile(QProcess::nullDevice());
     connect(proc, &QProcess::finished, proc, &QObject::deleteLater);

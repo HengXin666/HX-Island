@@ -26,6 +26,9 @@ public:
     bool tryRegister();
     void release();
     bool registered() const { return m_registered; }
+    static constexpr int kMaxOpen = 256;
+    int openCount() const { return int(m_open.size()); }
+    bool isOpen(quint32 id) const { return m_open.contains(id); }
     // the user pressed an action on the island: ActionInvoked to the app, then the notification is closed (2)
     // unless it is resident
     void invoke(quint32 id, const QString &key);
@@ -51,7 +54,7 @@ private:
     QDBusConnection m_bus;
     bool m_registered = false;
     quint32 m_next = 0;
-    QSet<quint32> m_open;     // shown and not closed
+    QSet<quint32> m_open;     // shown and not closed (at most kMaxOpen)
     QSet<quint32> m_resident; // the "resident" hint: stays after an action
 };
 

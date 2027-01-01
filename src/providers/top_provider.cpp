@@ -2,6 +2,7 @@
 // CLI on PATH, else the newest ~/Apps/HX-Top*.AppImage (at most once a minute)
 #include <QTimer>
 #include "top_provider.h"
+#include "../core/provider.h"
 #include "../core/icons.h"
 
 #include <QFile>
@@ -110,6 +111,7 @@ void TopProvider::sample() {
         return;
     }
     m_proc = new QProcess(this);
+    m_proc->setProcessEnvironment(launchEnvironment());
     m_proc->setStandardErrorFile(QProcess::nullDevice());
     connect(m_proc, &QProcess::errorOccurred, m_proc, [proc = m_proc.data()](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart)
