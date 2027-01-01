@@ -3,6 +3,7 @@
 
 #include "providers/notify_parse.h"
 #include "providers/notify_server.h"
+#include "providers/notify_provider.h"
 
 using island::findOtp;
 using island::Notice;
@@ -28,6 +29,11 @@ class TstNotify : public QObject {
     Q_OBJECT
 
 private slots:
+    // the desktop-entry hint comes from any sender: no path out of the applications dirs, no quote (#117)
+    void desktopEntryIsAnIdOnly() {
+        for (const char *bad : {"../../../tmp/evil", "a/b", "..evil", "x\"y", "", ".hidden", "a b"})
+            QCOMPARE(island::desktopLaunchCommand(QString::fromUtf8(bad)), QString());
+    }
     // takeover: persistent notifications nobody closes (timeout 0, no banner) do not pile up in the open set (#117)
     void serverOpenSetIsCapped() {
         island::NotifyServer server(QDBusConnection(QStringLiteral("none")));

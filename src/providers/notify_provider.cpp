@@ -7,6 +7,8 @@
 #include <QImage>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QRegularExpression>
+#include <QTimer>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusServiceWatcher>
@@ -38,20 +40,6 @@ QString iconRef(const QString &icon) {
 
 QString pendingKey(const QString &caller, quint32 serial) { return caller + QLatin1Char(' ') + QString::number(serial); }
 
-// the command that opens an app by its desktop entry, empty when there is none
-QString launchCommand(const QString &entry) {
-    if (entry.isEmpty())
-        return {};
-    const QString file = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, entry + QStringLiteral(".desktop"));
-    if (file.isEmpty())
-        return {};
-    if (!QStandardPaths::findExecutable(QStringLiteral("kioclient")).isEmpty())
-        return QStringLiteral("kioclient exec \"%1\"").arg(file);
-    if (!QStandardPaths::findExecutable(QStringLiteral("gio")).isEmpty())
-        return QStringLiteral("gio launch \"%1\"").arg(file);
-    return QStringLiteral("gtk-launch \"%1\"").arg(entry);
-}
-
 // the picture a notification carries (image-data pixels, else image-path) as something an Image shows; empty = none
 QString imageRef(const QVariantMap &hints) {
     const QVariantMap raw = hints.value(QStringLiteral("image-data")).toMap();
@@ -79,6 +67,23 @@ QString imageRef(const QVariantMap &hints) {
 }
 
 } // namespace
+
+// the command that opens an app by its desktop entry, empty when there is none
+QString desktopLaunchCommand(const QString &entry) {
+    // any sender sets desktop-entry: a desktop file id only, never a path out of the applications dirs or a quote
+    // that would split the command (#117)
+    static const QRegularExpression id(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+@-]*$"));
+    if (entry.isEmpty() || !id.match(entry).hasMatch() || entry.contains(QLatin1String("..")))
+        return {};
+    const QString file = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, entry + QStringLiteral(".desktop"));
+    if (file.isEmpty())
+        return {};
+    if (!QStandardPaths::findExecutable(QStringLiteral("kioclient")).isEmpty())
+        return QStringLiteral("kioclient exec \"%1\"").arg(file);
+    if (!QStandardPaths::findExecutable(QStringLiteral("gio")).isEmpty())
+        return QStringLiteral("gio launch \"%1\"").arg(file);
+    return QStringLiteral("gtk-launch \"%1\"").arg(entry);
+}
 
 NotifySettings NotifySettings::from(const Config &cfg) {
     NotifySettings s;
@@ -128,6 +133,10 @@ NotifyProvider::NotifyProvider(QDBusConnection bus, QByteArray address, NotifySe
     auto *watcher = new QDBusServiceWatcher(QString::fromLatin1(kServer), m_bus, QDBusServiceWatcher::WatchForOwnerChange, this);
     connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
             [this](const QString &, const QString &, const QString &owner) { watchServer(owner); });
+    askOwner();
+}
+
+void NotifyProvider::askOwner() {
     auto *ask = new QDBusPendingCallWatcher(m_bus.interface()->asyncCall(QStringLiteral("GetNameOwner"), QString::fromLatin1(kServer)), this);
     connect(ask, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
         call->deleteLater();
@@ -160,6 +169,19 @@ void NotifyProvider::watchServer(const QString &owner) {
         emit monitoringChanged();
         return;
     }
+    // the monitor's connection dropped (#117): say so, then look for the server again a moment later
+    connect(m_monitor.get(), &NotifyMonitor::lost, this, [this, lost = m_monitor.get()] {
+        QTimer::singleShot(0, this, [this, lost] {
+            if (m_monitor.get() != lost)
+                return;
+            m_monitor.reset();
+            emit monitoringChanged();
+            QTimer::singleShot(2000, this, [this] {
+                if (!m_monitor)
+                    askOwner();
+            });
+        });
+    });
     connect(m_monitor.get(), &NotifyMonitor::notifyCalled, this, &NotifyProvider::onCall);
     connect(m_monitor.get(), &NotifyMonitor::notifyReplied, this, &NotifyProvider::onReplied);
     connect(m_monitor.get(), &NotifyMonitor::closed, this, [this](quint32 id, quint32 reason) {
@@ -329,7 +351,7 @@ void NotifyProvider::invokeAction(quint32 id, const QString &key, const QString 
     // mirror: the server (Plasma) owns the notification, so the action goes through it and it tells the app
     // (ActionInvoked); a server without org.kde.NotificationManager answers with an error and a click on the body
     // opens the app instead
-    const QString launch = key == QLatin1String("default") ? launchCommand(desktopEntry) : QString();
+    const QString launch = key == QLatin1String("default") ? desktopLaunchCommand(desktopEntry) : QString();
     QDBusMessage msg = QDBusMessage::createMethodCall(QString::fromLatin1(kServer), kPath,
                                                       QStringLiteral("org.kde.NotificationManager"), QStringLiteral("InvokeAction"));
     msg << id << key;
@@ -460,7 +482,7 @@ void NotifyProvider::openGroup(const QString &app) {
     const AppGroup *g = m_book.group(app);
     if (!g)
         return;
-    const QString launch = launchCommand(g->desktopEntry);
+    const QString launch = desktopLaunchCommand(g->desktopEntry);
     QList<quint32> ids = noticeIds(*g);
     const auto last = std::find_if(g->notices.cbegin(), g->notices.cend(), [](const Notice &n) { return n.hasDefault && n.id; });
     if (last != g->notices.cend() && serving()) {
