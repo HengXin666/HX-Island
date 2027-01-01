@@ -59,6 +59,12 @@ jobs:
           arch: linux_gcc_64
           cache: true
 
+      # islandcore links QtSql for CC Switch's sqlite (aiquota); linuxdeploy-plugin-qt deploys every SQL driver it
+      # finds and the aqt Qt ships Mimer / ODBC / ... drivers whose client libraries are not on the runner. Only the
+      # SQLite driver is used: drop the others from this throwaway Qt before deploying
+      - name: Keep only the SQLite SQL driver
+        run: find "${QT_ROOT_DIR}/plugins/sqldrivers" -name 'libqsql*.so' ! -name 'libqsqlite.so' -print -delete
+
       - name: Qt version (LayerShellQt uses Qt private API, so its cache is per exact Qt release)
         run: echo "QT_FULL_VERSION=$("${QT_ROOT_DIR}/bin/qmake" -query QT_VERSION)" >> "${GITHUB_ENV}"
 
