@@ -142,13 +142,14 @@ Item {
     }
 
     Repeater {
-        model: root.entries
+        model: root.entries.map(p => p.id) // modelData: the page id (tests/tst_tab_sync reads it with `current`)
         Item {
             id: cell
             objectName: "pageDot"
-            required property var modelData
+            required property string modelData
             required property int index
-            readonly property bool isCurrent: index === root.current
+            readonly property var face: root.entries[index] || ({ id: modelData, name: "", icon: "" })
+            readonly property bool current: index === root.current
             readonly property real dotX: root.dots.x[index] !== undefined ? root.dots.x[index] : 0
             readonly property real dotW: root.dots.w[index] !== undefined ? root.dots.w[index] : D.DOT_W
             readonly property real k: root.dockL.k[index] !== undefined ? root.dockL.k[index] : 1
@@ -167,13 +168,13 @@ Item {
                 width: cell.dotW; height: D.DOT_H; radius: D.DOT_H / 2
                 color: Qt.rgba((92 + (255 - 92) * cell.on) / 255, (92 + (255 - 92) * cell.on) / 255, (96 + (255 - 96) * cell.on) / 255, 1)
                 Rectangle { // hover halo on a page not shown
-                    visible: cell.under && !cell.isCurrent
+                    visible: cell.under && !cell.current
                     x: -1; y: -1; width: parent.width + 2; height: parent.height + 2; radius: 3
                     color: Qt.rgba(1, 1, 1, D.DOT_HOVER_A / 255)
                 }
             }
             Rectangle { // the shown page in the dock: a soft block behind its icon (daozai src/app.rs:6296 21×18 r5)
-                visible: cell.isCurrent && root.e > 0.01
+                visible: cell.current && root.e > 0.01
                 opacity: Math.min(1, root.e)
                 width: 21 * cell.k; height: 18 * cell.k; radius: 5 * cell.k
                 x: cell.centre - width / 2; y: cell.iconY - height / 2
@@ -184,15 +185,15 @@ Item {
                 readonly property real peak: D.DOCK_ICON * (1 + D.DOCK_A)
                 visible: root.e > 0.01
                 opacity: Math.min(1, root.e * 1.5)
-                icon: cell.modelData.icon
+                icon: cell.face.icon
                 size: peak
-                color: cell.isCurrent || cell.under ? "#ffffff" : "#aeaeae" // daozai src/app.rs:6291 gray 174 → white
+                color: cell.current || cell.under ? "#ffffff" : "#aeaeae" // daozai src/app.rs:6291 gray 174 → white
                 scale: (D.DOCK_ICON / peak) * cell.k * Math.min(1, root.e)
                 x: cell.centre - width / 2
                 y: cell.iconY - height / 2 // grows upwards, its foot on the plate
             }
             Rectangle { // the name of the page under the cursor, above its icon
-                visible: cell.under && root.e > 0.3 && cell.modelData.name !== ""
+                visible: cell.under && root.e > 0.3 && cell.face.name !== ""
                 opacity: Math.min(1, (root.e - 0.3) / 0.5)
                 width: Math.min(120, label.implicitWidth + 12); height: 18; radius: 6
                 x: Math.max(4, Math.min(root.width - width - 4, cell.centre - width / 2))
@@ -207,7 +208,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     maximumLineCount: 1
-                    text: cell.modelData.name
+                    text: cell.face.name
                     color: "#ffffff"
                     font.pixelSize: 11
                 }
