@@ -152,3 +152,24 @@ function big(n) {
         return (v / 10000).toFixed(v >= 100000 ? 0 : 1) + "万"
     return String(v)
 }
+
+// the agenda's month grid, as 岛仔's calendar: the weeks of `day`'s month, Monday first, days of the months around
+// it dimmed, `day` marked. 5 or 6 rows of 7.
+function monthGrid(day) {
+    const y = day.getFullYear(), m = day.getMonth()
+    const first = new Date(y, m, 1)
+    const lead = (first.getDay() + 6) % 7 // Mondays first
+    const days = new Date(y, m + 1, 0).getDate()
+    const rows = Math.ceil((lead + days) / 7)
+    const cells = []
+    for (let i = 0; i < rows * 7; i++) {
+        const d = new Date(y, m, 1 - lead + i)
+        cells.push({ n: d.getDate(), inMonth: d.getMonth() === m, today: d.getMonth() === m && d.getDate() === day.getDate() })
+    }
+    return { rows: rows, cells: cells }
+}
+
+// "11月1日" for the calendar's 今天 line
+function dayLabel(day) {
+    return (day.getMonth() + 1) + "月" + day.getDate() + "日"
+}

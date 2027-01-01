@@ -270,6 +270,7 @@ Item {
                 bind("tray", () => root.tray)
                 // 保持展开 and a file dragged out of the shelf hold the island open (the workbench page)
                 bind("keepOpen", () => root.keepOpen)
+                bind("clockNow", () => root.clockNow) // shots: the fixed clock the top bar reads
                 if (item.keepOpenToggled)
                     item.keepOpenToggled.connect(() => root.keepOpen = !root.keepOpen)
                 if (item.draggingChanged)

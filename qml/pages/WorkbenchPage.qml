@@ -1,6 +1,8 @@
 // WorkbenchPage: 岛仔's 工作台 on one page: 日程, 待办, 消息, 置物架 and 剪贴板, switched by a small text switch at the
-// top of the left column so the section shown is always named. Every section has the same two columns: on the left
-// the headline (a big number or time with two short lines) and capsule buttons, on the right the #1c1c1e list card.
+// top left of the content area so the section shown is always named. Each section is laid out as 岛仔 lays out its
+// page: 待办 and 消息 in two columns (headline and capsule buttons left, the #1c1c1e list card right); 日程 as 岛仔's
+// calendar (the month left, the day right); 置物架 as five file tiles and 剪贴板 as one list card across the whole
+// width, their buttons small on the switch's line.
 // The page fills the content area the frame gives it (about 440 x 110) and never grows; the frame draws the page
 // name from titleParts (one per section: 今日日程, 待办清单, 通知消息, 置物架, 剪贴板) and the arrows and dots.
 // It reads the cards themselves (agenda, notify, otp, shelf, clip: workbench.js feed), so the providers are untouched
@@ -33,6 +35,8 @@ Item {
     readonly property color muted: "#8e8e93"
     // the times the rows print and the agenda's "12 分钟后" move only while the page is on screen
     property real clock: Date.now()
+    property var clockNow: null     // shots: the frame's fixed clock (11月1日 周日 09:41), so the calendar agrees
+    readonly property date today: clockNow ? clockNow : new Date(clock)
 
     function act(card, id) {
         if (hub && card && id)

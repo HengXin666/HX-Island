@@ -1,5 +1,6 @@
-// WbClip: the workbench's 剪贴板 section, as 岛仔's clip list: how many texts on the left with 搜索 and 保持展开; on the
-// right Klipper's newest texts, pinned ones first: a dot (or the pin), the text on one line, when it was copied. A tap
+// WbClip: the workbench's 剪贴板 section, as 岛仔's clip list (daozai README shelf, right): one list card across the
+// whole width, how many with 搜索 and 保持展开 small on the switch's line at the right; the card lists Klipper's
+// newest texts, pinned ones first: a dot (or the pin), the text on one line, when it was copied, the pin. A tap
 // copies the text again (clip provider "copy:<key>", Klipper setClipboardContents) and the row says 已复制 for a
 // moment; the pin keeps a text on the island after Klipper forgets it; the whole text (up to its first lines) is
 // the row's tooltip. 搜索 turns the card's first line into a filter field.
@@ -37,64 +38,64 @@ Item {
             field.text = ""
     }
 
-    Item { // the left column under the switch
-        x: 0
-        y: root.wb.switchH + 2
-        width: root.wb.leftW
-        height: root.height - y
-        WbHero {
-            width: parent.width
-            value: root.query.trim() !== "" ? String(root.shown.length) : Wb.big(root.items.length)
-            caption: root.copiedKey !== "" ? "已复制" : root.query.trim() !== "" ? "条找到 / " + root.items.length : "条记录"
-            hot: root.copiedKey !== ""
-            accent: root.wb.accent
-            detail: root.items.length ? "点一下重新复制" : "还没有复制过文字"
+    Row { // on the switch's line, at the right, as 岛仔's 清空: how many, 搜索 and 保持展开
+        id: tools
+        objectName: "wbClipTools"
+        anchors.right: parent.right
+        height: root.wb.switchH
+        spacing: 6
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.items.length > 0
+            text: root.query.trim() !== "" ? "找到 " + root.shown.length + " / " + root.items.length : Wb.big(root.items.length) + " 条"
+            color: root.wb.muted
+            font.pixelSize: 11
+            font.features: { "tnum": 1 }
         }
-        Row {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            spacing: 6
-            WbPill {
-                objectName: "wbClipSearch"
-                visible: root.items.length > 3 || root.searching
-                iconName: root.searching ? "x" : "search"
-                text: root.searching ? "收起" : "搜索"
-                on: root.searching
-                accent: root.wb.accent
-                onClicked: root.searching = !root.searching
-            }
-            WbPill {
-                objectName: "keepOpen"
-                iconName: "pin"
-                text: "保持展开"
-                on: root.wb.keepOpen
-                accent: root.wb.accent
-                tip: on ? "移开时收起" : "移开时也不收起"
-                onClicked: root.wb.keepOpenToggled()
-            }
+        WbPill {
+            objectName: "wbClipSearch"
+            height: parent.height
+            visible: root.items.length > 3 || root.searching
+            iconName: root.searching ? "x" : "search"
+            text: root.searching ? "收起" : "搜索"
+            on: root.searching
+            accent: root.wb.accent
+            onClicked: root.searching = !root.searching
+        }
+        WbPill {
+            objectName: "keepOpen"
+            height: parent.height
+            iconName: "pin"
+            text: "保持展开"
+            on: root.wb.keepOpen
+            accent: root.wb.accent
+            tip: on ? "移开时收起" : "移开时也不收起"
+            onClicked: root.wb.keepOpenToggled()
         }
     }
 
     WbCard {
         id: box
-        x: root.wb.leftW + root.wb.gap
-        width: root.width - x
-        height: root.height
+        y: root.wb.switchH + 4
+        width: root.width
+        height: root.height - y
+        radius: 12
+        inset: 4
         model: root.shown
         empty: root.items.length ? "没有找到 “" + root.query.trim() + "”" : "还没有复制过文字"
         // the search field takes the card's first line
-        list.y: root.searching ? 6 + 30 : 6
-        list.height: box.height - box.list.y - 6
+        list.y: root.searching ? 4 + 20 : 4
+        list.height: box.height - box.list.y - 4
         delegate: Item {
             id: row
             objectName: "clipRow"
             required property var modelData
             readonly property bool copied: root.copiedKey === modelData.key
             width: ListView.view.width - (ListView.view.more ? 6 : 0)
-            height: 30
+            height: 19
             Rectangle {
                 anchors.fill: parent
-                radius: 8
+                radius: 6
                 color: tap.pressed ? Qt.rgba(1, 1, 1, 0.14) : row.copied ? Qt.rgba(1, 1, 1, 0.1) : hover.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.durFast } }
             }
@@ -117,7 +118,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.modelData.text || ""
                 color: "#ffffff"
-                font.pixelSize: 14
+                font.pixelSize: 13
                 elide: Text.ElideRight
                 maximumLineCount: 1
                 textFormat: Text.PlainText
@@ -140,7 +141,7 @@ Item {
                 GlyphButton {
                     objectName: "clipPin"
                     anchors.verticalCenter: parent.verticalCenter
-                    opacity: row.modelData.pinned || hover.hovered ? 1 : 0
+                    opacity: row.modelData.pinned || hover.hovered ? 1 : 0.45 // 岛仔 keeps the pins showing, grey
                     iconName: "pin"
                     size: 13
                     color: row.modelData.pinned ? Theme.info : Qt.rgba(1, 1, 1, 0.6)
@@ -157,10 +158,10 @@ Item {
 
         Rectangle { // 搜索: the field on the card's first line (the island takes keys once clicked)
             visible: root.searching
-            x: 6; y: 6
-            width: parent.width - 12
-            height: 26
-            radius: 13
+            x: 4; y: 3
+            width: parent.width - 8
+            height: 20
+            radius: 10
             color: "#2c2c2e"
             Icon {
                 id: lens

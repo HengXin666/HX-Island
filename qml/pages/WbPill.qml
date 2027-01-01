@@ -57,7 +57,7 @@ B.AbstractButton {
                 width: Math.min(implicitWidth, Math.max(0, root.width - 16 - (root.iconName !== "" ? 18 : 0)))
                 text: root.text
                 color: root.on && !root.primary ? root.accent : "#ffffff"
-                font.pixelSize: 13
+                font.pixelSize: root.height < 24 ? 12 : 13 // the small ones on the switch's line
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
