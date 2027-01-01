@@ -423,21 +423,23 @@ Item {
     readonly property real restH: root.shown === "banner" ? notifyBanner.implicitHeight : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
     readonly property bool swelling: !root.open && holdTimer.running && hover.inside // 悬停微胀 (daozai src/app.rs:5453-5462)
     readonly property real rate2: root.motionRate * root.motionRate
+    // reduced motion, and the still shots (forcedState), land on the target at once
+    readonly property bool springs: !Theme.reducedMotion && root.forcedState === ""
     DzSpring { // page_height (OPEN_H)
         id: pageHS
-        enabled: !Theme.reducedMotion
+        enabled: root.springs
         target: expandedLoader.item ? root.openH : Dz.kPH
         stiffness: A.OPEN_H[0] * root.rate2; zeta: A.OPEN_H[1]
     }
     DzSpring { // page_width (OPEN_W); 419 unless a page is wider
         id: pageWS
-        enabled: !Theme.reducedMotion
+        enabled: root.springs
         target: Dz.kPW
         stiffness: A.OPEN_W[0] * root.rate2; zeta: A.OPEN_W[1]
     }
     DzSpring { // w
         id: wS
-        enabled: !Theme.reducedMotion
+        enabled: root.springs
         target: root.bigShape ? pageWS.target : root.swelling ? root.restW * A.SWELL[0] : root.restW
         stiffness: root.bigShape ? A.OPEN_W[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
         zeta: root.bigShape ? A.OPEN_W[1] : root.swelling ? A.SWELL_K[1] : A.CLOSE[1]
@@ -445,7 +447,7 @@ Item {
     }
     DzSpring { // h: open, it heads for page_height's target
         id: hS
-        enabled: !Theme.reducedMotion
+        enabled: root.springs
         target: root.bigShape ? pageHS.target : root.swelling ? root.restH * A.SWELL[1] : root.restH
         stiffness: root.bigShape ? A.OPEN_H[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
         zeta: root.bigShape ? A.OPEN_H[1] : root.swelling ? A.SWELL_K[1] : A.CLOSE[1]
@@ -562,7 +564,7 @@ Item {
             width: 420
             active: root.pagesLoaded // lazy: the pages exist only while open (and fading out)
             // 内容只随形体揭开: no scale, clipped to the panel, fades in from 50 % of the progress (daozai src/app.rs:4183)
-            opacity: Theme.reducedMotion ? 1 : A.reveal(shell.progress, root.open)
+            opacity: root.springs ? A.reveal(shell.progress, root.open) : 1
             sourceComponent: ExpandedView {
                 hub: root.hub
                 visiblePages: root.visiblePages
