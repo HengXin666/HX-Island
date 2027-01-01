@@ -13,9 +13,9 @@ namespace island::icon {
 inline const QString hako = QStringLiteral("app:hx-hako");
 inline const QString media = QStringLiteral("music"); // a song without album art
 inline const QString video = QStringLiteral("film");  // a video without a thumbnail
-inline const QString pxy = QStringLiteral("globe"); // the proxy; net (arrow-up-down) is the line rate
+inline const QString pxy = QStringLiteral("app:hx-pxy"); // HX-Pxy's own icon (falls back to providerGlyph pxy); net is the line rate
 inline const QString webx = QStringLiteral("server");
-inline const QString top = QStringLiteral("activity");
+inline const QString top = QStringLiteral("app:com.hengxin666.HXTop"); // HX-Top's own icon (falls back to providerGlyph top)
 inline const QString voice = QStringLiteral("hx:mic");
 inline const QString reminder = QStringLiteral("bell");
 inline const QString audio = QStringLiteral("volume-2");

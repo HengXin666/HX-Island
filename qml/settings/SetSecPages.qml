@@ -37,7 +37,8 @@ SetSection {
         list.splice(to, 0, k)
         sec.s.put("pages.order", list)
     }
-    readonly property var residentDefault: ["battery", "pet", "clock", "weather", "quota", "music", "focus", "performance", "wireless"] // daozai src/bar_layout.rs:22 DEFAULT_ORDER
+    // without PET: 吉祥物 is not done on Linux (BASELINE §5, #54 u1)
+    readonly property var residentDefault: ["battery", "clock", "weather", "quota", "music", "focus", "performance", "wireless"] // daozai src/bar_layout.rs:22 DEFAULT_ORDER
 
     SetText { Layout.fillWidth: true; px: 12; color: SetPal.intro; text: "选择需要的页面和状态组件。" }
     SetLabel { text: "岛上显示" }
@@ -52,7 +53,7 @@ SetSection {
         SetResidentStrip {
             Layout.fillWidth: true
             order: {
-                const saved = sec.s.val("general.resident_order", [])
+                const saved = (sec.s.val("general.resident_order", []) || []).filter(k => k !== "pet")
                 return saved.concat(sec.residentDefault.filter(k => saved.indexOf(k) < 0))
             }
             active: ({ "clock": sec.s.val("general.show_clock", true), "battery": sec.s.val("general.show_battery", true),
@@ -60,7 +61,7 @@ SetSection {
                        "wireless": sec.s.val("general.show_wireless", true) && sec.s.moduleOn("wireless"),
                        "performance": sec.s.val("general.show_performance", true) && sec.s.moduleOn("performance"),
                        "quota": sec.s.val("general.show_quota", true) && sec.s.moduleOn("quota"),
-                       "pet": sec.s.val("general.pet", true), "music": false, "focus": false })
+                       "music": false, "focus": false })
             onReordered: list => sec.s.put("general.resident_order", list)
         }
         SetHint { text: "灰色图标为暂未显示的组件；位置会保留。" }
