@@ -38,7 +38,8 @@ Item {
         const bySlot = {}, out = []
         for (const id of pageIds) {
             const s = slotFor(id)
-            if (s < 99 && !Island.pageOn(s, hub && hub.pagesEnabled ? hub.pagesEnabled : null))
+            // the tray drawer (98) is always a page; cards 岛仔 has no page for (99) and pages turned off are not
+            if (s !== 98 && !Island.pageOn(s, hub && hub.pagesEnabled ? hub.pagesEnabled : null))
                 continue
             if (s >= 98) { out.push({ id: id, s: s }); continue }
             const c = cardById[id] || null, prim = Island.primaryKind(s)
@@ -262,6 +263,7 @@ Item {
         Repeater {
             model: root.multi ? root.ring : []
             Rectangle {
+                objectName: "pageDot"
                 required property string modelData
                 required property int index
                 readonly property bool current: index === root.index
