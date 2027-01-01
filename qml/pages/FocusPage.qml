@@ -138,7 +138,6 @@ Item {
             y: 6
             width: 27; height: 27; radius: 13.5
             color: resetTap.pressed ? "#3a3a3e" : resetHover.hovered ? "#323236" : "#1c1c1e"
-            opacity: root.running ? 1 : 0.55
             Icon { anchors.centerIn: parent; name: "rotate-ccw"; size: 15; strokeWidth: 2.6; color: "#e6e6e6" }
             HoverHandler { id: resetHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: resetTap; onTapped: if (root.running) root.act("focus-stop") }
