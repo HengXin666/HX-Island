@@ -102,9 +102,46 @@ function grown(pts, by, y0) {
     return out
 }
 
-// The island body as one closed polygon (absolute coordinates), ready for a PathPolyline
-function body(x, y, w, h, p, feather) {
-    var pts = grown(outline(sections(x, y, x + w, y + h, p.flare, p.flareH, p.radius)), (feather || 1) * 0.5, y)
+// egui rounds a rect_filled box to the physical pixel grid (RectShape round_to_pixels)
+function snap(x0, y0, x1, y1, feather) {
+    var px = feather || 1
+    function r(v) { return Math.round(v / px) * px }
+    return [r(x0), r(y0), r(x1), r(y1)]
+}
+
+// egui keeps a corner radius as a whole number (CornerRadius u8) and draws it 0.4 larger (tessellate_rect)
+function eguiRadius(r) {
+    var n = Math.min(255, Math.max(0, Math.round(r)))
+    return n > 0 ? n + 0.4 : 0
+}
+
+// 岛仔's 胶囊 (IslandShape::Pill): a rounded rectangle, every corner round (src/app.rs paint_body: rect_filled)
+function roundedRows(x0, y0, x1, y1, radius) {
+    var r = Math.max(0, Math.min(radius, (y1 - y0) * 0.5, (x1 - x0) * 0.5))
+    var rows = []
+    for (var i = N_CORNER; i >= 1; --i) { // the top corners, mirrored from the bottom ones
+        var a = i / N_CORNER * Math.PI / 2
+        rows.push([y0 + r - r * Math.sin(a), x0 + r - r * Math.cos(a), x1 - r + r * Math.cos(a)])
+    }
+    rows.push([y0 + r, x0, x1])
+    if (y1 - r > y0 + r)
+        rows.push([y1 - r, x0, x1])
+    for (var j = 1; j <= N_CORNER; ++j) {
+        var b = j / N_CORNER * Math.PI / 2
+        rows.push([y1 - r + r * Math.sin(b), x0 + r - r * Math.cos(b), x1 - r + r * Math.cos(b)])
+    }
+    return rows
+}
+
+// The island body as one closed polygon (absolute coordinates), ready for a PathPolyline. The 刘海 hangs from the
+// top edge y; the 胶囊 floats
+function body(x, y, w, h, p, feather, pill) {
+    var half = (feather || 1) * 0.5
+    if (pill) { // egui's rect_filled snaps the box to whole physical px, then feathers across the edge
+        var b = snap(x, y, x + w, y + h, feather)
+        return outline(roundedRows(b[0], b[1], b[2], b[3], eguiRadius(p.radius)))
+    }
+    var pts = grown(outline(sections(x, y, x + w, y + h, p.flare, p.flareH, p.radius)), half, y)
     return flush(pts, y)
 }
 
@@ -125,7 +162,7 @@ function shadowK() {
 // src/shape.rs shadow() for strength smoothstep(0.1, 0.9, pc) * shadowK (src/app.rs:4077): four grown copies of the
 // outline, each a translucent black fading out over grow * 0.9. Each copy's fade is drawn as `steps` nested fills.
 // Returns [{ alpha, points }] from the outermost in, empty when there is no shadow
-function shadow(x, y, w, h, p, pc, steps) {
+function shadow(x, y, w, h, p, pc, steps, pill, feather) {
     var strength = smoothstep(0.1, 0.9, clamp01(pc)) * shadowK()
     var out = []
     if (strength <= 0.01)
@@ -133,6 +170,12 @@ function shadow(x, y, w, h, p, pc, steps) {
     var layers = [[10, 0.035], [6.5, 0.05], [3.5, 0.07], [1.5, 0.09]]
     for (var l = 0; l < layers.length; ++l) {
         var grow = layers[l][0], a = layers[l][1] * strength
+        if (pill) { // src/app.rs pill_shadow(): solid rounded rectangles, grown on every side
+            var sb = snap(x - grow * 0.6, y - grow * 0.3, x + w + grow * 0.6, y + h + grow, feather)
+            var rr = roundedRows(sb[0], sb[1], sb[2], sb[3], eguiRadius(p.radius + grow * 0.8))
+            out.push({ alpha: a, points: outline(rr) })
+            continue
+        }
         var pts = outline(sections(x - grow * 0.6, y, x + w + grow * 0.6, y + h + grow, p.flare, p.flareH, p.radius + grow * 0.8))
         var f = grow * 0.9
         var n = Math.max(1, Math.min(steps || 4, Math.round(f)))

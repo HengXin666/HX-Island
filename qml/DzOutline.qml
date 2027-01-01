@@ -4,6 +4,7 @@
 // shoulder height and corner radius follow the open progress continuously (daozai src/app.rs:4056-4066), in every
 // state (the resident bar, a live activity, the drop target, expanding, collapsing). Behind it the drop shadow
 // 岛仔 fades in as it opens (src/shape.rs shadow(): four grown copies, each fading out, top edge never feathered).
+// The 胶囊 (pill, off the top edge) is 岛仔's rounded rectangle with its pill_shadow instead.
 //   DzOutline { anchors.fill: parent; shapeX: shell.x; shapeY: shell.y; shapeW: shell.width; shapeH: shell.height
 //               restH: 30; pageH: 180; pill: false; fill: "#000000" }
 pragma ComponentBehavior: Bound
@@ -35,8 +36,8 @@ Item {
             out[i] = Qt.point(pts[i].x, pts[i].y)
         return out
     }
-    readonly property var bodyPoints: polyline(DzShape.body(shapeX, shapeY, shapeW, shapeH, params, feather))
-    readonly property var shadowLayers: shadow ? DzShape.shadow(shapeX, shapeY, shapeW, shapeH, params, progress, 4) : []
+    readonly property var bodyPoints: polyline(DzShape.body(shapeX, shapeY, shapeW, shapeH, params, feather, pill))
+    readonly property var shadowLayers: shadow ? DzShape.shadow(shapeX, shapeY, shapeW, shapeH, params, progress, 4, pill, feather) : []
 
     Repeater { // the shadow's nested fills (at most 4 + 4 + 3 + 1), outermost first
         model: 12

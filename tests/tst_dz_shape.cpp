@@ -110,6 +110,22 @@ private slots:
         QVERIFY(qAbs(pts.property(36).property("y").toNumber() - 180.5) < 1e-6);
     }
 
+    // 胶囊: 岛仔's rounded rectangle (egui rect_filled, box snapped to whole physical px), all four corners round,
+    // nothing above its top
+    void capsuleIsRoundAllRound() {
+        const QJSValue p = params(1, 419, 180, true);
+        QCOMPARE(p.property("radius").toNumber(), 26.0);
+        const QJSValue pts = fn("body").call({30.5, 6, 419, 180, p, 1, true});
+        double top = 1e9, minX = 1e9;
+        for (int i = 0; i < pts.property("length").toInt(); ++i) {
+            top = qMin(top, pts.property(quint32(i)).property("y").toNumber());
+            minX = qMin(minX, pts.property(quint32(i)).property("x").toNumber());
+        }
+        QCOMPARE(top, 6.0);
+        QCOMPARE(minX, 31.0); // 30.5 snapped like egui
+        QCOMPARE(pts.property(0).property("y").toNumber(), 6.0 + 26.0 - 26.0 * std::sin(M_PI / 2)); // starts on the top
+    }
+
     // the shadow fades in with the progress (smoothstep 0.1..0.9) and is four grown copies when open
     void shadow() {
         QCOMPARE(fn("shadow").call({0, 0, 163, 30, params(0, 163, 30), 0, 4}).property("length").toInt(), 0);

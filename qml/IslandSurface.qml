@@ -40,7 +40,11 @@ Item {
     property string forcedPage: ""  // shots: card id or "tray"
     signal pointerEntered()
     // px above the pill inside the surface: (panel - pillH) / 2 centres it in the panel strip (settings.pillTop)
-    property int pad: settings.pillTop !== undefined ? settings.pillTop : 0 // 岛仔 default island_shape Notch: flush with the top edge (daozai src/model.rs:575)
+    // 形状 (config appearance.shape, settings 外观): 刘海 by default (岛仔's island_shape Notch, daozai src/model.rs:575)
+    // hangs from the screen's top edge; 胶囊 floats below it, centred on the panel strip (settings.pillTop) or
+    // 岛仔's PILL_GAP 6 under the edge (src/app.rs:75)
+    readonly property bool capsule: !!hub && hub.islandShape === "capsule"
+    property int pad: !capsule ? 0 : settings.pillTop > 0 ? settings.pillTop : Dz.kPILL_GAP
     property string mode: "rest"    // rest | expanded (what the pointer asked for)
     property int rev: 0
     property bool holdOpen: false   // collapsing: the shape keeps its open size while the content fades out
@@ -319,7 +323,7 @@ Item {
         restH: root.shown === "compact" || root.shown === "hint" || (root.open && root.main) ? root.pillH : root.idleH
         pageH: (root.open || root.closing) && expandedLoader.item ? root.openH : Dz.kPH
         pageW: Dz.kPW
-        pill: root.pad !== 0 // off the top edge (placement=panel): 岛仔's 胶囊, no shoulders
+        pill: root.capsule // 岛仔's 胶囊: off the top edge, round all round, no shoulders
         fill: root.bodyFill
         Behavior on fill { ColorAnimation { duration: Theme.durBase } }
     }
@@ -329,7 +333,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         // 刘海: hangs from the screen's top edge in every state (daozai src/side_dock.rs island_rect: gap 0 for the
         // notch). 胶囊 (pillTop > 0): centred on the panel strip while pill sized, then pinned so it grows downward
-        y: root.pad === 0 ? 0 : Math.max(root.pad, root.pad + (root.pillH - height) / 2)
+        y: !root.capsule ? 0 : Math.max(root.pad, root.pad + (root.pillH - height) / 2)
         // fades away into idle instead of vanishing; fades in from the small pill it then grows out of
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }

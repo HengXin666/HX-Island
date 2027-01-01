@@ -124,6 +124,14 @@ void ProviderHub::setPagesOrder(const QStringList &order) {
     emit pagesOrderChanged();
 }
 
+void ProviderHub::setIslandShape(const QString &shape) {
+    const QString s = shape == QLatin1String("capsule") ? shape : QStringLiteral("notch");
+    if (m_islandShape == s)
+        return;
+    m_islandShape = s;
+    emit islandShapeChanged();
+}
+
 void ProviderHub::setHoverSwitch(bool on) {
     if (m_hoverSwitch == on)
         return;
