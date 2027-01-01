@@ -3082,7 +3082,7 @@
     { "name": "frame-resident", "cards": ["aiquota/all", "weather/now"] },
     { "name": "frame-all", "cards": ["mpris/hxloli_studio", "agenda/today", "agenda/focus", "weather/now", "aiquota/all", "pxy/proxy", "webx/services", "hako/last"] },
     {"name": "workbench", "cards": ["agenda/wb", "notify/inbox", "shelf/files", "clip/history", "mpris/hxloli_studio"]},
-    {"name": "workbench-long", "cards": ["agenda/wb-long", "notify/wb-big", "notify/otp-stress", "shelf/long", "clip/long", "mpris/hxloli_studio"]},
+    {"name": "workbench-long", "cards": ["agenda/wb-long", "notify/wb-big", "shelf/long", "clip/long", "mpris/hxloli_studio"]},
     {"name": "workbench-empty", "cards": ["agenda/today-empty", "webx/services"]}
   ],
   "battery": 76
