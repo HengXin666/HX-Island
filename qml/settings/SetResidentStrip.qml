@@ -46,7 +46,7 @@ Rectangle {
                 Text {
                     anchors.centerIn: parent
                     text: ({ "clock": "07:40", "battery": "⚡", "music": "▮▮", "weather": "☀", "quota": "AI", "focus": "25:00",
-                             "performance": "◔", "wireless": "ᛒ", "date": "1月1日" })[cell.modelData] || "•"
+                             "performance": "◔", "wireless": "ᛒ", "pet": "▮▮", "date": "1月1日" })[cell.modelData] || "•"
                     color: cell.modelData === "focus" ? "#c0392b" : cell.modelData === "weather" ? "#f5c04a" : cell.modelData === "clock" ? "#ffffff" : "#b4b4b4"
                     font.pixelSize: cell.isClock ? 15 : cell.modelData === "focus" || cell.modelData === "quota" ? 9 : 12
                     font.weight: cell.isClock ? Font.Bold : Font.Normal

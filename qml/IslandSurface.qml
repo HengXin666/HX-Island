@@ -55,10 +55,12 @@ Item {
     property string hintTime: ""
     readonly property bool dropping: dropZone.over // files are being dragged over the island
 
-    readonly property int pillH: 36 // = ScreenManager::kPillHeight
+    // 岛仔's collapsed island is 30 tall whatever it shows (src/app.rs:58 BAR_H): the resident bar, a live activity's
+    // pill and the hint alike (= ScreenManager::kPillHeight)
+    readonly property int pillH: Dz.kBAR_H
     readonly property bool alwaysShowPill: settings.alwaysShowPill !== undefined ? !!settings.alwaysShowPill : true // 岛仔 always shows its resident bar
     property string clockNow: Qt.formatTime(new Date(), "hh:mm")
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.clockNow = Qt.formatTime(new Date(), "hh:mm") }
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: { root.clockNow = Qt.formatTime(new Date(), "hh:mm"); root.nowMs = Date.now() } }
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
 
     // the hub's rows as live model objects (a level change updates only what reads it)
@@ -117,6 +119,54 @@ Item {
     readonly property var batteryCard: cards.find(c => c && (c.provider === "battery" || c.id === "battery") && c.progress >= 0) || null
     readonly property var quotaCards: cards.filter(c => c && Island.template(c) === "quota" && c.progress >= 0)
     readonly property var musicCard: cards.find(c => c && Island.template(c) === "media") || null
+    // the resident bar's settings (config general, settings 页面管理): an item is on unless its switch is false
+    readonly property var general: hub && hub.general ? hub.general : ({})
+    function showItem(key) { return general[key] !== false }
+    function pageOn(key) { return !(hub && hub.pagesEnabled && hub.pagesEnabled[key] === false) }
+    // AI quota: one ring per account of the quota card(s), remaining per window (daozai src/quota_ui.rs ring)
+    readonly property var quotaRings: {
+        const out = []
+        for (const c of quotaCards)
+            for (const it of (c.items || []))
+                if (it && it.windows && it.windows.length)
+                    out.push({ provider: String(it.provider || it.id || "").toLowerCase(),
+                               remaining: it.windows.map(w => Math.max(0, Math.min(100, (1 - (w.used || 0)) * 100))) })
+        return out
+    }
+    // focus (agenda provider's timer card): the countdown runs on from the seconds the card last said
+    readonly property var timerCard: cards.find(c => c && c.provider === "agenda" && String(c.id).startsWith("agenda/focus") && c.active
+                                                  && c.detail && c.detail.leftSec >= 0) || null
+    property real focusStamp: Date.now()
+    readonly property int focusLeftSec: timerCard ? timerCard.detail.leftSec : -1
+    onFocusLeftSecChanged: focusStamp = Date.now()
+    property real nowMs: Date.now()
+    readonly property real focusLeft: timerCard ? Math.max(0, focusLeftSec - (nowMs - focusStamp) / 1000) : -1
+    readonly property bool focusRest: !!timerCard && timerCard.detail.phase !== "work"
+    readonly property real focusTotal: timerCard ? 60 * (focusRest ? (timerCard.detail.breakMin || 5) : (timerCard.detail.totalMin || timerCard.detail.workMin || 25)) : 0
+    // the bell: 4.5 s after a new unread notification (daozai src/extras.rs:742, app.rs:3133 notification_bell)
+    readonly property int unread: {
+        let n = 0
+        for (const c of cards)
+            if (c && c.kind === "notify" && c.provider === "notify")
+                n += parseInt(c.value) || 0
+        return n
+    }
+    property int lastUnread: -1
+    property real bellAt: 0
+    property bool bellOn: false
+    onUnreadChanged: {
+        if (lastUnread >= 0 && unread > lastUnread && pageOn("mail")) { bellAt = Date.now(); bellOn = true; bellTimer.restart() }
+        lastUnread = unread
+    }
+    Timer { id: bellTimer; interval: 4500; onTriggered: root.bellOn = false }
+    readonly property var perfCard: cards.find(c => c && c.provider === "top" && c.detail && c.detail.cpu !== undefined) || null
+    // wireless: the devices page's card; the lowest batteries first, at most two (settings: 最多两台)
+    readonly property var wirelessDevices: {
+        const c = cards.find(x => x && (x.kind === "wireless" || x.kind === "bluetooth") && x.detail && x.detail.devices)
+        if (!c)
+            return []
+        return c.detail.devices.slice().sort((a, b) => (a.battery >= 0 ? a.battery : 999) - (b.battery >= 0 ? b.battery : 999)).slice(0, 2)
+    }
     // config.json weather.pill: the cached weather (glyph + temperature) beside the hint's clock and in the idle pill
     readonly property var weatherPill: {
         const c = cardById["weather/now"]
@@ -269,7 +319,7 @@ Item {
     readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(Dz.kBAR_W, Math.min(Dz.kLYRIC_BAR_W, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
     readonly property int hintW: hintRow.implicitWidth + 26
-    readonly property int idleW: pinned.length ? Math.max(Dz.kBAR_MIN_W, 40 + pinned.length * 26) : Math.max(Dz.kBAR_MIN_W, idleWeather.implicitWidth + 2 * Dz.kRESIDENT_GAP) // resident content width, min 96 (daozai src/app.rs:3150, bar_layout.rs:168,190)
+    readonly property int idleW: pinned.length ? Math.max(Dz.kBAR_MIN_W, 40 + pinned.length * 26) : Math.ceil(residentBar.implicitWidth) // resident bar width, min 96 (daozai src/bar_layout.rs)
     readonly property int idleH: Dz.kBAR_H // daozai src/app.rs:58
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
@@ -358,23 +408,27 @@ Item {
                 PinnedTrayIcon { required property var modelData; item: modelData; onActivated: key => root.tray.activate(key, 0, 0) }
             }
         }
-        Row { // idle (resident bar): battery, clock, weather, quota rings, music — daozai src/bar_layout.rs:22 DEFAULT_ORDER, gap 12 (bar_layout.rs:190)
-            id: idleWeather
+        ResidentBar { // idle: 岛仔's resident bar (常驻态), its items in their order (daozai src/bar_layout.rs, app.rs:5700)
+            id: residentBar
+            objectName: "residentBar"
             visible: root.shown === "idle" && root.pinned.length === 0
             anchors.centerIn: parent
-            spacing: Dz.kRESIDENT_GAP
-            ProgressRing { visible: !!root.batteryCard; value: root.batteryCard ? root.batteryCard.progress : 0; size: 18; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter } // battery 20 (bar_layout.rs:20)
-            Text { text: root.clockNow; color: "#ffffff"; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter } // PILL_CLOCK 15.5 (daozai src/theme.rs:65)
-            Row {
-                visible: !!root.weatherPill; spacing: 4; anchors.verticalCenter: parent.verticalCenter
-                CardIcon { icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Repeater { // AI quota rings, 27 each (bar_layout.rs:20)
-                model: root.quotaCards
-                ProgressRing { required property var modelData; value: Math.max(0, 1 - modelData.progress); size: 18; color: modelData.urgency >= 1 ? Theme.warning : Theme.brand; anchors.verticalCenter: parent.verticalCenter }
-            }
-            CompactSlot { visible: !!root.musicCard; card: root.musicCard; role: "trailing"; audio: root.audio; palette: root.palette; shown: idleWeather.visible; anchors.verticalCenter: parent.verticalCenter } // music 14, bars animate while playing
+            width: implicitWidth
+            animate: visible && !root.hiddenIdle
+            order: root.general.resident_order || []
+            battery: root.showItem("show_battery") && root.batteryCard
+                     ? { pct: Math.round(root.batteryCard.progress * 100), charging: !!(root.batteryCard.detail && root.batteryCard.detail.charging) } : null
+            pet: root.general.pet !== false
+            clock: root.showItem("show_clock") ? root.clockNow : ""
+            weather: root.showItem("show_weather") && root.weatherPill ? { icon: root.weatherPill.icon, text: root.weatherPill.value, stale: !!(root.weatherPill.detail && root.weatherPill.detail.failed) } : null
+            quotas: root.showItem("show_quota") && !root.bellOn ? root.quotaRings : []
+            music: root.musicCard && !root.bellOn ? { playing: !!root.musicCard.active } : null
+            timer: root.focusLeft >= 0 ? { left: root.focusLeft, total: root.focusTotal, rest: root.focusRest } : null
+            bell: root.bellOn
+            bellAt: root.bellAt
+            performance: root.showItem("show_performance") && root.pageOn("performance") && root.perfCard
+                         ? { cpu: root.perfCard.detail.cpu, gpu: -1, mem: root.perfCard.detail.mem } : null
+            wireless: root.showItem("show_wireless") && root.pageOn("wireless") ? root.wirelessDevices : []
         }
         Row { // hint: what this is, when nothing is live
             id: hintRow
