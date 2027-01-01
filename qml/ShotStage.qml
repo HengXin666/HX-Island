@@ -207,7 +207,10 @@ Rectangle {
         { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "inbox", h: 240, name: "workbench-long-inbox" },
         { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "shelf", h: 240, name: "workbench-long-shelf" },
         { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "clip", h: 240, name: "workbench-long-clip" },
-        { scene: "workbench-empty", state: "expanded", page: "agenda/today-empty", section: "agenda", h: 240, name: "workbench-empty" }
+        { scene: "workbench-empty", state: "expanded", page: "agenda/today-empty", section: "agenda", h: 240, name: "workbench-empty" },
+        // music page with its lyric column, and long names (lane p1, #80 / #86)
+        { scene: "media-lyrics", state: "expanded", h: 240, name: "frame-music-lyrics" },
+        { scene: "media-long", state: "expanded", h: 240, name: "frame-music-long" }
     ]
 
     function shotList() {
