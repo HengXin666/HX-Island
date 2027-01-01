@@ -368,7 +368,8 @@ function pagerEntries(cards, kinds, front, enabled, order, visible) {
         out.push({ id: c.id, rank: liveRank(c, kinds, front), slot: pagePos(s, order) })
     }
     for (let i = 0; i < daozaiPages.length; ++i)
-        if (slotShown(i, enabled, visible || null) && !have[i])
+        // without a registry, HX 应用 (no kinds of its own, only the HX apps' cards) has no empty state to lead with
+        if (slotShown(i, enabled, visible || null) && !have[i] && (visible || i !== hxAppsSlot))
             out.push({ id: "dz:" + daozaiPages[i].key, rank: -1, slot: pagePos(i, order) })
     return out
 }
