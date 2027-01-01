@@ -37,35 +37,12 @@ Item {
     // a card-less page ("dz:<key>") shows its empty state; several cards on one page (邮箱 inbox + code, 置物架 shelf +
     // clips) are one page led by its primary card; 系统性能/工作台 stay off (daozai src/model.rs:575)
     function slotFor(id) { return Island.slotOf(id, cardById[id] || null) }
-    readonly property var ring: {
-        const bySlot = {}, out = []
-        for (const id of pageIds) {
-            const s = slotFor(id)
-            // the tray drawer (98) is always a page; cards 岛仔 has no page for (99) and pages turned off are not
-            if (s !== 98 && !Island.slotShown(s, hub && hub.pagesEnabled ? hub.pagesEnabled : null, visiblePages))
-                continue
-            if (s >= 98) { out.push({ id: id, s: s }); continue }
-            const c = cardById[id] || null, prim = Island.primaryKind(s)
-            if (bySlot[s] === undefined) { bySlot[s] = out.length; out.push({ id: id, s: s }) }
-            else if (prim !== "" && c && Island.template(c) === prim) out[bySlot[s]].id = id
-            else if (out[bySlot[s]].id.indexOf("dz:") === 0) out[bySlot[s]].id = id
-        }
-        const order = hub && hub.pagesOrder ? hub.pagesOrder : null // settings 页面管理's order (island.js pagePos)
-        return out.sort((a, b) => Island.pagePos(a.s, order) - Island.pagePos(b.s, order)).map(x => x.id)
-    }
-    // pageId may be a secondary card of a page (the code card of 邮箱): it shows that page
-    readonly property int index: {
-        const i = ring.indexOf(pageId)
-        if (i >= 0) return i
-        const s = slotFor(pageId)
-        const same = s < 98 ? ring.findIndex(id => slotFor(id) === s) : -1
-        if (same >= 0 || s >= 98)
-            return Math.max(0, same)
-        // the page is gone (nothing to show any more, or turned off): the nearest page that is still there
-        const slots = ring.map(id => slotFor(id)).filter(x => x < 98)
-        const near = Island.nearestSlot(s, slots, hub && hub.pagesOrder ? hub.pagesOrder : null)
-        return Math.max(0, near >= 0 ? ring.findIndex(id => slotFor(id) === near) : 0)
-    }
+    // the page ring (island.js pageRing): the one list the pager, the arrows, the wheel and the dots walk
+    readonly property var pagesOrder: hub && hub.pagesOrder ? hub.pagesOrder : null
+    readonly property var ring: Island.pageRing(pageIds, cardById, hub && hub.pagesEnabled ? hub.pagesEnabled : null,
+                                                pagesOrder, visiblePages)
+    // pageId may be a secondary card of a page (the code card of 邮箱): it shows that page; a page gone: the nearest
+    readonly property int index: Island.ringIndex(ring, pageId, cardById, pagesOrder)
     readonly property string shownId: focusCard ? "focus" : index < ring.length ? ring[index] : ""
     readonly property int shownSlot: focusCard ? 99 : slotFor(shownId)
     // the other cards on the shown page, by template (otp for 邮箱, clip for 置物架)
@@ -137,7 +114,7 @@ Item {
     }
     function step(d) {
         if (multi)
-            pageRequested(ring[(index + d + ring.length) % ring.length]) // wraps (daozai src/app.rs:2808)
+            pageRequested(ring[Island.ringStep(ring.length, index, d)]) // one page over, wraps (daozai src/app.rs:2808)
     }
     property int lastIndex: index
     // page turn, 岛仔's curves (daozai src/app.rs:2860-2913, 6045-6062): the new page slides in from PAGE_SLIDE (32 px)
@@ -273,26 +250,14 @@ Item {
             TapHandler { id: arrowTap; onTapped: root.step(parent.modelData) }
         }
     }
-    Row { // dots: y = panel_h - 7.2, 4×4 rgb(92,92,96), active 16×4 white, r 2, gap 4 (daozai src/app.rs:6243-6330)
-        z: 3
+    PageDots { // one dot per page of the ring, the shown one 16 wide; hover opens the page dock (qml/PageDots.qml)
+        z: 4
         visible: root.multi
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: root.height - 7.2 - 2
-        spacing: 4
-        Repeater {
-            model: root.multi ? root.ring : []
-            Rectangle {
-                objectName: "pageDot"
-                required property string modelData
-                required property int index
-                readonly property bool current: index === root.index
-                width: current ? 16 : 4; height: 4; radius: 2
-                Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
-                color: current ? "#ffffff" : dotHover.hovered ? Qt.rgba(1, 1, 1, 28/255 + 0.36) : Qt.rgba(92/255, 92/255, 96/255, 1)
-                HoverHandler { id: dotHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { margin: 4; onTapped: root.pageRequested(parent.modelData) }
-            }
-        }
+        anchors.fill: parent
+        pages: root.multi ? root.ring.map(id => Island.pageFace(id, root.cardById[id] || null)) : []
+        current: root.index
+        hoverSwitch: root.hoverSwitch
+        onRequested: id => root.pageRequested(id)
     }
     WheelHandler { // accumulate ≥ 8 within 0.18 s → turn, ≥ 0.08 s apart (daozai src/app.rs:3816-3870)
         enabled: root.multi
@@ -302,7 +267,7 @@ Item {
         property real lastTurn: 0
         onWheel: event => {
             const now = Date.now(), d = (event.angleDelta.y || event.angleDelta.x) / 8
-            if (now - last > 180) acc = 0
+            if (now - last > 180 || acc * d < 0) acc = 0 // a pause or a turn-back drops the rest (daozai src/app.rs:3838)
             last = now; acc += d
             if (Math.abs(acc) >= 8 && now - lastTurn >= 80) { root.step(acc < 0 ? 1 : -1); acc = 0; lastTurn = now }
             event.accepted = !root.overflowing
@@ -481,17 +446,6 @@ Item {
         color: Qt.rgba(1, 1, 1, 0.28)
     }
 
-    WheelHandler { // over the tray icons their own handler takes the wheel (Scroll)
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        property real acc: 0
-        onWheel: event => {
-            acc += Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? event.angleDelta.x : event.angleDelta.y
-            if (Math.abs(acc) >= 120) {
-                root.step(acc < 0 ? 1 : -1)
-                acc = 0
-            }
-        }
-    }
     DragHandler { // a sideways swipe on a touchpad or touch screen
         target: null
         xAxis.enabled: true
