@@ -22,8 +22,8 @@ Item {
     readonly property var colors: host ? host.ambientColors : []
     property int thickness: 72
     readonly property bool wanted: on && !!card && !!targetScreen && (placement === "edges" || placement === "bottom")
-    readonly property real sw: targetScreen ? targetScreen.width : 1
-    readonly property real sh: targetScreen ? targetScreen.height : 1
+    readonly property real sw: targetScreen ? targetScreen.geometry.width : 1
+    readonly property real sh: targetScreen ? targetScreen.geometry.height : 1
     readonly property real perimeter: 2 * (sw + sh)
 
     Repeater {
