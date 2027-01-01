@@ -26,6 +26,7 @@
 import QtQuick
 import HxUi
 import "island.js" as Island
+import "dzanim.js" as A
 
 Item {
     id: root
@@ -47,9 +48,6 @@ Item {
     property int pad: !capsule ? 0 : settings.pillTop > 0 ? settings.pillTop : Dz.kPILL_GAP
     property string mode: "rest"    // rest | expanded (what the pointer asked for)
     property int rev: 0
-    property bool holdOpen: false   // collapsing: the shape keeps its open size while the content fades out
-    property real heldH: 0          // that size: the page under the fading content may still change (an answered
-                                    // approval leaves focus), which must not move the shape before it shrinks
     property bool closing: false    // collapsing: until the shape is back to pill size
     property bool introHint: false  // the first 2.5 s after start
     property string hintTime: ""
@@ -62,6 +60,11 @@ Item {
     property string clockNow: Qt.formatTime(new Date(), "hh:mm")
     Timer { interval: 1000; running: true; repeat: true; onTriggered: { root.clockNow = Qt.formatTime(new Date(), "hh:mm"); root.nowMs = Date.now() } }
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
+    // 展开速度 (general.expand_speed): 岛仔's hover dwell before opening and its spring rate (daozai src/model.rs:1029-1045).
+    // hoverHoldMs 0 still means click only
+    readonly property string expandSpeed: root.general.expand_speed || "normal"
+    readonly property real motionRate: A.motionRate(expandSpeed)
+    readonly property int hoverDelayMs: Math.round(A.hoverDelay(expandSpeed, false) * 1000)
 
     // the hub's rows as live model objects (a level change updates only what reads it)
     Instantiator {
@@ -192,7 +195,7 @@ Item {
     // the final height from its first frame instead of re-targeting when the page's layout settles
     property bool pagesLoaded: false
     property bool pagesReady: false
-    readonly property bool bigShape: (open && pagesReady) || holdOpen
+    readonly property bool bigShape: open && pagesReady
     readonly property bool split: settings.splitBubble === true && shown === "compact" && !!second
     readonly property bool hiddenIdle: shown === "idle" && !alwaysShowPill && pinned.length === 0
     // full size from the moment the pointer arrives (the surface is ready before the shape grows) until the shape
@@ -230,23 +233,19 @@ Item {
         else
             hub.activate(card.id, actionId)
     }
-    // collapse: fade the content out, then let the shape shrink (bigShape false), then drop the content
+    // collapse: the shape shrinks at once (bigShape false) while the content fades with it, then the content goes
     onOpenChanged: {
         openPeakH = 0
         if (open) {
             pager.setOpen(true)
-            outro.stop()
-            holdOpen = false
             closing = false
             openPages()
         } else {
+            // 岛仔 collapses at once on its critically damped CLOSE spring; the content fades with the progress
+            // (reveal) on the way, and the pages go once the shape is back at rest size (daozai src/app.rs:5464-5478)
             pagesReady = false
-            if (expandedLoader.item && !Theme.reducedMotion) {
-                heldH = shell.height
-                holdOpen = true
+            if (expandedLoader.item && shell.moving()) {
                 closing = true
-                outro.target = expandedLoader.item
-                outro.restart()
             } else {
                 pagesLoaded = false
                 pager.setOpen(false)
@@ -257,30 +256,16 @@ Item {
     onClosingChanged: if (!closing && !open) pager.setOpen(false)
     function openPages() {
         pagesLoaded = true // synchronous Loader: the item exists on the next line
-        if (expandedLoader.item) {
-            expandedLoader.item.opacity = 1
+        if (expandedLoader.item)
             expandedLoader.item.settle()
-        }
         pagesReady = true
-    }
-    OpacityAnimator {
-        id: outro
-        from: 1; to: 0
-        duration: 100
-        onFinished: {
-            root.holdOpen = false // the shape starts shrinking on the same curve it grew with
-            if (!shell.morphing && !root.open) { // nothing to shrink (same size): done at once
-                root.closing = false
-                root.pagesLoaded = false
-            }
-        }
     }
     Connections {
         target: shell
         function onMorphingChanged() {
-            if (!shell.morphing && !root.holdOpen && root.closing) {
+            if (!shell.morphing && root.closing) {
                 root.closing = false
-                root.pagesLoaded = root.open // the pages go only once the shape is back at pill size
+                root.pagesLoaded = root.open // the pages go only once the shape is back at rest size
             }
         }
     }
@@ -314,8 +299,9 @@ Item {
         ScaleAnimator { id: scaler; from: 0.96; to: 1; duration: Theme.durSlow * 0.7; easing.type: Easing.OutCubic }
     }
 
-    Timer { id: holdTimer; interval: Math.max(1, root.hoverHoldMs); onTriggered: root.expandTo("") }
-    Timer { id: leaveTimer; interval: 400; onTriggered: if (!menu.opened && !root.held) root.mode = "rest" }
+    // hover dwell (意图缓冲) and leave delay, 岛仔's: hover_delay by 展开速度, LEAVE_DELAY 0.12 s (daozai src/app.rs:112, 5444-5466)
+    Timer { id: holdTimer; interval: Math.max(1, root.hoverDelayMs); onTriggered: root.expandTo("") }
+    Timer { id: leaveTimer; interval: Math.round(A.LEAVE_DELAY * 1000); onTriggered: if (!menu.opened && !root.held) root.mode = "rest" }
     // after a drop the pointer may not move again over the island: collapse unless it is there
     Timer { id: afterDrop; interval: 1800; onTriggered: if (!hover.inside && !root.held && root.mode === "expanded") root.mode = "rest" }
     Timer { id: menuLeaveTimer; interval: 1200; onTriggered: menu.close() }
@@ -422,13 +408,56 @@ Item {
         shapeX: shell.x; shapeY: shell.y; shapeW: shell.width; shapeH: shell.height
         // progress 0: the collapsed height it returns to (the resident bar, or the pill of a live activity)
         restH: root.shown === "compact" || root.shown === "hint" || (root.open && root.main) ? root.pillH : root.idleH
-        pageH: root.shown === "banner" ? notifyBanner.implicitHeight : (root.open || root.closing) && expandedLoader.item ? root.openH : Dz.kPH
-        pageW: Dz.kPW
+        // page_height's spring, as 岛仔's progress() reads it; the notification banner grows to its own height
+        pageH: root.shown === "banner" ? notifyBanner.implicitHeight : pageHS.pos
+        pageW: pageWS.pos
         pill: root.capsule // 岛仔's 胶囊: off the top edge, round all round, no shoulders
         fill: root.bodyFill
         Behavior on fill { ColorAnimation { duration: Theme.durBase } }
     }
-    IslandShape {
+    // the shape's size on 岛仔's springs (daozai src/app.rs:1351-1354, 5419-5530): w/h open on OPEN_W/OPEN_H (x rate^2),
+    // swell on SWELL_K while the pointer dwells, close on the critically damped CLOSE; page_height / page_width spring
+    // to the open page's size, and the open progress p = (h - rest) / (page_height - rest) drives the outline's
+    // shoulders and radius (DzOutline) and the content's reveal. Each spring steps on the frame time while unsettled
+    readonly property real restW: root.shown === "banner" ? notifyBanner.implicitWidth : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+    readonly property real restH: root.shown === "banner" ? notifyBanner.implicitHeight : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
+    readonly property bool swelling: !root.open && holdTimer.running && hover.inside // 悬停微胀 (daozai src/app.rs:5453-5462)
+    readonly property real rate2: root.motionRate * root.motionRate
+    // reduced motion, and the still shots (forcedState), land on the target at once
+    readonly property bool springs: !Theme.reducedMotion && root.forcedState === ""
+    DzSpring { // page_height (OPEN_H)
+        id: pageHS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
+        enabled: root.springs
+        target: expandedLoader.item ? root.openH : Dz.kPH
+        stiffness: A.OPEN_H[0] * root.rate2; zeta: A.OPEN_H[1]
+    }
+    DzSpring { // page_width (OPEN_W); 419 unless a page is wider
+        id: pageWS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
+        enabled: root.springs
+        target: Dz.kPW
+        stiffness: A.OPEN_W[0] * root.rate2; zeta: A.OPEN_W[1]
+    }
+    DzSpring { // w
+        id: wS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
+        enabled: root.springs
+        target: root.bigShape ? pageWS.target : root.swelling ? root.restW * A.SWELL[0] : root.restW
+        stiffness: root.bigShape ? A.OPEN_W[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
+        zeta: root.bigShape ? A.OPEN_W[1] : root.swelling ? A.SWELL_K[1] : A.CLOSE[1]
+        floor: root.open ? NaN : root.restW
+    }
+    DzSpring { // h: open, it heads for page_height's target
+        id: hS
+        onRunningChanged: Qt.callLater(shell.syncMorphing)
+        enabled: root.springs
+        target: root.bigShape ? pageHS.target : root.swelling ? root.restH * A.SWELL[1] : root.restH
+        stiffness: root.bigShape ? A.OPEN_H[0] * root.rate2 : root.swelling ? A.SWELL_K[0] : A.CLOSE[0]
+        zeta: root.bigShape ? A.OPEN_H[1] : root.swelling ? A.SWELL_K[1] : A.CLOSE[1]
+        floor: root.open ? NaN : root.restH
+    }
+    Item {
         id: shell
         objectName: "islandShell" // HX_ISLAND_FRAMELOG reads its size per frame (surface_window.cpp)
         anchors.horizontalCenter: parent.horizontalCenter
@@ -439,12 +468,19 @@ Item {
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
-        targetWidth: root.bigShape ? Dz.kPW : root.shown === "banner" ? notifyBanner.implicitWidth : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        readonly property real targetWidth: wS.target
+        readonly property real targetHeight: hS.target
+        // in motion: set after the frame's bindings settle (callLater), so the clip and the close sequence that read
+        // it never feed back into the springs inside one change (a QML binding loop through the page's layout)
+        property bool morphing: false
+        function moving() { return wS.running || hS.running || pageHS.running }
+        function syncMorphing() { morphing = moving() }
+        // 0 = rest, 1 = the open page (a little over 1 while it overshoots), daozai src/app.rs:3303-3312
+        readonly property real progress: (hS.pos - root.restH) / Math.max(1, pageHS.pos - root.restH)
+        width: wS.pos
+        height: hS.pos
+        clip: morphing // 岛仔 clips the content to the panel; a settled island draws nothing extra
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
-        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "banner" ? notifyBanner.implicitHeight : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: 0
-        shadow: false // the outline (DzOutline) draws the body and 岛仔's shadow
-        fill: "transparent"
 
         TapHandler {
             enabled: root.forcedState === "" && !root.open && root.shown !== "banner"
@@ -535,7 +571,8 @@ Item {
             id: expandedLoader
             width: 420
             active: root.pagesLoaded // lazy: the pages exist only while open (and fading out)
-            onLoaded: root.fadeIn(item)
+            // 内容只随形体揭开: no scale, clipped to the panel, fades in from 50 % of the progress (daozai src/app.rs:4183)
+            opacity: root.springs ? A.reveal(shell.progress, root.open) : 1
             sourceComponent: ExpandedView {
                 hub: root.hub
                 visiblePages: root.visiblePages

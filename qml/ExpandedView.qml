@@ -13,6 +13,7 @@ import QtQuick
 import HxUi
 
 import "island.js" as Island
+import "dzanim.js" as A
 
 Item {
     id: root
@@ -139,18 +140,24 @@ Item {
             pageRequested(ring[(index + d + ring.length) % ring.length]) // wraps (daozai src/app.rs:2808)
     }
     property int lastIndex: index
+    // page turn, 岛仔's curves (daozai src/app.rs:2860-2913, 6045-6062): the new page slides in from PAGE_SLIDE (32 px)
+    // on smoothstep over PAGE_TURN_DURATION (0.34 s) and fades in as 1 - the outgoing page's opacity (smoothstep
+    // 0..0.20 s); the title waits, then fades in on smoothstep 0.10..0.23 s. Driven by the frame time, idle at rest
+    property real turnTo: 0          // page_to_offset
+    property real turnE: A.PAGE_TURN_DURATION // page_e(): seconds since the turn
+    readonly property bool turning: turnE < A.PAGE_TURN_DURATION
     onShownIdChanged: {
-        slide.from = index === lastIndex ? 0 : index > lastIndex ? 32 : -32
+        turnTo = index === lastIndex ? 0 : index > lastIndex ? A.PAGE_SLIDE : -A.PAGE_SLIDE
         lastIndex = index
         body.contentY = 0
-        if (!Theme.reducedMotion)
-            swap.restart()
+        turnE = Theme.reducedMotion ? A.PAGE_TURN_DURATION : 0
     }
-    ParallelAnimation {
-        id: swap
-        OpacityAnimator { target: content; from: 0; to: 1; duration: 200; easing.type: Easing.OutQuad }
-        NumberAnimation { id: slide; target: shift; property: "x"; to: 0; duration: 340; easing.type: Easing.OutCubic }
+    FrameAnimation {
+        running: root.turning
+        onTriggered: root.turnE = Math.min(A.PAGE_TURN_DURATION, root.turnE + frameTime)
     }
+    readonly property real turnBodyOpacity: turning ? 1 - A.pageOutgoingOpacity(1, turnE) : 1
+    readonly property real turnHeaderOpacity: turning ? A.pageHeaderAlpha(turnE) : 1
 
     // the clock beside the pin, as 岛仔's status row: read while open only, once a minute on the minute
     property date now: new Date()
@@ -175,6 +182,7 @@ Item {
     readonly property var headerActions: pageItem && pageItem.headerActions !== undefined ? pageItem.headerActions : null
     Row { // title: x 15, baseline 25, 14.5 Bold, two colours, gap 1.5 (daozai src/app.rs:6151,6180)
         z: 3
+        opacity: root.turnHeaderOpacity
         visible: !root.focusCard && root.pageTitle !== "" && !titleLoader.active
         x: 15; y: 25 - titleA.ascent
         spacing: 1.5
@@ -187,6 +195,7 @@ Item {
     Loader {
         id: titleLoader
         z: 3
+        opacity: root.turnHeaderOpacity
         x: 15; y: 18 - (item ? item.height / 2 : 0)
         active: !root.focusCard && root.headerTitle !== null && typeof root.headerTitle === "object" && root.headerTitle.createObject !== undefined
         sourceComponent: active ? root.headerTitle : null
@@ -445,7 +454,8 @@ Item {
             id: content
             objectName: "pageContent"
             width: body.width
-            transform: Translate { id: shift }
+            transform: Translate { id: shift; x: root.turning ? A.pageSlideOffset(root.turnTo, root.turnE) : 0 }
+            opacity: root.turnBodyOpacity
             // 岛仔 pages by slot (also card-less: the page's own empty state); the pages other lanes add are loaded by file
             readonly property int slot: root.shownSlot
             readonly property string named: !root.focusCard && [2, 4, 5, 9, 11, 12].indexOf(slot) >= 0 ? Island.daozaiPages[slot].file : ""
