@@ -70,6 +70,7 @@ Item {
         title: root.card ? root.card.title || "提醒" : ""
         caption: root.card ? root.card.subtitle || root.card.value || "" : "" // the message; the kind line when there is none
         actions: root.actions
+        actionsShare: 0.42 // two capsules, as 岛仔's strip (知道了 · 喝一口): 静音 gives way to the words
         enabled_: !root.busy
         onTriggered: id => root.act(id)
     }

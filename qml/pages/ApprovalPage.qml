@@ -1,7 +1,7 @@
 // ApprovalPage: something waits for a yes or no (ArchGuard polkit, home-write guard), a transient activity: it pops
 // over the island, gets no page dot, and the island goes back to its page once it is answered. Laid out as 岛仔's
 // notice strip (TransientBar): the shield at the left, what is asked bold on one line over who asks in grey
-// (需要授权 · name · process pid · 未验证), 拒绝 and 允许 as capsules at the right (允许 in the accent). Under the strip
+// (高风险 · name · process pid, 未验证), 拒绝 and 允许 as capsules at the right (允许 in the accent). Under the strip
 // one grey mono line says the exact command; a requester's process chain sits on it and opens on a tap (the chain's
 // rows scroll inside, the island does not grow). High risk (urgency 3) turns the shield and 需要授权 red; the island
 // behind it tints red too (IslandSurface). Nothing here approves by itself.
@@ -29,7 +29,8 @@ Item {
     readonly property string whoName: who.name || who.process || ""
     readonly property string whoProc: who.name ? [who.process || "", who.pid ? String(who.pid) : ""].filter(s => s !== "").join(" ")
                                                : (who.pid ? String(who.pid) : "")
-    readonly property string caption: [high ? "需要授权 · 高风险" : "需要授权", whoName !== "" ? whoName : (card && card.subtitle || ""),
+    // the frame's title already says 需要授权: the caption is who asks (高风险 first when it is)
+    readonly property string caption: [high ? "高风险" : "", whoName !== "" ? whoName : (card && card.subtitle || ""),
                                        whoProc].filter(s => s !== "").join(" · ")
     readonly property string detailText: card ? card.value || "" : ""
     readonly property bool hasChain: (who.chain || "") !== ""
