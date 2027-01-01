@@ -3,9 +3,10 @@
 // ONE page laid out in the 440 x 110 content area. The pages are config `pages` (Hub.pages, at most 8, island.js
 // pageDefs); every card belongs to one of them (island.js pageOf) and a page with no card shows its empty state.
 // Arrows, the wheel, a sideways swipe or a dot flip pages, and the page slides in from that side. A transient
-// activity (an approval, the voice input, a verification code, a reminder firing) pops over the page without a
-// dot; flipping away puts it aside for this opening. In focus mode (an interrupt or an approval) the focused card is
-// all there is: no arrows, no dots, until it is answered.
+// activity (an approval, the voice input, a verification code, a reminder firing) is its own small island, as 岛仔's
+// notices (ref reminder.png, the notice strips): no top bar, no two-colour name, no arrows, no dots, the island the
+// transient page's own size (solo); the wheel or a swipe puts it aside for this opening and the frame comes back.
+// In focus mode (an interrupt or an approval) the focused card is all there is until it is answered.
 //   ExpandedView { hub: Hub; tray: trayModel; pageIds: pager.order; cardById: {...}; pageId: "mpris/x";
 //                  pageKeys: Hub.pages; onPageRequested: id => ... }
 // pageIds: the page ids, locked while open (PageFocus), "tray" for the drawer; pageId: the id to show, a card id,
@@ -94,6 +95,10 @@ Item {
     onLiveKindChanged: if (liveKind !== "") heldKind = liveKind
     readonly property string kind: shownId === "" ? "" : liveKind || heldKind
     readonly property bool multi: !focusCard && ring.length > 1
+    // a transient page shown on its own: the island is that page's size and the frame draws nothing
+    readonly property bool solo: popping && !!pageItem && pageItem.isTransient === true
+    readonly property real soloW: solo ? Math.ceil(pageItem.implicitWidth) : frameW
+    readonly property real soloH: solo ? Math.min(380, Math.ceil(pageItem.implicitHeight)) : frameH
 
     // the title: the page's own, else the registry's; a transient activity names itself
     readonly property var def: Island.pageDefs[shownKey] || Island.pageDefs["stat"]
@@ -120,8 +125,8 @@ Item {
     // for itself, up to 380, and scrolls past that; a page that fits never moves the frame
     readonly property real bodyH: pageItem ? Math.ceil(pageItem.implicitHeight) : 0
     readonly property real pageH: Math.min(380 - frameH + contentH, Math.max(contentH, bodyH))
-    implicitWidth: frameW
-    implicitHeight: frameH - contentH + pageH
+    implicitWidth: solo ? soloW : frameW
+    implicitHeight: solo ? soloH : frameH - contentH + pageH
 
     // lay out the page now: layouts compute their implicit size at the next polish, so without this the island's
     // shape first grows towards a stale height and re-targets a frame later
@@ -177,10 +182,10 @@ Item {
     Flickable { // the content area: always clipped; an old page taller than it scrolls by drag
         id: body
         objectName: "pageBody"
-        x: root.contentX
-        y: root.contentY
-        width: root.contentW
-        height: root.pageH
+        x: root.solo ? 0 : root.contentX
+        y: root.solo ? 0 : root.contentY
+        width: root.solo ? root.soloW : root.contentW
+        height: root.solo ? root.soloH : root.pageH
         contentWidth: width
         contentHeight: content.height
         clip: true
@@ -219,6 +224,7 @@ Item {
     PageNav {
         id: nav
         anchors.fill: parent
+        visible: !root.solo
         titleParts: root.titleParts
         accent: root.accent
         keys: root.keys

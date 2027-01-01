@@ -3894,7 +3894,9 @@
         }
       ],
       "openApp": "~/Apps/HX-Pxy.AppImage"
-    }
+    },
+    {"id": "aiquota/p7-ref", "provider": "aiquota", "kind": "quota", "title": "AI 额度", "subtitle": "Codex · Claude Code · Kimi Code", "icon": "gauge", "value": "Codex 5 小时剩 96%", "progress": 0.04, "active": true, "urgency": 1, "ageSec": 40, "actions": [], "openApp": "", "items": [{"id": "codex", "name": "Codex", "plan": "", "ageSec": 60, "alertPct": 80, "note": "", "balance": "", "alert": false, "windows": [{"label": "5 小时", "minutes": 300, "used": 0.04, "resetsInSec": 7980, "reset": false}, {"label": "每周", "minutes": 10080, "used": 0.02, "resetsInSec": 277200, "reset": false}]}, {"id": "claude", "name": "Claude Code", "plan": "", "ageSec": 60, "alertPct": 80, "note": "", "balance": "", "alert": false, "windows": [{"label": "5 小时", "minutes": 300, "used": 0.03, "resetsInSec": 7980, "reset": false}, {"label": "每周", "minutes": 10080, "used": 0.02, "resetsInSec": 277200, "reset": false}]}, {"id": "kimi", "name": "Kimi Code", "plan": "", "ageSec": 60, "alertPct": 80, "note": "", "balance": "", "alert": false, "windows": [{"label": "5 小时", "minutes": 300, "used": 0.02, "resetsInSec": 7980, "reset": false}, {"label": "每周", "minutes": 10080, "used": 0.01, "resetsInSec": 277200, "reset": false}]}]},
+    {"id": "weather/p7-pill-extreme", "provider": "weather", "kind": "weather", "title": "新疆维吾尔自治区巴音郭楞蒙古自治州若羌县罗布泊镇米兰农场第三十六团", "subtitle": "雷阵雨伴冰雹 · 体感 -46° · 湿度 100%", "icon": "cloud-lightning", "value": "-38°", "urgency": 0, "ageSec": 300, "detail": {"place": "新疆维吾尔自治区巴音郭楞蒙古自治州若羌县罗布泊镇米兰农场第三十六团", "failed": false, "pill": true, "now": {"temp": -38, "feels": -46, "humidity": 100, "wind": 118, "windDir": 340, "windText": "西北偏北风", "code": 96, "icon": "cloud-lightning", "text": "雷阵雨伴冰雹"}, "sunrise": 1798699920000, "sunset": 1798736460000, "days": [{"date": 1798718400000, "max": -21, "min": -38, "code": 75, "icon": "cloud-snow", "text": "大雪", "rain": 100}, {"date": 1798804800000, "max": -18, "min": -41, "code": 73, "icon": "cloud-snow", "text": "中雪", "rain": 90}, {"date": 1798891200000, "max": -25, "min": -44, "code": 3, "icon": "cloud", "text": "阴", "rain": 20}, {"date": 1798977600000, "max": -12, "min": -36, "code": 0, "icon": "sun", "text": "晴", "rain": 0}, {"date": 1799064000000, "max": 46, "min": 28, "code": 0, "icon": "sun", "text": "晴", "rain": 0}, {"date": 1799150400000, "max": 44, "min": 31, "code": 95, "icon": "cloud-lightning", "text": "雷阵雨伴冰雹", "rain": 100}, {"date": 1799236800000, "max": 39, "min": 26, "code": 80, "icon": "cloud-rain", "text": "小阵雨", "rain": 65}], "hours": [{"inSec": 0, "temp": -38, "rain": 100, "icon": "cloud-lightning"}, {"inSec": 3600, "temp": -39, "rain": 100, "icon": "cloud-lightning"}, {"inSec": 7200, "temp": -40, "rain": 95, "icon": "cloud-lightning"}, {"inSec": 10800, "temp": -41, "rain": 90, "icon": "cloud-lightning"}, {"inSec": 14400, "temp": -40, "rain": 85, "icon": "cloud-snow"}, {"inSec": 18000, "temp": -36, "rain": 80, "icon": "cloud-snow"}, {"inSec": 21600, "temp": -30, "rain": 70, "icon": "cloud-snow"}, {"inSec": 25200, "temp": -24, "rain": 60, "icon": "cloud-snow"}, {"inSec": 28800, "temp": -21, "rain": 50, "icon": "cloud-snow"}, {"inSec": 32400, "temp": -22, "rain": 40, "icon": "cloud-snow"}, {"inSec": 36000, "temp": -25, "rain": 30, "icon": "cloud-snow"}, {"inSec": 39600, "temp": -29, "rain": 20, "icon": "cloud-snow"}], "view": "hours"}}
   ],
   "scenes": [
     {
@@ -4354,7 +4356,28 @@
     {"name": "focus-idle", "cards": ["agenda/focus-idle"]},
     {"name": "sys", "cards": ["top/top", "net/total", "pxy/proxy"]},
     {"name": "sys-stress", "cards": ["top/full", "net/busy", "pxy/proxy-long"]},
-    {"name": "sys-off", "cards": ["top/top", "pxy/proxy-off"]}
+    {"name": "sys-off", "cards": ["top/top", "pxy/proxy-off"]},
+    {
+      "name": "p7-resident-ref",
+      "cards": [
+        "aiquota/p7-ref"
+      ]
+    },
+    {
+      "name": "p7-resident-weather",
+      "cards": [
+        "aiquota/p7-ref",
+        "weather/now"
+      ]
+    },
+    {
+      "name": "p7-resident-stress",
+      "cards": [
+        "aiquota/many",
+        "weather/p7-pill-extreme"
+      ]
+    },
+    {"name": "p7-sys-stress", "cards": ["top/full", "net/busy", "pxy/proxy-long", "webx/frame-stat-long", "hako/capture-long", "dbus:hx-tokei/today", "hako/last", "webx/services"]}
   ],
   "battery": 76
 }

@@ -11,7 +11,7 @@
 //             as a bubble beside it only with [island] splitBubble=true
 //   expanded  hover 300 ms or click: the 520 x 176 notch (ExpandedView): one page of config `pages` at a time,
 //             flipped by the ‹ › discs, the dots, the wheel or a swipe, only by the user's hand; a transient activity
-//             (voice input, a code, a reminder firing) pops over the page without a dot
+//             (voice input, a code, a reminder firing) is its own small island instead, with no frame (ExpandedView.solo)
 //   focus     an interrupt (urgency 3, every screen) or an approval (urgency >= 2): that card alone until answered
 //   drop      files dragged onto the top edge: a drop target; dropping puts them on the shelf and opens its page
 // Expanding grows the same shape in place with a small overshoot; collapsing fades the content out (100 ms), then
@@ -113,10 +113,7 @@ Item {
     readonly property list<string> pageIds: pager.order
     readonly property var pinned: tray ? tray.pinned : []
     // config.json weather.pill: the cached weather (glyph + temperature) beside the hint's clock and in the idle pill
-    readonly property var weatherPill: {
-        const c = cardById["weather/now"]
-        return c && c.detail && c.detail.pill && c.value ? c : null
-    }
+    readonly property var weatherPill: cards.find(c => Island.template(c) === "weather" && c.detail && c.detail.pill && c.value) || null
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
     readonly property string shown: forcedState !== "" ? forcedState : focusCard ? "focus"
@@ -273,11 +270,13 @@ Item {
     // as wide as what it says, 120..340: the label takes what the face and the live part leave, and elides
     readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(120, Math.min(340, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
-    readonly property int hintW: resident.implicitWidth + 32
+    readonly property int hintW: resident.implicitWidth + 48 // 岛仔's ~20 px ends, at our scale
     readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : hintW
     readonly property int idleH: pinned.length || notch ? barH : 26
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 176
     readonly property real openW: expandedLoader.item ? expandedLoader.item.implicitWidth : 520
+    // a transient activity open on its own (ExpandedView.solo): its own small island, as 岛仔's notices, rounder
+    readonly property bool soloOpen: !!expandedLoader.item && !!expandedLoader.item.solo
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
         console.info("[page]", expandedLoader.item.shownId, "openH", openH)
@@ -338,7 +337,7 @@ Item {
         targetWidth: root.bigShape ? root.openW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.barH : root.idleH
-        radius: root.bigShape ? 32 : root.shown === "drop" ? 26 : root.notch ? Math.min(14, targetHeight / 2) : targetHeight / 2
+        radius: root.bigShape ? (root.soloOpen ? Math.min(22, targetHeight / 2.4) : 32) : root.shown === "drop" ? 26 : root.notch ? Math.min(14, targetHeight / 2) : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 

@@ -4,7 +4,10 @@
 //   内存  (detail.mem, detail.memText), a level bar
 //   网络  ↓ large and ↑ under it (net: detail.down / up, else the HX-Pxy card's "↑… ↓…" value), the proxy node
 //         under them and the system proxy switch as a capsule at the tile's top right (HX-Pxy's toggle action)
-// This page takes the place of StatPage's HX-Top and network layouts and of ProxyPage. A tile whose card is missing
+// Every other card of the page (HX-Hako's backup, HX-webx, HX-Tokei's day, a running job) is one row of a dark list
+// card at the right (spec §4's right-hand card): its glyph, its name, its figure bold at the right; a tap opens its
+// app. So 系统性能 is ONE stop however many sources report (HX-Island#80 p7); with a list card the tiles slim down
+// (CPU and memory share one tile). This page takes the place of StatPage and ProxyPage. A tile whose card is missing
 // shows "–", so the page keeps its shape while a provider is starting.
 //   SysPage { card: stopCard; cards: pageCards; hub: Hub }   (or perf / net / proxy set directly)
 import QtQuick
@@ -17,14 +20,15 @@ Item {
     id: root
     objectName: "sysPage"
     // the frame gives the stop's card and every card on the page (island.js pageDefs.stat: HX-Top, the network and
-    // HX-Pxy make one stop, this dashboard; any other stat card is a stop of its own, drawn by StatPage)
+    // HX-Pxy are the tiles, pageDefs.stat.own; the rest are the list card's rows)
     property var card: ({})
     property var cards: []
     readonly property var find: (prov, pred) => (cards || []).find(c => c && c.provider === prov && (!pred || pred(c))) || null
     property var perf: find("top")  // HX-Top's card
     property var net: find("net")   // the network card
     property var proxy: find("pxy", c => (c.actions || []).some(a => a.id === "toggle" || a.id === "system-proxy")) || find("pxy")
-    readonly property bool dashboard: !card || !card.id || Island.pageDefs.stat.own.indexOf(card.provider) >= 0
+    readonly property var others: (cards || []).filter(c => c && Island.pageDefs.stat.own.indexOf(c.provider) < 0)
+    readonly property bool listed: others.length > 0
     property QtObject hub
     readonly property var titleParts: ["系统", "性能"]
     readonly property color accent: Island.pageDefs.stat.accent
@@ -38,13 +42,15 @@ Item {
     readonly property color muted: Island.style.dim
 
     implicitWidth: 440
-    implicitHeight: dashboard ? 110 : other.implicitHeight
+    implicitHeight: 110
 
-    Loader { // a stat card that is not part of the dashboard (HX-Hako, HX-webx, a D-Bus stat): its own layout
-        id: other
-        active: !root.dashboard
-        width: parent.width
-        sourceComponent: StatPage { card: root.card || ({}); hub: root.hub }
+    // a row's name: the card's title, with its app in front when the title alone says little (HX-Tokei's 「今日」)
+    function rowName(c) {
+        const t = c.title || ""
+        const p = String(c.provider || "").replace(/^dbus:/, "")
+        const app = /^hx-/i.test(p) ? "HX-" + p.charAt(3).toUpperCase() + p.slice(4) : p
+        const shortApp = app.replace(/^HX-/, "")
+        return t.length <= 3 && shortApp !== "" && t.indexOf(app) < 0 ? shortApp + " " + t : t
     }
 
     // "9.8 / 31.0 GB" -> "21.2 GB": what is left, as 岛仔's 可用 line; "" when memText does not read that way
@@ -64,10 +70,10 @@ Item {
     }
 
     RowLayout {
-        visible: root.dashboard
         anchors.fill: parent
-        spacing: 8
+        spacing: root.listed ? 6 : 8
         Metric {
+            visible: !root.listed
             objectName: "sysCpu"
             label: "CPU"
             dot: Theme.chart2
@@ -81,6 +87,7 @@ Item {
             level: root.pd.cpu >= 0 ? root.pd.cpu / 100 : -1
         }
         Metric {
+            visible: !root.listed
             objectName: "sysMem"
             label: "内存"
             dot: Theme.chart3
@@ -91,11 +98,31 @@ Item {
             footValue: root.memFree()
             level: root.pd.mem >= 0 ? root.pd.mem / 100 : -1
         }
+        Rectangle { // with a list card: CPU and memory share one tile, a row each (dot, name, figure, a level line)
+            objectName: "sysPerfPair"
+            visible: root.listed
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 0.92
+            Layout.minimumWidth: 0
+            radius: Island.style.cardRadius
+            color: root.tile
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.06)
+            Column {
+                anchors.fill: parent
+                anchors.margins: 9
+                anchors.topMargin: 10
+                spacing: 8
+                PairRow { label: "CPU"; dot: Theme.chart2; value: root.pd.cpu !== undefined ? root.pd.cpu : -1; meta: root.perf && root.perf.value ? root.perf.value : "" }
+                PairRow { label: "内存"; dot: Theme.chart3; value: root.pd.mem !== undefined ? root.pd.mem : -1; meta: root.memFree() !== "" ? "可用 " + root.memFree() : root.pd.memText || "" }
+            }
+        }
         Rectangle { // the network tile: speeds, the node, the system proxy switch
             objectName: "sysNet"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredWidth: 1
+            Layout.preferredWidth: root.listed ? 1.02 : 1
             Layout.minimumWidth: 0
             radius: Island.style.cardRadius
             color: root.tile
@@ -103,7 +130,7 @@ Item {
             border.color: Qt.rgba(1, 1, 1, 0.06)
             Item {
                 anchors.fill: parent
-                anchors.margins: 11
+                anchors.margins: root.listed ? 9 : 11
                 Row {
                     id: netHead
                     spacing: 6
@@ -157,6 +184,90 @@ Item {
                         font.pixelSize: Theme.fontSmall
                         elide: Text.ElideRight
                     }
+                }
+            }
+        }
+        Rectangle { // the other sources: one row each (glyph, name, figure), scrolling past four
+            objectName: "sysOthers"
+            visible: root.listed
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1.3
+            Layout.minimumWidth: 0
+            radius: Island.style.cardRadius
+            color: root.tile
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.06)
+            ListView {
+                id: otherList
+                anchors.fill: parent
+                anchors.margins: 8
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: 2
+                model: root.others
+                delegate: Item {
+                    id: row
+                    required property var modelData
+                    objectName: "sysOtherRow"
+                    readonly property bool job: Island.template(modelData) === "progress"
+                    readonly property string figure: job && modelData.progress >= 0 ? Math.round(modelData.progress * 100) + "%"
+                                                   : modelData.value || ""
+                    width: ListView.view.width
+                    height: 22
+                    Rectangle { // hover / press
+                        anchors.fill: parent
+                        radius: 7
+                        color: "#ffffff"
+                        opacity: rowTap.pressed ? 0.12 : rowHover.hovered && !!row.modelData.openApp ? 0.06 : 0
+                    }
+                    CardIcon {
+                        id: rowIcon
+                        x: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: row.modelData.icon || ""
+                        size: 14
+                        glyphScale: 1
+                    }
+                    Text {
+                        anchors.left: rowIcon.right
+                        anchors.leftMargin: 6
+                        anchors.right: rowFigure.left
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.rowName(row.modelData)
+                        textFormat: Text.PlainText
+                        color: "#d1d1d6"
+                        font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        id: rowFigure
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, row.width * 0.55)
+                        horizontalAlignment: Text.AlignRight
+                        text: row.figure
+                        textFormat: Text.PlainText
+                        color: row.modelData.urgency >= 2 ? Theme.warning : "#ffffff"
+                        font.pixelSize: Theme.fontSmall
+                        font.weight: Font.Bold
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideLeft
+                    }
+                    Rectangle { // a running job: how far along, a hairline under the row
+                        visible: row.job && row.modelData.progress >= 0
+                        anchors.left: rowIcon.left
+                        anchors.bottom: parent.bottom
+                        width: (row.width - 8) * Math.max(0, Math.min(1, row.modelData.progress || 0))
+                        height: 2
+                        radius: 1
+                        color: root.accent
+                    }
+                    HoverHandler { id: rowHover; cursorShape: row.modelData.openApp ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                    TapHandler { id: rowTap; onTapped: if (root.hub && row.modelData.openApp) root.hub.openApp(row.modelData.id) }
                 }
             }
         }
@@ -307,6 +418,65 @@ Item {
                     Behavior on height { enabled: !Theme.reducedMotion; NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
                 }
             }
+        }
+    }
+
+    // one row of the CPU / memory pair: dot + name and the figure on one line, the meta grey, a level line
+    component PairRow: Item {
+        id: pr
+        property string label
+        property color dot
+        property real value: -1
+        property string meta
+        readonly property bool known: value >= 0
+        width: parent ? parent.width : 0
+        height: 41
+        Row {
+            id: prHead
+            anchors.verticalCenter: prFig.verticalCenter
+            spacing: 5
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: pr.dot }
+            Text { text: pr.label; color: "#d1d1d6"; font.pixelSize: Theme.fontSmall; font.weight: Font.Medium }
+        }
+        Text {
+            id: prFig
+            anchors.right: parent.right
+            width: Math.min(implicitWidth, pr.width - prHead.width - 6)
+            horizontalAlignment: Text.AlignRight
+            text: pr.known ? Math.round(pr.value) + "%" : "–"
+            color: pr.known ? "#ffffff" : root.muted
+            font.pixelSize: Theme.fontTitle
+            font.weight: Font.Bold
+            font.features: { "tnum": 1 }
+            fontSizeMode: Text.HorizontalFit // "100%" shrinks before it elides
+            minimumPixelSize: Theme.fontBody
+            elide: Text.ElideRight
+        }
+        Rectangle { // the level
+            id: prTrack
+            anchors.top: prFig.bottom
+            anchors.topMargin: 1
+            width: parent.width
+            height: 4
+            radius: 2
+            color: Qt.rgba(pr.dot.r, pr.dot.g, pr.dot.b, 0.18)
+            Rectangle {
+                width: pr.known ? Math.max(4, parent.width * Math.min(1, pr.value / 100)) : 0
+                height: parent.height
+                radius: 2
+                color: pr.value >= 90 ? Theme.warning : pr.dot
+            }
+        }
+        Text {
+            anchors.top: prTrack.bottom
+            anchors.topMargin: 2
+            width: parent.width
+            text: pr.meta
+            textFormat: Text.PlainText
+            color: root.muted
+            font.pixelSize: 10
+            font.features: { "tnum": 1 }
+            elide: Text.ElideRight
         }
     }
 

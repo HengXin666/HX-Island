@@ -239,7 +239,20 @@ Rectangle {
         // the music page with what the mpris provider really sends: Studio's sung lines and volume; a blog page in the
         // browser, no cover, muted, a long title and a long line (lane p6, #94)
         { scene: "media-studio-real", state: "expanded", h: 240, name: "frame-music-studio-real" },
-        { scene: "media-browser-muted", state: "expanded", h: 240, name: "frame-music-browser-muted" }
+        { scene: "media-browser-muted", state: "expanded", h: 240, name: "frame-music-browser-muted" },
+        // lane p7: the resident pill as 岛仔's compact.png (three near-full rings), with the weather, and stressed
+        // (eight services, a 3-digit frost); the transients as their own small islands over the frame's page
+        { scene: "p7-resident-ref", state: "hint", h: 90, name: "p7-resident-ref" },
+        { scene: "p7-resident-weather", state: "hint", h: 90, name: "p7-resident-weather" },
+        { scene: "p7-resident-stress", state: "hint", h: 90, name: "p7-resident-stress" },
+        { scene: "p7-resident-ref", state: "expanded", page: "aiquota/p7-ref", h: 240, name: "p7-frame-quota" },
+        { scene: "otp", state: "expanded", page: "notify/otp", h: 160, name: "p7-solo-otp" },
+        { scene: "meeting", state: "focus", h: 240, name: "p7-solo-meeting", interrupt: true },
+        { scene: "reminder", state: "focus", h: 160, name: "p7-solo-water", interrupt: true },
+        { scene: "voice", state: "expanded", page: "voice/record", h: 160, name: "p7-solo-voice" },
+        { scene: "approval", state: "focus", h: 200, name: "p7-solo-approval" },
+        // 系统性能 as one stop: the tiles and every other source as a row of the list card, stressed
+        { scene: "p7-sys-stress", state: "expanded", page: "top/full", h: 240, name: "p7-sys-stress" }
     ]
 
     function shotList() {

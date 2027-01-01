@@ -2,7 +2,7 @@
 // replaced the glyph row with 岛仔's dots): the real IslandSurface over a real ProviderHub. While the hub re-sorts,
 // adds and drops cards, there is one dot per page of config `pages`, exactly one is current and it is the page
 // shown, and the page shows the stop's own card; flipping to every stop shows it. A transient activity (a code)
-// pops over the page without a dot
+// is its own small island: no frame, no dot (HX-Island#80 p7)
 #include <QPointer>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -136,10 +136,10 @@ private slots:
                 QTest::qWait(30);
                 QCOMPARE(check(island, pages), QString());
             }
-            // flip to every stop: the six stats share the 系统性能 dot, the other pages show their empty state
+            // flip to every stop: the six stats are the one 系统性能 stop, the other pages show their empty state
             QQuickItem *ev = find(island, QStringLiteral("expandedView"));
             const QStringList ring = stops(ev);
-            QCOMPARE(ring.size(), 6 + pages - 1);
+            QCOMPARE(ring.size(), pages);
             for (const QString &id : ring) {
                 QMetaObject::invokeMethod(ev, "pageRequested", Q_ARG(QString, id));
                 QTest::qWait(30);
@@ -165,7 +165,7 @@ private slots:
         }
     }
 
-    // the dots follow config `pages`; the island is 520 wide; a code pops over without a dot
+    // the dots follow config `pages`; the island is 520 wide; a code is its own small island, without a dot
     void dotsFollowConfigAndTransientsHaveNone() {
         ProviderHub hub;
         auto *fake = new FakeProvider(QStringLiteral("fake"));
@@ -197,6 +197,12 @@ private slots:
         code.value = QStringLiteral("482910");
         fake->set({stat("fake/a", "clock", 1), stat("fake/b", "server", 2), code});
         QTRY_COMPARE(ev->property("shownId").toString(), QStringLiteral("focus"));
+        // 岛仔's notices: the code is its own small island, no top bar, no name, no arrows, no dots
+        QTRY_VERIFY(ev->property("solo").toBool());
+        QVERIFY2(ev->implicitWidth() < 520.0, "a transient activity kept the 520 frame");
+        QQuickItem *nav = find(island, QStringLiteral("pageNav"));
+        QVERIFY(nav);
+        QVERIFY2(!nav->isVisible(), "the frame's title, arrows and dots show over a transient activity");
         QList<QQuickItem *> dots;
         collect(ev, QStringLiteral("pageDot"), dots);
         QCOMPARE(dots.size(), 3);
@@ -206,6 +212,8 @@ private slots:
         QMetaObject::invokeMethod(ev, "step", Q_ARG(QVariant, 1));
         QTRY_VERIFY(ev->property("shownId").toString() != QLatin1String("focus"));
         QCOMPARE(check(island, 3), QString());
+        QTRY_COMPARE(ev->implicitWidth(), 520.0);
+        QVERIFY(nav->isVisible());
     }
 };
 

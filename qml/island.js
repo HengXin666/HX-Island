@@ -248,7 +248,7 @@ const pageDefs = {
     "weather":   { titleParts: ["天气", "预报"], accent: "#3eacf8", merged: false, empty: "还没有天气数据" },
     "quota":     { titleParts: ["AI ", "额度"],  accent: "#a970ff", merged: true,  empty: "还没有 AI 额度数据" },
     "stat":      { titleParts: ["系统", "性能"], accent: "#66dbff", merged: true,  empty: "没有系统状态", file: "SysPage.qml",
-                   own: ["top", "net", "pxy"] },
+                   own: ["top", "net", "pxy"] }, // own: the tiles' providers; the rest are rows of the list card
     "tray":      { titleParts: ["系统", "托盘"], accent: "#ffc43d", merged: true,  empty: "托盘里没有图标" }
 }
 const pageKeysDefault = ["music", "workbench", "focus", "weather", "quota", "stat", "tray"]
@@ -321,14 +321,9 @@ function pageRing(keys, ids, cardById, current, known) {
         if (!mine.length)
             out.push({ key: key, id: "page:" + key })
         else if (pageDefs[key].merged) {
-            // `own`: only these providers' cards merge into the page's one stop; any other card is a stop of its own
-            const own = pageDefs[key].own
-            const group = own ? mine.filter(id => own.indexOf((cardById[id] || {}).provider) >= 0) : mine
-            if (group.length)
-                out.push({ key: key, id: group.indexOf(current) >= 0 ? current : group[0] })
-            for (let i = 0; i < mine.length; ++i)
-                if (group.indexOf(mine[i]) < 0)
-                    out.push({ key: key, id: mine[i] })
+            // every card of a merged page is on its one stop (系统性能: HX-Top, the network and HX-Pxy are its tiles,
+            // any other stat or job one row of its list card, HX-Island#80 p7): one dot, one stop
+            out.push({ key: key, id: mine.indexOf(current) >= 0 ? current : mine[0] })
         }
         else
             for (let i = 0; i < mine.length; ++i)
