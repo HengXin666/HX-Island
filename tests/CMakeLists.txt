@@ -186,3 +186,10 @@ island_test(tst_wireless)
 island_test(tst_ambient_light)
 target_link_libraries(tst_ambient_light PRIVATE Qt6::Quick)
 target_compile_definitions(tst_ambient_light PRIVATE ISLAND_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../qml")
+
+# the expanded island's page dots: one per page of island.js pageRing, in its order, a turn moves one; qml/dzdots.js
+# springs and lays them out as daozai src/app.rs does and opens the page dock (fisheye, hover dwell)
+island_test(tst_dz_dots)
+target_link_libraries(tst_dz_dots PRIVATE Qt6::Qml)
+target_compile_definitions(tst_dz_dots PRIVATE ISLAND_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/island.js"
+    DZDOTS_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzdots.js")

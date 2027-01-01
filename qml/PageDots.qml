@@ -55,7 +55,9 @@ Item {
     }
     onEntriesChanged: retarget()
     onCurrentChanged: retarget()
-    readonly property bool hovered: hover.hovered
+    // island-shots / the frame test hold the dock open at a cursor x (no pointer offscreen); -1 = the real pointer
+    property real shotCursorX: -1
+    readonly property bool hovered: hover.hovered || shotCursorX >= 0
     onHoveredChanged: {
         retarget()
         if (!hovered) { dwellTimer.stop(); root.st = ({ pending: null, since: 0, selX: null, selY: null }) }
@@ -82,7 +84,8 @@ Item {
     readonly property var widths: { tick; return entries.map(e => springs[e.id] ? springs[e.id].pos : D.DOT_W) }
     readonly property var dots: D.dotsLayout(widths, width)
     readonly property real e: { tick; return Math.max(0, Math.min(1.08, dock.pos)) } // 0 dots … 1 dock (a little overshoot)
-    property real cursorX: -1
+    property real pointerX: -1
+    readonly property real cursorX: shotCursorX >= 0 ? shotCursorX : pointerX
     readonly property var dockL: D.dockLayout(count, width, hovered && cursorX >= 0 ? cursorX : null)
     readonly property int under: hovered && cursorX >= 0 ? D.dockHit(count, width, cursorX) : -1
 
@@ -99,7 +102,7 @@ Item {
             id: hover
             cursorShape: Qt.PointingHandCursor
             onPointChanged: {
-                root.cursorX = point.position.x + zone.x
+                root.pointerX = point.position.x + zone.x
                 if (root.hoverSwitch) root.dwellAt(point.position.x + zone.x, point.position.y + zone.y)
             }
         }
