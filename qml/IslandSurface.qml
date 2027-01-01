@@ -1,26 +1,22 @@
 // IslandSurface: the island on one screen, one black shape (HxUi IslandShape) on a fully transparent surface, centred
-// in the top panel strip (pillTop px from the screen edge), growing downward only. Four states:
-//   idle      nothing ([island] alwaysShowPill=false, default): only a thin strip at the screen's top edge takes the
-//             pointer; or a small black "camera" pill (alwaysShowPill=true, or pinned tray icons)
-//   hint      the first 2.5 s after start with nothing live: face + 灵动岛 + the time, so the island says what it is.
-//             Hovering never shows it: holding the pointer on the top edge grows the island straight from idle to
-//             expanded in one morph, with no stop at a pill size on the way
-//   compact   one live activity, chosen by pager (PageFocus): the pinned page, else the page the user picked while
-//             it is live, else the top live activity by Apple's priority (hub.compact: approval > voice > reminder >
-//             media > progress; island.js liveRank), kept until a strictly higher one goes live. Explained: face (or album art) + glyph and short label (♪ title, 需要授权, 该喝水啦,
-//             正在听写) + the live part (song bars, level, ring). Stats and toggles never show here. A second
-//             activity as a bubble beside it only with [island] splitBubble=true
-// Expanding grows the same shape in place (top centre fixed, sideways symmetric, downward) with a small overshoot;
-// collapsing is the reverse: the content fades out (100 ms), then the shape shrinks back on the same curve, then the
-// pill's content fades in. The surface is made full size on hover (before it grows) and shrunk only after the shape
-// has settled, so no resize is ever visible.
-//   expanded  hover 300 ms or click: 420 px wide, one activity at a time, the glyph row (also the page indicator), the tray drawer. The page
-//             is pager.page: it changes only by the user's hand (tap, wheel, swipe), never by a card update
-//   focus     an interrupt (urgency 3, every screen: the water reminder, a high-risk approval) or an approval
-//             (urgency >= 2): expanded on that card alone until it is answered
-//   drop      files dragged onto the top edge: a drop target; dropping puts them on the shelf (shelf provider) and
-//             opens its page. Over the open island the same words cover the page
-// Only the shape and its content move, nothing animates while idle.
+// at the top, growing downward only. In the panel strip (placement=panel) it hangs from the screen's top edge (岛仔's
+// notch, HX-Island#80): square top corners with concave ears (NotchEars), the bottom corners round. States:
+//   idle      nothing ([island] alwaysShowPill=false, default): only a thin strip at the top edge takes the pointer;
+//             with alwaysShowPill the resident pill (ResidentRow: battery, time, weather, AI quota rings), or the
+//             pinned tray icons
+//   hint      the first 2.5 s after start with nothing live: the resident pill, so the island says what it is
+//   compact   one live activity, chosen by pager (PageFocus): the pinned page, else the user's pick while live, else
+//             the top live activity (hub.compact, island.js liveRank), kept until a strictly higher one goes live:
+//             face or album art + glyph and short label + the live part (song bars, level, ring). A second activity
+//             as a bubble beside it only with [island] splitBubble=true
+//   expanded  hover 300 ms or click: the 520 x 176 notch (ExpandedView): one page of config `pages` at a time,
+//             flipped by the ‹ › discs, the dots, the wheel or a swipe, only by the user's hand; a transient activity
+//             (voice input, a code, a reminder firing) pops over the page without a dot
+//   focus     an interrupt (urgency 3, every screen) or an approval (urgency >= 2): that card alone until answered
+//   drop      files dragged onto the top edge: a drop target; dropping puts them on the shelf and opens its page
+// Expanding grows the same shape in place with a small overshoot; collapsing fades the content out (100 ms), then
+// shrinks the shape on the same curve. The surface is full size from hover until the shape has settled, so no resize
+// is ever visible; nothing animates while idle.
 //   IslandSurface { hub: Hub; pager: pageFocus; tray: trayModel; controller: reminderController; settings: {...} }
 // C++ reads inputRect, wantLarge and expanded (src/ui/surface_window.h)
 import QtQuick
@@ -48,10 +44,15 @@ Item {
                                     // approval leaves focus), which must not move the shape before it shrinks
     property bool closing: false    // collapsing: until the shape is back to pill size
     property bool introHint: false  // the first 2.5 s after start
-    property string hintTime: ""
+    property string hintTime: "" // shots: the resident pill's clock ("" the live one)
     readonly property bool dropping: dropZone.over // files are being dragged over the island
 
     readonly property int pillH: 36 // = ScreenManager::kPillHeight
+    // hanging from the screen's top edge (placement=panel): the shape starts at y 0, so a pill-sized shape is the
+    // strip down to the pill's bottom and the open island is a notch with ears
+    readonly property bool notch: settings.inPanel !== false
+    readonly property int barH: notch ? pillH + pad : pillH
+    property string navId: "" // a page with no card the user flipped to ("page:<key>"), for this opening
     readonly property bool alwaysShowPill: !!settings.alwaysShowPill
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
 
@@ -98,6 +99,10 @@ Item {
     readonly property bool leaving: !!controller && !!controller.leaving
     readonly property var approval: cards.find(c => c.kind === "approval" && c.urgency >= 2) || null
     readonly property var focusCard: interrupt && !leaving ? interrupt : approval
+    // a live voice input, code or reminder: shown over the open island's page, never a page of its own
+    readonly property var transientCard: live.find(c => Island.transient(c) && Island.template(c) !== "osd" && c !== focusCard) || null
+    readonly property var quotaCard: cards.find(c => Island.template(c) === "quota" && c.items && c.items.length) || null
+    readonly property int battery: hub && hub.battery !== undefined ? hub.battery : -1
     // a system notice (volume, brightness, a lock key, the input method, power, Bluetooth) takes the pill for its
     // moment and hands it back; it is never a page
     readonly property var notice: Island.notice(cards)
@@ -146,16 +151,26 @@ Item {
         : hiddenIdle ? Qt.rect(width / 2 - 80, 0, 160, 4) // the screen's top edge only: the panel stays clickable
         // from the screen's top edge down, so the pointer that opened it from the edge keeps it open
         : split ? Qt.rect(shell.x, 0, bubble.x + bubble.width - shell.x, shell.y + shell.height)
-        : Qt.rect(shell.x, 0, shell.width, shell.y + Math.max(shell.height, open ? openPeakH : 0))
+        : Qt.rect(shell.x - ears.size, 0, shell.width + 2 * ears.size, shell.y + Math.max(shell.height, open ? openPeakH : 0))
 
-    implicitWidth: 480
+    implicitWidth: 640 // = ScreenManager::kIslandWidth: the notch with its ears and room for the tray menu
     implicitHeight: 640
 
     // id "": the page pager opens on (the pinned one, the user's last pick, or what the pill shows)
     function expandTo(id) {
         mode = "expanded"
         if (id !== "")
+            choosePage(id)
+    }
+    // a card or the tray goes through PageFocus (the island opens there next time); a page with no card is only
+    // remembered for this opening
+    function choosePage(id) {
+        if (id.indexOf("page:") === 0) {
+            navId = id
+        } else {
+            navId = ""
             pager.choose(id)
+        }
     }
     function act(card, actionId) {
         if (interrupt && card.id === interrupt.id)
@@ -166,6 +181,7 @@ Item {
     // collapse: fade the content out, then let the shape shrink (bigShape false), then drop the content
     onOpenChanged: {
         openPeakH = 0
+        navId = ""
         if (open) {
             pager.setOpen(true)
             outro.stop()
@@ -226,7 +242,6 @@ Item {
         }
         if (forcedState !== "")
             return
-        hintTime = Qt.formatTime(new Date(), "hh:mm")
         introHint = true
         introTimer.start()
     }
@@ -257,10 +272,11 @@ Item {
     // as wide as what it says, 120..340: the label takes what the face and the live part leave, and elides
     readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(120, Math.min(340, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
-    readonly property int hintW: hintRow.implicitWidth + 26
-    readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : weatherPill ? Math.max(104, idleWeather.implicitWidth + 28) : 104
-    readonly property int idleH: pinned.length ? pillH : 26
-    readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
+    readonly property int hintW: resident.implicitWidth + 32
+    readonly property int idleW: pinned.length ? 40 + pinned.length * 26 : hintW
+    readonly property int idleH: pinned.length || notch ? barH : 26
+    readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 176
+    readonly property real openW: expandedLoader.item ? expandedLoader.item.implicitWidth : 520
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
     onOpenHChanged: if (settings.frameLog && expandedLoader.item)
         console.info("[page]", expandedLoader.item.shownId, "openH", openH)
@@ -296,20 +312,32 @@ Item {
         TapHandler { onTapped: root.expandTo(root.second ? root.second.id : "") }
     }
 
+    // the notch's ears: tiny on the pill, full size on the open island (daozai lerps its flare by the open height)
+    NotchEars {
+        id: ears
+        readonly property real open: Math.max(0, Math.min(1, (shell.height - root.barH) / Math.max(1, 176 - root.barH)))
+        visible: root.notch && shell.visible
+        opacity: shell.opacity
+        size: root.notch ? 6 + 18 * open : 0
+        x: shell.x
+        y: 0
+        width: shell.width
+        color: shell.fill
+    }
     IslandShape {
         id: shell
         objectName: "islandShell" // HX_ISLAND_FRAMELOG reads its size per frame (surface_window.cpp)
         anchors.horizontalCenter: parent.horizontalCenter
         // centred on the panel strip while pill sized, then pinned to pillTop so it grows downward only
-        y: Math.max(root.pad, root.pad + (root.pillH - height) / 2)
+        y: root.notch ? 0 : Math.max(root.pad, root.pad + (root.pillH - height) / 2)
         // fades away into idle instead of vanishing; fades in from the small pill it then grows out of
         opacity: root.hiddenIdle && !root.closing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         visible: opacity > 0
-        targetWidth: root.bigShape ? 420 : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
+        targetWidth: root.bigShape ? root.openW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
-        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.pillH : root.idleH
-        radius: root.bigShape ? 32 : root.shown === "drop" ? 26 : targetHeight / 2
+        targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.barH : root.idleH
+        radius: root.bigShape ? 28 : root.shown === "drop" ? 26 : root.notch ? Math.min(14, targetHeight / 2) : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 
@@ -326,26 +354,22 @@ Item {
                 PinnedTrayIcon { required property var modelData; item: modelData; onActivated: key => root.tray.activate(key, 0, 0) }
             }
         }
-        Row { // idle (alwaysShowPill): the weather, when weather.pill is set
-            id: idleWeather
-            visible: root.shown === "idle" && root.pinned.length === 0 && !!root.weatherPill
-            anchors.centerIn: parent
-            spacing: 5
-            CardIcon { icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: root.weatherPill ? root.weatherPill.value : ""; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle { // hanging from the top edge: the top corners are square, only the bottom ones round
+            visible: root.notch
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: Math.min(parent.height / 2, shell.radius + 1)
+            color: shell.fill
+            z: -1
         }
-        Row { // hint: what this is, when nothing is live
-            id: hintRow
-            visible: root.shown === "hint" && !root.closing
-            onVisibleChanged: if (visible) root.fadeIn(hintRow)
-            anchors.verticalCenter: parent.verticalCenter
-            x: 8
-            spacing: 8
-            CardIcon { icon: Island.face; size: 22; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: "灵动岛"; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: root.hintTime; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
-            CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: Qt.rgba(1, 1, 1, 0.85); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
+        ResidentRow { // idle (alwaysShowPill) and the hint: battery, the time, the resident items (ref compact.png)
+            id: resident
+            visible: (root.shown === "hint" || (root.shown === "idle" && root.pinned.length === 0)) && !root.closing
+            onVisibleChanged: if (visible) root.fadeIn(resident)
+            anchors.centerIn: parent
+            battery: root.battery
+            weather: root.weatherPill
+            quota: root.quotaCard
+            time: root.hintTime
         }
         Item { // compact: face / art, the activity's glyph + short label, its live part; never drawn past the pill
             id: compact
@@ -376,7 +400,7 @@ Item {
         }
         Loader {
             id: expandedLoader
-            width: 420
+            width: root.openW
             active: root.pagesLoaded // lazy: the pages exist only while open (and fading out)
             onLoaded: root.fadeIn(item)
             sourceComponent: ExpandedView {
@@ -384,11 +408,16 @@ Item {
                 tray: root.tray
                 pageIds: root.pageIds
                 cardById: root.cardById
-                pageId: root.forcedPage !== "" ? root.forcedPage : root.pager.page
+                pageId: root.forcedPage !== "" ? root.forcedPage : root.navId !== "" ? root.navId : root.pager.page
+                pageKeys: root.hub && root.hub.pages !== undefined ? root.hub.pages : []
+                battery: root.battery
+                hoverSwitch: !!root.hub && !!root.hub.pageHoverSwitch
+                transientCard: root.shown === "focus" ? null : root.transientCard
                 pinnedId: root.pager.pinned
                 focusCard: root.shown === "focus" ? root.focusCard : null
                 focusBusy: root.leaving
-                onPageRequested: id => root.pager.choose(id)
+                onPageRequested: id => root.choosePage(id)
+                onSettingsRequested: if (root.settings.configUrl) Qt.openUrlExternally(root.settings.configUrl)
                 onPinRequested: id => id === root.pager.pinned ? root.pager.unpin() : root.pager.pin(id)
                 onAct: (card, id) => root.act(card, id)
                 onAnswer: (card, text) => root.hub.answer(card.id, text)
@@ -445,51 +474,16 @@ Item {
         }
     }
 
-    // ---- the tray item menu, drawn by the island ----
-    readonly property alias trayMenu: menu
+    // ---- the tray item menu, drawn by the island (TrayMenuLayer) ----
+    readonly property alias trayMenu: menuLayer.popup
     function closeTrayMenu() { menu.close() }
-    property point menuAnchor: Qt.point(0, 0)
-    property string menuPending: ""
-    function openTrayMenu(key, sceneX, sceneY) {
-        if (!tray)
-            return
-        menuAnchor = root.mapFromItem(null, sceneX, sceneY)
-        menuPending = key
-        const g = root.mapToGlobal(menuAnchor.x, menuAnchor.y)
-        tray.contextMenu(key, Math.round(g.x), Math.round(g.y))
-    }
-    Connections {
-        target: root.tray
-        function onMenuChanged() {
-            if (root.tray.menu.length && root.tray.menuKey === root.menuPending) {
-                menu.model = root.tray.menu
-                if (!menu.opened)
-                    menu.openAt(root.menuAnchor.x, root.menuAnchor.y)
-            } else if (!root.tray.menu.length && menu.opened) {
-                menu.close()
-            }
-        }
-    }
-    MouseArea { // a click anywhere else on the surface closes the menu
+    function openTrayMenu(key, sceneX, sceneY) { menuLayer.openFor(key, root.mapFromItem(null, sceneX, sceneY)) }
+    TrayMenuLayer {
+        id: menuLayer
         anchors.fill: parent
         z: 9
-        enabled: menu.opened
-        visible: enabled
-        acceptedButtons: Qt.AllButtons
-        onPressed: menu.close()
+        tray: root.tray
+        onClosed: if (!hover.inside && root.mode === "expanded") leaveTimer.restart()
     }
-    MenuPopup {
-        id: menu
-        z: 10
-        fill: "#1c1c1e" // one step above the island's black, like iOS menus over the Dynamic Island
-        onTriggered: entry => root.tray.menuEvent(entry.id)
-        onSubmenuOpened: entry => root.tray.menuAboutToShow(entry.id)
-        onClosed: {
-            root.menuPending = ""
-            if (root.tray)
-                root.tray.closeMenu()
-            if (!hover.inside && root.mode === "expanded")
-                leaveTimer.restart()
-        }
-    }
+    readonly property QtObject menu: menuLayer.popup
 }

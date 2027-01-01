@@ -28,6 +28,12 @@ class ProviderHub : public QAbstractListModel {
     // the windows the user is looking at (D-Bus SetFrontApps): [{ pid, app, cls }], the focused one and a fullscreen
     // or maximised one on the focused screen. A card about one of these apps does not pop up (island.js inFront)
     Q_PROPERTY(QVariantList frontApps READ frontApps WRITE setFrontApps NOTIFY frontAppsChanged)
+    // the expanded island's pages in flip order (config `pages`, Config::resolvePages) and whether hovering a page dot
+    // switches to it
+    Q_PROPERTY(QStringList pages READ pages WRITE setPages NOTIFY pagesChanged)
+    Q_PROPERTY(bool pageHoverSwitch READ pageHoverSwitch WRITE setPageHoverSwitch NOTIFY pagesChanged)
+    // the laptop battery's charge in percent (UPower DisplayDevice via the osd provider), -1 without one
+    Q_PROPERTY(int battery READ battery WRITE setBattery NOTIFY batteryChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -82,6 +88,12 @@ public:
     void setFullscreenOutputs(const QStringList &names);
     QVariantList frontApps() const { return m_frontApps; }
     void setFrontApps(const QVariantList &apps);
+    QStringList pages() const { return m_pages; }
+    void setPages(const QStringList &pages);
+    bool pageHoverSwitch() const { return m_pageHoverSwitch; }
+    void setPageHoverSwitch(bool on);
+    int battery() const { return m_battery; }
+    void setBattery(int percent);
 
     // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf)
     Q_INVOKABLE void activate(const QString &cardId, const QString &actionId);
@@ -100,6 +112,8 @@ signals:
     void activeOutputChanged();
     void fullscreenOutputsChanged();
     void frontAppsChanged();
+    void pagesChanged();
+    void batteryChanged();
     void interrupt(const QVariantMap &card);
     // an urgency-3 card left (answered or cancelled elsewhere, or no longer urgent)
     void interruptEnded(const QString &cardId);
@@ -125,6 +139,9 @@ private:
     QString m_activeOutput;
     QStringList m_fullscreenOutputs;
     QVariantList m_frontApps;
+    QStringList m_pages;
+    bool m_pageHoverSwitch = false;
+    int m_battery = -1;
 };
 
 } // namespace island

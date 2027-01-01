@@ -31,7 +31,7 @@ public:
     ~ScreenManager() override;
     void start();
 
-    static constexpr int kIslandWidth = 480; // expanded island (420) + room for the tray menu
+    static constexpr int kIslandWidth = 640; // the expanded notch (520) with its ears + room for the tray menu
     static constexpr int kIslandHeight = 640;
     static constexpr int kPillHeight = 36;   // IslandSurface.pillH
     static constexpr int kLightRoom = 18;    // px below the strip where a song's light shines out of the pill

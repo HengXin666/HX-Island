@@ -30,8 +30,11 @@ void OsdProvider::start(const Config &cfg) {
         add(new LockLeds(QStringLiteral("/dev/input"), this));
     if (enabled(OsdKind::InputMethod))
         add(new FcitxIm(this));
-    if (enabled(OsdKind::Power))
-        add(new UPowerWatch(QDBusConnection::systemBus(), this));
+    if (enabled(OsdKind::Power)) {
+        auto *power = new UPowerWatch(QDBusConnection::systemBus(), this);
+        add(power);
+        connect(power, &UPowerWatch::percentChanged, this, &OsdProvider::batteryChanged);
+    }
     if (enabled(OsdKind::Bluetooth))
         add(new BluezWatch(QDBusConnection::systemBus(), this));
 }

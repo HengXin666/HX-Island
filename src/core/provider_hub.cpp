@@ -44,7 +44,7 @@ QList<int> changedRoles(const Card &a, const Card &b) {
 
 } // namespace
 
-ProviderHub::ProviderHub(QObject *parent) : QAbstractListModel(parent), m_compact(Config::defaultCompact()) {}
+ProviderHub::ProviderHub(QObject *parent) : QAbstractListModel(parent), m_compact(Config::defaultCompact()), m_pages(Config::defaultPages()) {}
 
 void ProviderHub::setActiveOutput(const QString &name) {
     if (m_activeOutput == name)
@@ -65,6 +65,28 @@ void ProviderHub::setFullscreenOutputs(const QStringList &names) {
         return;
     m_fullscreenOutputs = names;
     emit fullscreenOutputsChanged();
+}
+
+void ProviderHub::setPages(const QStringList &pages) {
+    if (m_pages == pages)
+        return;
+    m_pages = pages;
+    emit pagesChanged();
+}
+
+void ProviderHub::setPageHoverSwitch(bool on) {
+    if (m_pageHoverSwitch == on)
+        return;
+    m_pageHoverSwitch = on;
+    emit pagesChanged();
+}
+
+void ProviderHub::setBattery(int percent) {
+    percent = percent < 0 ? -1 : qMin(100, percent);
+    if (m_battery == percent)
+        return;
+    m_battery = percent;
+    emit batteryChanged();
 }
 
 void ProviderHub::setCompact(const QStringList &kinds) {
