@@ -18,6 +18,7 @@
 #include "../providers/voice_provider.h"
 #include "../providers/weather_provider.h"
 #include "../providers/webx_provider.h"
+#include "../providers/wireless_provider.h"
 
 namespace island {
 
@@ -54,6 +55,11 @@ Provider *makeProvider(const QString &id, const Config &cfg, QObject *parent) {
         return new AiQuotaProvider(cfg, parent);
     if (id == QLatin1String("osd"))
         return new OsdProvider(cfg, parent);
+    if (id == QLatin1String("wireless"))
+        return new WirelessProvider(QDBusConnection::systemBus(),
+                                    expandPath(cfg.string(id, QStringLiteral("state_file"),
+                                                          QStringLiteral("$XDG_STATE_HOME/hx-island/wireless.json"))),
+                                    parent);
     return nullptr;
 }
 

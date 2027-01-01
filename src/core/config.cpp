@@ -86,6 +86,8 @@ QJsonObject defaultSections() {
                                     {QStringLiteral("power"), true},
                                     {QStringLiteral("bluetooth"), true},
                                     {QStringLiteral("pactl"), QStringLiteral("pactl")}})},
+        // BlueZ + UPower on the system bus, read-only; state_file keeps when each paired device was last connected
+        {QStringLiteral("wireless"), on({{QStringLiteral("state_file"), QStringLiteral("$XDG_STATE_HOME/hx-island/wireless.json")}})},
     };
 }
 
@@ -155,7 +157,7 @@ Config Config::defaults() {
     c.order = {QStringLiteral("voice"), QStringLiteral("webx"), QStringLiteral("mpris"), QStringLiteral("dbus"),
                QStringLiteral("hako"), QStringLiteral("pxy"), QStringLiteral("top"), QStringLiteral("net"), QStringLiteral("agenda"),
                QStringLiteral("weather"), QStringLiteral("notify"), QStringLiteral("shelf"), QStringLiteral("clip"),
-               QStringLiteral("aiquota"), QStringLiteral("osd")};
+               QStringLiteral("aiquota"), QStringLiteral("osd"), QStringLiteral("wireless")};
     c.compact = defaultCompact();
     c.providers = defaultSections();
     return c;

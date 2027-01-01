@@ -215,3 +215,19 @@
   }
 }
 ```
+
+## wireless (BlueZ + UPower, read-only)
+
+Reads the owner's Bluetooth and 2.4G devices over the **system** bus as a plain client: BlueZ `ObjectManager.GetManagedObjects`
+plus `InterfacesAdded` / `InterfacesRemoved` and `PropertiesChanged` on `org.bluez.Device1` (Alias, Address, Icon, Class,
+Appearance, Paired, Connected) and `org.bluez.Battery1.Percentage`; UPower `EnumerateDevices` / `DeviceAdded` /
+`DeviceRemoved` and `PropertiesChanged` for batteries BlueZ does not expose (matched by `NativePath` = the BlueZ path) and
+for 2.4G receivers (UPower mouse / keyboard / gamepad … whose `NativePath` is not a BlueZ path). Never pairs, connects or
+disconnects. Nearby devices that are neither paired nor connected are not listed.
+
+One card `wireless/devices` (kind `wireless`, value = connected count; no card when there is no device at all) with
+`detail.devices`, connected first, then the history (paired, not connected; newest `lastSeen` first):
+`{id, name, address, kind, battery (0-100, -1 unknown or not connected), charging (only when UPower knows), connected,
+paired, receiver, source ("蓝牙" | "2.4G 接收器"), lastSeen (ms, 0 unknown)}`; `kind` is headset | earbuds | keyboard |
+mouse | gamepad | speaker | phone | watch | other. `providers.wireless.state_file`
+(default `$XDG_STATE_HOME/hx-island/wireless.json`) keeps when each device was last connected.
