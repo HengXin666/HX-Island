@@ -13,6 +13,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QHash>
+#include <QTimer>
 #include <QVariantMap>
 
 #include "../core/provider.h"
@@ -72,7 +73,8 @@ private:
     void applyUpower(const QString &path, const QVariantMap &props);
     void loadState();
     void saveState();
-    void changed();
+    void changed(); // schedules publish()
+    void publish(); // cardsChanged when the rows changed
 
     QDBusConnection m_bus;
     QString m_stateFile;
@@ -81,6 +83,11 @@ private:
     QHash<QString, QVariantMap> m_upower;              // by UPower path: raw properties
     QHash<QString, qint64> m_lastSeen;                 // by address
     qint64 m_updatedAt = 0;
+    static constexpr int kCoalesceMs = 250;
+    QTimer m_coalesce;
+    QVariantList m_lastRows;
+    bool m_lastReady = false;
+    bool m_published = false;
 };
 
 } // namespace island

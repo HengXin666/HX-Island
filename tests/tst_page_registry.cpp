@@ -122,6 +122,38 @@ private slots:
         QCOMPARE(spy.count(), 2);
     }
 
+    void bannerHasNoPage() {
+        const QVariantMap banner{{"id", "notify/banner"}, {"kind", "banner"}, {"provider", "notify"}, {"value", "1"}};
+        QCOMPARE(pageOfCard(banner), QString());
+        QVERIFY(contentPages({banner}).isEmpty());
+    }
+
+    // rows changing in place (#117): roles the pages do not read are ignored, a burst is one re-read
+    void dataChangedIsFilteredAndCoalesced() {
+        QStandardItemModel model;
+        model.setItemRoleNames({{Qt::UserRole + 1, "id"}, {Qt::UserRole + 2, "kind"}, {Qt::UserRole + 3, "provider"},
+                                {Qt::UserRole + 4, "value"}, {Qt::UserRole + 5, "detail"}, {Qt::UserRole + 6, "items"},
+                                {Qt::UserRole + 7, "level"}});
+        auto *row = new QStandardItem;
+        row->setData("wireless/devices", Qt::UserRole + 1);
+        row->setData("wireless", Qt::UserRole + 2);
+        row->setData("wireless", Qt::UserRole + 3);
+        model.appendRow(row);
+        PageRegistry reg;
+        reg.setHub(&model);
+        QCOMPARE(reg.visiblePages(), QStringList({"wireless"}));
+        const int reads = reg.modelReads();
+        for (int i = 0; i < 20; ++i)
+            row->setData(i / 20.0, Qt::UserRole + 7); // the level role: nothing the pages read
+        QCoreApplication::processEvents();
+        QCOMPARE(reg.modelReads(), reads);
+        for (int i = 0; i < 20; ++i)
+            row->setData(QString::number(i), Qt::UserRole + 4);
+        QCOMPARE(reg.modelReads(), reads); // not yet: coalesced
+        QTRY_COMPARE(reg.modelReads(), reads + 1);
+        QCOMPARE(reg.visiblePages(), QStringList({"wireless"}));
+    }
+
     void settingsRowsSayWhichPagesHaveData() {
         PageRegistry reg;
         reg.setCards({song()});

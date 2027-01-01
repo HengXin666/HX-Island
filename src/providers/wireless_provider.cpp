@@ -152,6 +152,9 @@ QVariantList wirelessRows(const QList<WirelessDevice> &devices) {
 
 WirelessProvider::WirelessProvider(QDBusConnection bus, QString stateFile, QObject *parent)
     : Provider(parent), m_bus(std::move(bus)), m_stateFile(std::move(stateFile)) {
+    m_coalesce.setSingleShot(true);
+    m_coalesce.setInterval(kCoalesceMs);
+    connect(&m_coalesce, &QTimer::timeout, this, &WirelessProvider::publish);
     loadState();
     if (!m_bus.isConnected()) {
         m_bluezReady = true;
@@ -280,10 +283,23 @@ void WirelessProvider::applyDevice1(const QString &path, const QVariantMap &p) {
 }
 
 void WirelessProvider::applyUpower(const QString &path, const QVariantMap &props) {
+    // only what devices() reads; UpdateTime, EnergyRate, Voltage, TimeToEmpty ... of the laptop battery are not shown
+    static const QStringList shown{QStringLiteral("NativePath"), QStringLiteral("Type"), QStringLiteral("PowerSupply"),
+                                   QStringLiteral("IsPresent"), QStringLiteral("Serial"), QStringLiteral("Model"),
+                                   QStringLiteral("Vendor"), QStringLiteral("Percentage"), QStringLiteral("State")};
+    const bool known = m_upower.contains(path);
     QVariantMap &m = m_upower[path];
-    for (auto it = props.begin(); it != props.end(); ++it)
-        m.insert(it.key(), it.value());
-    changed();
+    bool any = !known;
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        if (!shown.contains(it.key()))
+            continue;
+        if (!m.contains(it.key()) || m.value(it.key()) != it.value()) {
+            m.insert(it.key(), it.value());
+            any = true;
+        }
+    }
+    if (any)
+        changed();
 }
 
 void WirelessProvider::onInterfacesAdded(const QDBusMessage &msg) {
@@ -323,6 +339,14 @@ void WirelessProvider::onBluezProperties(const QDBusMessage &msg) {
     const QString path = msg.path();
     const QVariantMap props = toMap(args[1]);
     if (iface == kDevice1) {
+        // RSSI, ManufacturerData, ServiceData, UUIDs, ServicesResolved, TxPower stream in during a scan: nothing the
+        // page shows (#117)
+        static const QStringList shown{QStringLiteral("Address"), QStringLiteral("Alias"), QStringLiteral("Name"),
+                                       QStringLiteral("Icon"), QStringLiteral("Class"), QStringLiteral("Appearance"),
+                                       QStringLiteral("Paired"), QStringLiteral("Bonded"), QStringLiteral("Trusted"),
+                                       QStringLiteral("Connected")};
+        if (std::none_of(shown.cbegin(), shown.cend(), [&](const QString &k) { return props.contains(k); }))
+            return;
         if (!m_bluez.contains(path) && !props.contains(QStringLiteral("Address")))
             return; // a device we never saw whole: wait for InterfacesAdded
         applyDevice1(path, props);
@@ -352,6 +376,11 @@ void WirelessProvider::onUpowerProperties(const QDBusMessage &msg) {
 
 QList<WirelessDevice> WirelessProvider::devices() const {
     QHash<QString, QString> byNative; // BlueZ path -> UPower path
+    QHash<QString, QString> byAddress; // BlueZ address (upper case) -> BlueZ path
+    for (auto it = m_bluez.begin(); it != m_bluez.end(); ++it)
+        if (!it.value().address.isEmpty())
+            byAddress.insert(it.value().address.toUpper(), it.key());
+    static const QRegularExpression mac(QStringLiteral("([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})"));
     QList<WirelessDevice> out;
     QList<WirelessDevice> receivers;
     for (auto it = m_upower.begin(); it != m_upower.end(); ++it) {
@@ -359,6 +388,21 @@ QList<WirelessDevice> WirelessProvider::devices() const {
         const QString native = plain(u.value(QStringLiteral("NativePath")));
         if (native.startsWith(QLatin1String("/org/bluez/"))) {
             byNative.insert(native, it.key());
+            continue;
+        }
+        // a Bluetooth HID battery the kernel reports (hid-<mac>-battery, ps-controller-battery-<mac>): the BlueZ
+        // device's battery, not a second 2.4G receiver (#117)
+        QString bluezPath;
+        for (const QString &text : {native, plain(u.value(QStringLiteral("Serial")))}) {
+            const auto m = mac.match(text);
+            if (m.hasMatch() && byAddress.contains(m.captured(1).toUpper())) {
+                bluezPath = byAddress.value(m.captured(1).toUpper());
+                break;
+            }
+        }
+        if (!bluezPath.isEmpty()) {
+            if (!byNative.contains(bluezPath))
+                byNative.insert(bluezPath, it.key());
             continue;
         }
         const quint32 type = u.value(QStringLiteral("Type")).toUInt();
@@ -427,6 +471,18 @@ QList<Card> WirelessProvider::cards() const {
 }
 
 void WirelessProvider::changed() {
+    // one check per burst (a reconnect sends Connected, ServicesResolved, Battery1 and UPower in a row): single shot,
+    // nothing runs while the devices are quiet
+    m_coalesce.start();
+}
+
+void WirelessProvider::publish() {
+    const QVariantList rows = wirelessRows(devices());
+    if (m_published && rows == m_lastRows && m_bluezReady == m_lastReady)
+        return; // nothing the page shows changed
+    m_published = true;
+    m_lastRows = rows;
+    m_lastReady = m_bluezReady;
     m_updatedAt = nowMs();
     emit cardsChanged();
 }
