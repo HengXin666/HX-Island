@@ -38,6 +38,9 @@ Item {
     visible: opacity > 0
 
     onWantedChanged: if (audio) audio.request(root, wanted, wanted ? card.id || "" : "")
+    // the playing card switched to another player while lit: follow its sink (#117)
+    readonly property string sourceId: card ? card.id || "" : ""
+    onSourceIdChanged: if (wanted && audio && audio.request) audio.request(root, true, sourceId)
     Component.onCompleted: if (wanted) audio.request(root, true, card.id || "")
     Component.onDestruction: if (audio) audio.request(root, false)
 

@@ -31,6 +31,10 @@ struct NotifySettings {
     static NotifySettings from(const Config &cfg);
 };
 
+// the command that opens an app by its desktop file id (the desktop-entry hint), empty when there is none or the id
+// is not a plain desktop file id (a path, "..", quotes)
+QString desktopLaunchCommand(const QString &entry);
+
 class NotifyProvider : public Provider {
     Q_OBJECT
 public:
@@ -56,6 +60,9 @@ signals:
     void monitoringChanged(); // a monitor was (re)made: the server's owner changed
 
 private:
+    static QList<quint32> noticeIds(const AppGroup &g);
+    // takeover only: NotificationClosed(id, reason) to the apps, ids leave the server's open set
+    void closeOnServer(const QList<quint32> &ids, quint32 reason);
     struct Pending {
         Notice notice;
         quint32 replaces = 0;
@@ -65,6 +72,7 @@ private:
         bool own = false; // sent by this process
     };
     void watchServer(const QString &owner);
+    void askOwner(); // GetNameOwner, then watchServer
     void onCall(const NotifyCall &call);
     std::optional<Pending> prepare(const NotifyCall &call);
     void commit(Pending p, quint32 id);

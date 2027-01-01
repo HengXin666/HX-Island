@@ -2,6 +2,8 @@
 #include <QTest>
 
 #include "providers/notify_parse.h"
+#include "providers/notify_server.h"
+#include "providers/notify_provider.h"
 
 using island::findOtp;
 using island::Notice;
@@ -27,6 +29,28 @@ class TstNotify : public QObject {
     Q_OBJECT
 
 private slots:
+    // the desktop-entry hint comes from any sender: no path out of the applications dirs, no quote (#117)
+    void desktopEntryIsAnIdOnly() {
+        for (const char *bad : {"../../../tmp/evil", "a/b", "..evil", "x\"y", "", ".hidden", "a b"})
+            QCOMPARE(island::desktopLaunchCommand(QString::fromUtf8(bad)), QString());
+    }
+    // takeover: persistent notifications nobody closes (timeout 0, no banner) do not pile up in the open set (#117)
+    void serverOpenSetIsCapped() {
+        island::NotifyServer server(QDBusConnection(QStringLiteral("none")));
+        QList<QPair<uint, uint>> closed;
+        connect(&server, &island::NotifyServer::NotificationClosed, this, [&](uint id, uint reason) { closed.append({id, reason}); });
+        uint last = 0;
+        for (int i = 0; i < island::NotifyServer::kMaxOpen + 44; ++i)
+            last = server.Notify(QStringLiteral("app"), 0, QString(), QStringLiteral("s"), QString(), {}, {}, 0);
+        QCOMPARE(server.openCount(), island::NotifyServer::kMaxOpen);
+        QVERIFY(server.isOpen(last));
+        QVERIFY(!server.isOpen(1));
+        QCOMPARE(closed.size(), 44);
+        QCOMPARE(closed.first(), qMakePair(1u, 1u));
+        server.close(last, 2);
+        QVERIFY(!server.isOpen(last));
+        QCOMPARE(server.openCount(), island::NotifyServer::kMaxOpen - 1);
+    }
     void safeRichTextKeepsOnlySafeMarkup() {
         using island::safeRichText;
         QCOMPARE(safeRichText("a <b>b</b> <i>i"), QString("a <b>b</b> <i>i</i>"));

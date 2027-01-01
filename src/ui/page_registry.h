@@ -13,6 +13,7 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -68,6 +69,7 @@ public:
     Q_INVOKABLE bool hasContent(const QString &key) const { return m_content.contains(key); }
     Q_INVOKABLE bool isVisible(const QString &key) const { return m_visible.contains(key); }
     Q_INVOKABLE QString nearestVisible(const QString &key) const;
+    int modelReads() const { return m_reads; } // tests: how often the hub rows were re-read
 
 signals:
     void visiblePagesChanged();
@@ -84,6 +86,9 @@ private:
     QStringList m_order;
     QSet<QString> m_content;
     QStringList m_visible;
+    QSet<int> m_readRoles; // the hub roles readModel() reads: other roles' dataChanged (level, art, ...) is ignored
+    QTimer m_reread;       // single shot: a burst of dataChanged in one event loop turn is one re-read
+    int m_reads = 0;
 };
 
 } // namespace island

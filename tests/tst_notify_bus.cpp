@@ -277,6 +277,27 @@ private slots:
             owner.activate("notify/banner", "expire:" + QString::number(id2));
             QTRY_COMPARE(heard.closedIds.size(), 2);
             QCOMPARE(heard.closedIds[1], qMakePair(id2, 1u));
+            // the inbox (#117): dismissing one, 全部已读 and opening a group are the user dismissing them (2), so the
+            // apps drop their unread state and the ids leave the server's open set
+            const uint id3 = notify(app, "Telegram", "新消息", "a", {}, 0, {}, 0);
+            const uint id4 = notify(app, "Telegram", "新消息", "b", {}, 0, {}, 0);
+            const uint id5 = notify(app, "Thunderbird", "邮件", "c", {}, 0, {}, 0);
+            QTRY_VERIFY(card(owner, "notify/inbox").has_value());
+            owner.activate("notify/inbox", "dismiss:" + QString::number(id3));
+            QTRY_VERIFY(heard.closedIds.contains(qMakePair(id3, 2u)));
+            owner.activate("notify/inbox", "clear");
+            QTRY_VERIFY(heard.closedIds.contains(qMakePair(id4, 2u)));
+            QTRY_VERIFY(heard.closedIds.contains(qMakePair(id5, 2u)));
+            QVERIFY(!card(owner, "notify/inbox").has_value());
+            const uint id6 = notify(app, "Telegram", "新消息", "d", {}, 0, {}, 0);
+            const uint id7 = notify(app, "Telegram", "新消息", "e", {}, 0, {}, 0);
+            QTRY_VERIFY(card(owner, "notify/inbox").has_value());
+            const QString group = card(owner, "notify/inbox")->items.first().toMap().value("app").toString();
+            owner.activate("notify/inbox", "open:" + group);
+            QTRY_VERIFY(heard.closedIds.contains(qMakePair(id6, 2u)));
+            QTRY_VERIFY(heard.closedIds.contains(qMakePair(id7, 2u)));
+            for (const auto &c : std::as_const(heard.closedIds))
+                QCOMPARE(heard.closedIds.count(c), 1); // each closed once
         }
         // the island let go: the name is free again
         QTRY_VERIFY(!islandBus.interface()->isServiceRegistered("org.freedesktop.Notifications").value());

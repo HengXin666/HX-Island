@@ -28,6 +28,7 @@
 
 #ifdef ISLAND_REAL_HUB
 #include "core/bootstrap.h"
+#include "core/provider.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
 #include "ui/settings_controller.h"
@@ -182,6 +183,8 @@ int main(int argc, char *argv[]) {
     // freed pages (several MB on the real machine after a few expands)
     mallopt(M_ARENA_MAX, 1);
 #endif
+    // before anything below exports island-only variables: children get the user's own environment (#117)
+    captureLaunchEnvironment();
 #ifdef ISLAND_REAL_HUB
     if (argc > 1 && qstrcmp(argv[1], "tray") == 0)
         return runTrayCli(argc, argv);
@@ -203,8 +206,8 @@ int main(int argc, char *argv[]) {
     const ImEnvDecision ime = applyImEnvironment();
 
     QGuiApplication app(argc, argv);
-    // the platform is chosen: commands the island starts pick their own (the IM list stays, Qt re-reads it when the
-    // compositor re-announces text-input)
+    // the platform is chosen (the IM list stays, Qt re-reads it when the compositor re-announces text-input);
+    // commands the island starts get the environment captured at the top of main(), not these values
     for (const auto &[name, value] : ime.set)
         if (name == "QT_QPA_PLATFORM")
             qunsetenv(name.constData());
@@ -216,6 +219,7 @@ int main(int argc, char *argv[]) {
     // QIcon(file) reads the PNG only when something asks for a pixmap (a task switcher, a portal dialog)
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/IslandUi/assets/hx-island.png")));
     QGuiApplication::setQuitOnLastWindowClosed(false);
+    CleanUrlOpener::install(&app);
     const AppOptions opt = parseOptions(app.arguments());
     if (opt.noLayerShell)
         disableLayerShell();

@@ -1,5 +1,6 @@
 // hako provider: CLI JSON contract from HX-Hako docs/cli-json.md, read only on events
 #include "hako_provider.h"
+#include "../core/provider.h"
 #include "../core/icons.h"
 
 #include <QDateTime>
@@ -77,6 +78,7 @@ void HakoProvider::rewatch() {
 
 QProcess *HakoProvider::run(const QStringList &args) {
     auto *proc = new QProcess(this);
+    proc->setProcessEnvironment(launchEnvironment());
     proc->setStandardErrorFile(QProcess::nullDevice());
     connect(proc, &QProcess::finished, proc, &QObject::deleteLater);
     connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError e) {

@@ -132,6 +132,17 @@ uint NotifyServer::Notify(const QString &appName, uint replacesId, const QString
     call.hints = normalizeHints(hints);
     call.timeout = timeout;
     m_open.insert(id);
+    // persistent notifications nobody closes (timeout 0, no banner) must not pile up: past kMaxOpen the oldest
+    // (smallest id) expires (1)
+    while (m_open.size() > kMaxOpen) {
+        quint32 oldest = id;
+        for (quint32 o : std::as_const(m_open))
+            if (o < oldest)
+                oldest = o;
+        if (oldest == id)
+            break;
+        close(oldest, 1);
+    }
     if (call.hints.value(QStringLiteral("resident")).toBool())
         m_resident.insert(id);
     else

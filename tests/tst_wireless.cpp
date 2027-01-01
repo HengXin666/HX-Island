@@ -14,6 +14,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QSignalSpy>
 #include <QTest>
 
 #include "providers/wireless_provider.h"
@@ -238,6 +239,51 @@ private slots:
         WirelessProvider p(conn("island2"), state);
         QTRY_VERIFY(!rows(p).isEmpty());
         QTRY_VERIFY(row(p, "TSG809 BT5.1").value("lastSeen").toLongLong() > 0);
+    }
+
+    // #117: scan noise (RSSI, ManufacturerData) and the laptop battery's ticking do not rebuild the card; a burst of
+    // real changes is one cardsChanged, 250 ms later
+    void scanNoiseIgnoredBurstsCoalesced() {
+        WirelessProvider p(conn("island4"), m_tmp.filePath("wireless4.json"));
+        QTRY_VERIFY(!rows(p).isEmpty());
+        QTest::qWait(400);
+        QSignalSpy spy(&p, &WirelessProvider::cardsChanged);
+        for (int i = 0; i < 20; ++i) {
+            m_bluez->changed(kBuds, "org.bluez.Device1", {{"RSSI", QVariant::fromValue(qint16(-40 - i))},
+                                                           {"ManufacturerData", QVariantMap{}}});
+            m_bluez->changed(kStranger, "org.bluez.Device1", {{"RSSI", QVariant::fromValue(qint16(-60 - i))}});
+            m_upower->changed("/org/freedesktop/UPower/devices/battery_BAT0", "org.freedesktop.UPower.Device",
+                              {{"EnergyRate", 10.0 + i}, {"UpdateTime", quint64(1000 + i)}});
+        }
+        QTest::qWait(500);
+        QCOMPARE(spy.count(), 0);
+        // the same value again is no change either
+        m_upower->changed("/org/freedesktop/UPower/devices/mouse_hidpp_battery_0", "org.freedesktop.UPower.Device",
+                          {{"Percentage", 54.0}});
+        QTest::qWait(400);
+        QCOMPARE(spy.count(), 0);
+        // a real burst: rename + battery
+        m_bluez->changed(kBuds, "org.bluez.Device1", {{"Alias", "Buds"}});
+        m_bluez->changed(kBuds, "org.bluez.Battery1", {{"Percentage", QVariant::fromValue(uchar(41))}});
+        QTRY_COMPARE(spy.count(), 1);
+        QTest::qWait(400);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(row(p, "Buds").value("battery").toInt(), 41);
+        m_bluez->changed(kBuds, "org.bluez.Device1", {{"Alias", "Redmi Buds 4活力版"}});
+    }
+
+    // #117: a Bluetooth HID battery the kernel reports (hid-<mac>-battery) is the BlueZ device's, not a receiver
+    void hidBatteryIsTheBluezDevice() {
+        const QString hid = "/org/freedesktop/UPower/devices/mouse_dev_hid_c7";
+        m_upower->objects[hid] = {{"org.freedesktop.UPower.Device",
+            {{"NativePath", "hid-c7:11:3a:12:de:5a-battery"}, {"Type", 5u}, {"PowerSupply", false},
+             {"Serial", "c7:11:3a:12:de:5a"}, {"Percentage", 70.0}, {"IsPresent", true}}}};
+        WirelessProvider p(conn("island5"), m_tmp.filePath("wireless5.json"));
+        QTRY_VERIFY(names(p).contains("TSG809 BT5.1"));
+        QTest::qWait(300);
+        QCOMPARE(names(p).count("TSG809 BT5.1"), 1);
+        QVERIFY(!names(p).contains("2.4G 设备"));
+        m_upower->objects.remove(hid);
     }
 
     void noBusNoCard() {

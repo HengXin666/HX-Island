@@ -2,6 +2,8 @@
 
 #include <QAbstractItemModel>
 
+#include <algorithm>
+
 #include "ui/hub_access.h"
 
 namespace island {
@@ -141,7 +143,8 @@ const QList<DaozaiPage> &daozaiPages() {
 
 QString pageOfCard(const QVariantMap &c) {
     const QString kind = str(c, "kind"), provider = str(c, "provider"), t = templateOf(c);
-    if (t == u"osd")
+    // a notification banner is on screen for seconds and belongs to no page (else 邮箱 blinks in and out, #117)
+    if (t == u"osd" || kind == u"banner")
         return {};
     // an HX app's cards feed HX 应用 (HX-IDM's progress card is a download, not a 专注 timer), HX-Top's stays on
     // 系统性能 (island.js daozaiIndex)
@@ -219,7 +222,18 @@ QString nearestVisible(const QString &key, const QStringList &visible, const QSt
     return visible.first();
 }
 
-PageRegistry::PageRegistry(QObject *parent) : QObject(parent) { recompute(); }
+PageRegistry::PageRegistry(QObject *parent) : QObject(parent) {
+    m_reread.setSingleShot(true);
+    m_reread.setInterval(0);
+    connect(&m_reread, &QTimer::timeout, this, &PageRegistry::readModel);
+    recompute();
+}
+
+namespace {
+bool readRole(const QByteArray &n) {
+    return n == "id" || n == "kind" || n == "provider" || n == "value" || n == "detail" || n == "items";
+}
+} // namespace
 
 void PageRegistry::setHub(QObject *hub) {
     if (m_model)
@@ -232,7 +246,18 @@ void PageRegistry::setHub(QObject *hub) {
         connect(m_model, &QAbstractItemModel::rowsRemoved, this, reread);
         connect(m_model, &QAbstractItemModel::rowsMoved, this, reread);
         connect(m_model, &QAbstractItemModel::layoutChanged, this, reread);
-        connect(m_model, &QAbstractItemModel::dataChanged, this, reread);
+        m_readRoles.clear();
+        const QHash<int, QByteArray> names = m_model->roleNames();
+        for (auto it = names.cbegin(); it != names.cend(); ++it)
+            if (readRole(it.value()))
+                m_readRoles.insert(it.key());
+        // rows changing in place: only the roles the pages are decided by, coalesced (a BT scan or the music level
+        // updates rows many times a second)
+        connect(m_model, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+            if (!roles.isEmpty() && std::none_of(roles.cbegin(), roles.cend(), [this](int r) { return m_readRoles.contains(r); }))
+                return;
+            m_reread.start();
+        });
     }
     if (hub) { // the fixture hub has neither property: every page on, 岛仔's order
         island::hub::onProperty(hub, "pagesEnabled", this, [this](const QVariant &v) { setEnabled(v.toMap()); });
@@ -242,8 +267,10 @@ void PageRegistry::setHub(QObject *hub) {
 }
 
 void PageRegistry::readModel() {
+    m_reread.stop();
     if (!m_model)
         return;
+    ++m_reads;
     const QHash<int, QByteArray> roles = m_model->roleNames();
     QVariantList cards;
     for (int r = 0; r < m_model->rowCount(); ++r) {
@@ -251,7 +278,7 @@ void PageRegistry::readModel() {
         QVariantMap c;
         for (auto it = roles.cbegin(); it != roles.cend(); ++it) {
             const QByteArray &n = it.value();
-            if (n == "id" || n == "kind" || n == "provider" || n == "value" || n == "detail" || n == "items")
+            if (readRole(n))
                 c.insert(QString::fromLatin1(n), m_model->data(i, it.key()));
         }
         cards << c;
