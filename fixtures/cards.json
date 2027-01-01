@@ -2176,6 +2176,113 @@
       "openApp": "~/Apps/HXLoLi_Studio.AppImage"
     },
     {
+      "id": "mpris/hxloli_studio.real",
+      "provider": "mpris",
+      "kind": "media",
+      "title": "春日影",
+      "subtitle": "MyGO!!!!!",
+      "icon": "fixture:art-haruhikage.png",
+      "positionMs": 118400,
+      "durationMs": 245000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 1,
+      "actions": [
+        {
+          "id": "previous",
+          "label": "上一首",
+          "icon": "skip-back",
+          "style": "plain"
+        },
+        {
+          "id": "play-pause",
+          "label": "暂停",
+          "icon": "pause",
+          "style": "primary"
+        },
+        {
+          "id": "next",
+          "label": "下一首",
+          "icon": "skip-forward",
+          "style": "plain"
+        },
+        {
+          "id": "seek",
+          "label": "跳转",
+          "icon": "",
+          "style": "plain"
+        },
+        {
+          "id": "lyrics-off",
+          "label": "桌面歌词",
+          "icon": "captions",
+          "style": "primary"
+        },
+        {
+          "id": "volume",
+          "label": "音量 62%",
+          "icon": "volume-2",
+          "style": "plain"
+        }
+      ],
+      "detail": {
+        "volume": 0.62,
+        "lyrics": {
+          "prev": "悴んだ心 ふるえる眼差し",
+          "line": "世界で 僕は ひとりぼっちだった",
+          "next": "散ることしか知らない春は",
+          "translation": "在这世界上 我曾孤身一人"
+        }
+      },
+      "app": "hxloli-studio",
+      "openApp": "~/Apps/HXLoLi_Studio.AppImage"
+    },
+    {
+      "id": "mpris/firefox.instance_1_7",
+      "provider": "mpris",
+      "kind": "media",
+      "title": "ときめきアン・ドゥ・トロワ♪ (TV Size) 〜乱世千金倪亚 OP〜 博客音乐页长歌名压测",
+      "subtitle": "魔法映像ひろめ隊",
+      "icon": "music",
+      "positionMs": 3600,
+      "durationMs": 94000,
+      "rate": 1.0,
+      "active": true,
+      "urgency": 1,
+      "ageSec": 1,
+      "actions": [
+        {
+          "id": "play-pause",
+          "label": "暂停",
+          "icon": "pause",
+          "style": "primary"
+        },
+        {
+          "id": "seek",
+          "label": "跳转",
+          "icon": "",
+          "style": "plain"
+        },
+        {
+          "id": "volume",
+          "label": "音量 0%",
+          "icon": "volume-x",
+          "style": "plain"
+        }
+      ],
+      "detail": {
+        "volume": 0.0,
+        "lyrics": {
+          "prev": "",
+          "line": "なら人生は一度きり？ 人生只有一次？ 那就必须尽情品味！味わい尽くさなきゃ！",
+          "next": "BU・TO・KAI"
+        }
+      },
+      "app": "firefox",
+      "openApp": ""
+    },
+    {
       "id": "mpris/frame_long",
       "provider": "mpris",
       "kind": "media",
@@ -4034,6 +4141,8 @@
     },
     {"name": "media-long", "cards": ["mpris/hxloli_studio.long"]},
     {"name": "media-lyrics", "cards": ["mpris/hxloli_studio.lyrics"]},
+    {"name": "media-studio-real", "cards": ["mpris/hxloli_studio.real"]},
+    {"name": "media-browser-muted", "cards": ["mpris/firefox.instance_1_7"]},
     {
       "name": "frame-long-media",
       "cards": [

@@ -33,6 +33,7 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/studio_lyrics.h ${ISLAND_PROVIDERS_DIR}/studio_lyrics.cpp
     ${ISLAND_PROVIDERS_DIR}/media_kind.h ${ISLAND_PROVIDERS_DIR}/media_kind.cpp
     ${ISLAND_PROVIDERS_DIR}/net_provider.h ${ISLAND_PROVIDERS_DIR}/net_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/notify_parse.h ${ISLAND_PROVIDERS_DIR}/notify_parse.cpp
