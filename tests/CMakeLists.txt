@@ -69,6 +69,12 @@ foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     get_filename_component(t ${f} NAME_WE)
     if(n MATCHES "\\.qml$")
+        # the app's singletons (Dz, SetPal: QT_QML_SINGLETON_TYPE in the top CMakeLists) are singletons here too, or
+        # every Dz.k* reads undefined
+        get_source_file_property(_single ${f} DIRECTORY ${PROJECT_SOURCE_DIR} QT_QML_SINGLETON_TYPE)
+        if(_single)
+            string(APPEND _qmldir "singleton ")
+        endif()
         string(APPEND _qmldir "${t} 1.0 ${n}\n")
     endif()
     add_custom_command(OUTPUT ${_islandqml}/${n} COMMAND ${CMAKE_COMMAND} -E copy_if_different ${f} ${_islandqml}/${n}
