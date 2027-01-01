@@ -101,7 +101,10 @@ private slots:
         QVERIFY(QTest::qWaitFor([&] { return (ev = find(island, QStringLiteral("expandedView"))) != nullptr; }, 2000));
         QMetaObject::invokeMethod(ev, "pageRequested", Q_ARG(QString, QStringLiteral("tray")));
         QList<QQuickItem *> icons;
-        QVERIFY(QTest::qWaitFor([&] { icons.clear(); collect(island, QStringLiteral("trayIcon"), icons); return icons.size() == 3; }, 2000));
+        QVERIFY2(QTest::qWaitFor([&] { icons.clear(); collect(island, QStringLiteral("trayIcon"), icons); return icons.size() == 3; }, 2000),
+                 qPrintable(QStringLiteral("%1 tray icons, page %2 (%3) of %4").arg(icons.size())
+                                .arg(ev->property("shownId").toString(), ev->property("kind").toString(),
+                                     ev->property("ring").toStringList().join(u' '))));
         QTest::qWait(400); // the shape settles
 
         const QStringList want = {QStringLiteral("chrome_status_icon_1"), QStringLiteral("QQ"), QStringLiteral("HX-Pxy · 规则模式")};
