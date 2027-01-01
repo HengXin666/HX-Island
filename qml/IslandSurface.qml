@@ -338,7 +338,7 @@ Item {
         targetWidth: root.bigShape ? root.openW : root.shown === "drop" ? root.dropW : root.shown === "compact" ? root.compactW : root.shown === "hint" ? root.hintW : root.idleW
         onHeightChanged: if (root.open) root.openPeakH = Math.max(root.openPeakH, height)
         targetHeight: root.holdOpen ? root.heldH : root.bigShape ? root.openH : root.shown === "drop" ? root.dropH : root.shown === "compact" || root.shown === "hint" ? root.barH : root.idleH
-        radius: root.bigShape ? 28 : root.shown === "drop" ? 26 : root.notch ? Math.min(14, targetHeight / 2) : targetHeight / 2
+        radius: root.bigShape ? 32 : root.shown === "drop" ? 26 : root.notch ? Math.min(14, targetHeight / 2) : targetHeight / 2
         shadow: false // Apple's island: pure black on nothing, no halo
         fill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
 

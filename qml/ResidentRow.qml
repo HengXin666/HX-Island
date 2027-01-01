@@ -87,7 +87,7 @@ Row {
             ProgressRing {
                 anchors.fill: parent
                 size: 24
-                thickness: 2.5
+                thickness: 3
                 value: ring.rest < 0 ? 1 : ring.rest
                 color: root.inkOf(ring.modelData)
                 trackColor: Qt.rgba(1, 1, 1, 0.16)
