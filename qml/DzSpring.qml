@@ -23,7 +23,8 @@ FrameAnimation {
     readonly property bool settled: A.settled(pos, vel, target, scale)
     signal stepped(real dt)
 
-    function snap(v) { vel = 0; target = v; pos = v } // anim.rs:30
+    // anim.rs:30 snap; target is the caller's binding here, so only the state is reset (assigning it would break it)
+    function snap(v) { vel = 0; pos = v }
     running: enabled && !settled
     Component.onCompleted: snap(target)
     onEnabledChanged: if (!enabled) snap(target)

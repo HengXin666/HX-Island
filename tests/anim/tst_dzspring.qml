@@ -6,9 +6,12 @@ import "../../qml"
 import "../../qml/dzanim.js" as A
 
 Item {
+    id: top
     width: 100; height: 100
     DzSpring { id: openS; target: 30; stiffness: A.OPEN_H[0]; zeta: A.OPEN_H[1] }
     DzSpring { id: closeS; target: 232; stiffness: A.CLOSE[0]; zeta: A.CLOSE[1] }
+    property bool open: false
+    DzSpring { id: boundS; target: top.open ? 419 : 163; stiffness: A.OPEN_W[0]; zeta: A.OPEN_W[1] }
     TestCase {
         name: "DzSpring"
         when: windowShown
@@ -29,6 +32,15 @@ Item {
             tryVerify(() => !closeS.running, 3000)
             verify(low >= 30 - 1e-3, "CLOSE is critically damped: " + low)
             compare(closeS.pos, 30)
+        }
+        function test_bound_target_is_kept() { // the island binds its targets: a spring must never break them
+            compare(boundS.pos, 163)
+            open = true
+            verify(boundS.running)
+            tryVerify(() => !boundS.running, 3000)
+            compare(boundS.pos, 419)
+            open = false
+            tryVerify(() => !boundS.running && boundS.pos === 163, 3000)
         }
         function test_matches_anim_rs_step() { // anim.rs tests::underdamped_spring_overshoots_then_settles
             const s = { pos: 0, vel: 0, target: 1, k: 320, c: A.damping(320, 0.7) }
