@@ -108,11 +108,11 @@ NotifyProvider::NotifyProvider(QDBusConnection bus, QByteArray address, NotifySe
     if (m_settings.takeover) {
         // 接管系统通知: the island answers Notify itself, but only when nobody (Plasma) owns the name
         m_server = std::make_unique<NotifyServer>(m_bus);
-        connect(m_server.get(), &NotifyServer::called, this, [this](const NotifyCall &call, quint32 id) {
+        m_server->onCalled = [this](const NotifyCall &call, quint32 id) {
             if (auto p = prepare(call))
                 commit(*p, id);
-        });
-        connect(m_server.get(), &NotifyServer::withdrawn, this, [this](quint32 id) {
+        };
+        m_server->onWithdrawn = [this](quint32 id) {
             bool changed = m_book.closed(id, 3);
             if (m_banner && m_banner->notice.id == id) {
                 hideBanner(0);
@@ -120,7 +120,7 @@ NotifyProvider::NotifyProvider(QDBusConnection bus, QByteArray address, NotifySe
             }
             if (changed)
                 emit cardsChanged();
-        });
+        };
     }
     if (m_address.isEmpty() && !m_server)
         return;

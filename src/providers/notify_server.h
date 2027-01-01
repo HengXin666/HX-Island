@@ -3,13 +3,14 @@
 // replaces an owner: with Plasma's notifications running, the island stays a read-only mirror (NotifyMonitor).
 // Each Notify becomes `called`; the island answers with ActionInvoked / NotificationClosed like any server would.
 //   auto *s = new NotifyServer(QDBusConnection::sessionBus(), this);
-//   if (s->tryRegister()) connect(s, &NotifyServer::called, ...);
+//   s->onCalled = [](const NotifyCall &call, quint32 id) { ... }; s->tryRegister();
 #pragma once
 
 #include <QDBusConnection>
 #include <QDBusContext>
 #include <QObject>
 #include <QSet>
+#include <functional>
 
 #include "notify_monitor.h"
 
@@ -30,7 +31,12 @@ public:
     void invoke(quint32 id, const QString &key);
     // expired (1), dismissed by the user (2)
     void close(quint32 id, quint32 reason);
+    // not on the bus (plain callbacks, so QtDBus never tries to relay them): a notification the island now owns,
+    // with the id it got; the app closed one (CloseNotification)
+    std::function<void(const NotifyCall &call, quint32 id)> onCalled;
+    std::function<void(quint32 id)> onWithdrawn;
 
+public slots: // on the bus (scriptable ones only)
     Q_SCRIPTABLE QStringList GetCapabilities();
     Q_SCRIPTABLE QString GetServerInformation(QString &vendor, QString &version, QString &specVersion);
     Q_SCRIPTABLE uint Notify(const QString &appName, uint replacesId, const QString &appIcon, const QString &summary,
@@ -40,9 +46,6 @@ public:
 signals:
     Q_SCRIPTABLE void NotificationClosed(uint id, uint reason);
     Q_SCRIPTABLE void ActionInvoked(uint id, const QString &actionKey);
-    // not on the bus: a notification the island now owns, with the id it got
-    void called(const island::NotifyCall &call, quint32 id);
-    void withdrawn(quint32 id); // the app closed it (CloseNotification)
 
 private:
     QDBusConnection m_bus;

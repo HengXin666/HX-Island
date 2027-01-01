@@ -95,10 +95,14 @@ QString textRun(const QString &raw, bool inLink) {
 
 } // namespace
 
-QString safeRichText(const QString &markup, const QString &code) {
+QString safeRichText(const QString &input, const QString &code) {
     static const QRegularExpression tag(QStringLiteral("<(/?)([A-Za-z][A-Za-z0-9]*)([^<>]*)>"));
     static const QRegularExpression href(QStringLiteral("href\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))"),
                                          QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression hidden(QStringLiteral("<(script|style)\\b[^>]*>.*?</\\1\\s*>"),
+                                           QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+    QString markup = input;
+    markup.remove(hidden); // what a browser would not show is not text either
     QString out;
     QStringList open; // b i u a, innermost last
     qsizetype at = 0;

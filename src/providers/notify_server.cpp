@@ -136,14 +136,16 @@ uint NotifyServer::Notify(const QString &appName, uint replacesId, const QString
         m_resident.insert(id);
     else
         m_resident.remove(id);
-    emit called(call, id);
+    if (onCalled)
+        onCalled(call, id);
     return id;
 }
 
 void NotifyServer::CloseNotification(uint id) {
     if (!m_open.contains(id))
         return;
-    emit withdrawn(id);
+    if (onWithdrawn)
+        onWithdrawn(id);
     close(id, 3);
 }
 

@@ -20,6 +20,13 @@ SetSection {
         SetSeparator {}
         SetRow { enabled: sec.master; title: "消息亮光"; description: "来消息时，一束光沿岛的轮廓滑过一次"; checked: sec.s.val("notify.glow", true); onToggled: v => sec.s.put("notify.glow", v) }
     }
+    SetLabel { text: "系统通知" }
+    SetCard {
+        SetRow { title: "通知横幅"; description: "每条桌面通知从岛上垂下, 显示应用、标题、完整正文、图片和操作按钮"; checked: sec.s.val("providers.notify.banner", true); onToggled: v => sec.s.put("providers.notify.banner", v) }
+        SetRow { indent: 22; title: "勿扰"; description: "只有紧急通知弹出横幅, 其余只进消息页; Plasma 的勿扰也会被遵守"; checked: sec.s.val("providers.notify.dnd", false); onToggled: v => sec.s.put("providers.notify.dnd", v) }
+        SetSeparator {}
+        SetRow { title: "接管系统通知"; description: "通知服务名空闲时由岛来当通知服务 (操作按钮直接回给应用)。需要先在 Plasma 里关掉通知弹窗, 否则岛只做镜像, 两边都会显示"; checked: sec.s.val("providers.notify.takeover", false); onToggled: v => sec.s.put("providers.notify.takeover", v) }
+    }
     SetLabel { text: "系统提示" }
     SetCard {
         SetRow { title: "系统状态"; description: "音量、充电、网络和键盘状态"; checked: sec.osd; onToggled: v => sec.s.put("providers.osd.enabled", v) }
