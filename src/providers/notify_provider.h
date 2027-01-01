@@ -62,6 +62,7 @@ private:
         std::optional<Otp> otp;
         Banner banner;
         bool transient = false;
+        bool own = false; // sent by this process
     };
     void watchServer(const QString &owner);
     void onCall(const NotifyCall &call);

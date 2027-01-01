@@ -220,6 +220,8 @@ std::optional<NotifyProvider::Pending> NotifyProvider::prepare(const NotifyCall 
     resolveApp(p.notice, call);
     if (m_settings.ignore.contains(p.notice.app) || m_settings.ignore.contains(p.notice.appName.toLower()))
         return std::nullopt;
+    // the island's own system notifications (reminders with 加系统通知) are already on the island
+    p.own = !call.sender.isEmpty() && call.sender == m_bus.baseService();
     p.banner.rich = p.notice.rich;
     p.banner.image = imageRef(call.hints);
     p.banner.hasDefault = p.notice.hasDefault;
@@ -277,7 +279,7 @@ void NotifyProvider::commit(Pending p, quint32 id) {
     p.banner.notice = p.notice;
     // Do Not Disturb (Plasma's or the island's own): only critical ones drop down; the history keeps every one.
     // A verification code has its own 复制 card
-    if (m_settings.banner && !p.otp && (p.banner.urgency >= 2 || !inhibited()))
+    if (m_settings.banner && !p.otp && !p.own && (p.banner.urgency >= 2 || !inhibited()))
         showBanner(p.banner, p.replaces);
     else if (serving() && p.banner.timeoutMs > 0)
         QTimer::singleShot(p.banner.timeoutMs, this, [this, id] { m_server->close(id, 1); });
