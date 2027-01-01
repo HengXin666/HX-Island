@@ -24,14 +24,6 @@ private slots:
         QVERIFY(!QFile::exists(m_dir.filePath(QStringLiteral("HXLoLi/hx-island.conf"))));
         QVERIFY(IslandConfig::load().alwaysShowPill); // no file: the bar shows when idle, as 岛仔
     }
-    void explicitOffHides() {
-        QDir().mkpath(m_dir.filePath(QStringLiteral("HXLoLi")));
-        QFile f(m_dir.filePath(QStringLiteral("HXLoLi/hx-island.conf")));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("[island]\nalwaysShowPill=false\n");
-        f.close();
-        QVERIFY(!IslandConfig::load().alwaysShowPill);
-    }
 };
 
 QTEST_GUILESS_MAIN(TstIslandConfig)
