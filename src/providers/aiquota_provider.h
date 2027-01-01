@@ -5,11 +5,12 @@
 // DeepSeek: GET /user/balance with a key read from a configured file, once per expand (at most every 60 s).
 // Local sources (aiquota_local.h): magpie's accounts (its loopback gateway, else its cache file), the current CC Switch
 // provider and the relays Claude Code / Codex are pointed at, each its own source with its logo. Asked on expand (at
-// most every 60 s) and every 10 min in the background; an official Claude / Codex record with no numbers is dropped
+// most every 60 s) and once at startup, no background timer; disk / SQLite reads run on the thread pool; an official Claude / Codex record with no numbers is dropped
 // when that CLI goes through magpie or a relay.
 #pragma once
 
 #include <QFileSystemWatcher>
+#include <QFuture>
 #include <QHash>
 #include <QNetworkAccessManager>
 #include <QPointer>
@@ -39,7 +40,7 @@ public:
     QStringList watchedPaths() const;
     // re-read every file now (the watcher's debounce calls it)
     void reload();
-    // re-read the local routes and ask magpie and the relays now (expand, the 10 min timer, tests)
+    // re-read the local routes (on the thread pool) and ask magpie and the relays (startup, expand, tests)
     void refreshLocal();
     QList<AiRoute> routes() const { return m_routes; }
 
@@ -54,8 +55,16 @@ private:
     void rewatch(const QStringList &paths);
     void armClock();
     void fetchBalance();
-    void readRoutes();
-    void fetchMagpie();
+    struct LocalScan {
+        QList<AiRoute> routes;
+        bool claudeRouted = false;
+        bool codexRouted = false;
+        QUrl magpie;
+    };
+    static LocalScan scanLocal(const QString &ccSwitchDb, const QString &claudeDir, const QString &codexDir,
+                               const QString &magpieDir);
+    void applyRoutes(const LocalScan &scan);
+    void fetchMagpie(const QUrl &gateway);
     void fetchRelay(int index, int step);
     void setLocal(QList<QuotaSource> magpie);
 
@@ -82,7 +91,7 @@ private:
     bool m_local = true;
     QString m_magpieDir;
     QString m_ccSwitchDb;
-    QTimer m_background;
+    bool m_scanning = false;
     qint64 m_lastLocal = 0;
     QList<AiRoute> m_routes;          // the non-loopback relays, one per host + key
     bool m_claudeRouted = false;      // Claude Code goes through magpie or a relay

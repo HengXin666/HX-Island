@@ -342,7 +342,7 @@ std::optional<AiRoute> claudeRoute(const QByteArray &settingsJson) {
     return r;
 }
 
-std::optional<AiRoute> codexRoute(const QByteArray &configToml, const QByteArray &authJson) {
+std::optional<AiRoute> codexRoute(const QByteArray &configToml) {
     const QString toml = QString::fromUtf8(configToml);
     const QString provider = topLevel(toml, QStringLiteral("model_provider"));
     if (provider.isEmpty() || provider == QLatin1String("openai"))
@@ -355,10 +355,10 @@ std::optional<AiRoute> codexRoute(const QByteArray &configToml, const QByteArray
     if (!r.base.isValid() || r.base.host().isEmpty())
         return std::nullopt;
     const QString envKey = tomlSectionValue(toml, section, QStringLiteral("env_key"));
+    // only the key this provider is configured with (its env_key). Never ~/.codex/auth.json: that is the official
+    // OpenAI key and must not go to a third-party relay
     if (!envKey.isEmpty())
         r.key = qEnvironmentVariable(envKey.toUtf8().constData());
-    if (r.key.isEmpty())
-        r.key = object(authJson).value(QLatin1String("OPENAI_API_KEY")).toString();
     const QString display = tomlSectionValue(toml, section, QStringLiteral("name"));
     r.name = display.isEmpty() ? r.base.host() : display;
     return r;

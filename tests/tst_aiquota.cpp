@@ -304,13 +304,52 @@ private slots:
         QCOMPARE(c->key, QStringLiteral("sk-test-claude"));
         QVERIFY(!c->isLoopback());
         QCOMPARE(relayRoot(c->base).toString(), QStringLiteral("https://relay.example.com"));
-        const auto x = codexRoute(fixture("codex-config-magpie.toml"), R"({"OPENAI_API_KEY":"sk-x"})");
+        const auto x = codexRoute(fixture("codex-config-magpie.toml"));
         QVERIFY(x);
         QCOMPARE(x->base.port(), 3425); // the selected provider's section, not the first base_url
         QVERIFY(x->isLoopback());
-        QCOMPARE(x->key, QStringLiteral("sk-x"));
-        QVERIFY(!codexRoute(QByteArray("model_provider = \"openai\"\n"), {})); // the official login
+        QVERIFY(x->key.isEmpty()); // no env_key: no key at all (never auth.json's official one)
+        QVERIFY(!codexRoute(QByteArray("model_provider = \"openai\"\n"))); // the official login
         QVERIFY(!claudeRoute(R"({"env":{}})"));
+    }
+
+    // PRIVACY: the official OpenAI key in ~/.codex/auth.json never goes to a relay; a key only goes to the host of
+    // the provider it is configured for (its env_key)
+    void codexKeyOnlyFromItsEnvKey() {
+        const QByteArray toml = "model_provider = \"relay\"\n[model_providers.relay]\nbase_url = \"https://relay.example.net/v1\"\n"
+                                "env_key = \"HX_TEST_RELAY_KEY\"\n";
+        qunsetenv("HX_TEST_RELAY_KEY");
+        auto r = codexRoute(toml);
+        QVERIFY(r);
+        QVERIFY(r->key.isEmpty());
+        qputenv("HX_TEST_RELAY_KEY", "sk-relay");
+        r = codexRoute(toml);
+        QCOMPARE(r->key, QStringLiteral("sk-relay"));
+        qunsetenv("HX_TEST_RELAY_KEY");
+        const auto noEnv = codexRoute("model_provider = \"relay\"\n[model_providers.relay]\nbase_url = \"https://relay.example.net/v1\"\n");
+        QVERIFY(noEnv);
+        QVERIFY(noEnv->key.isEmpty());
+    }
+
+    void providerNeverSendsOfficialKeyToRelay() {
+        FakeWeb relay;
+        relay.routes.insert("/api/usage/token", {200, fixture("newapi-usage.json")});
+        QTemporaryDir home;
+        QVERIFY(QDir().mkpath(home.path() + "/.codex"));
+        writeFile(home.path() + "/.codex/config.toml",
+                  QStringLiteral("model_provider = \"relay\"\n[model_providers.relay]\nbase_url = \"http:/" "/%1/v1\"\n").arg(relay.addr()).toUtf8());
+        writeFile(home.path() + "/.codex/auth.json", R"({"OPENAI_API_KEY":"sk-official-openai"})");
+        const auto cfg = Config::fromJson(QStringLiteral(R"({"providers":{"aiquota":{"claude_status_files":["%1/x.json"],)"
+                                                         R"("claude_dir":"%1/.claude","codex_dir":"%1/.codex","magpie_dir":"%1/nomagpie",)"
+                                                         R"("ccswitch_db":"%1/none.db"}}})")
+                                              .arg(home.path())
+                                              .toUtf8());
+        AiQuotaProvider p(cfg);
+        QTRY_COMPARE_WITH_TIMEOUT(p.routes().size(), 1, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!p.sources().isEmpty() && p.sources().last().status == QStringLiteral("未配置密钥"), 5000);
+        QTest::qWait(300);
+        QVERIFY(relay.paths.isEmpty()); // nothing asked without a key of its own
+        QVERIFY(relay.auths.isEmpty()); // and the official key never went out
     }
 
     void ccSwitchCurrentProviders() {
@@ -364,8 +403,9 @@ private slots:
                                               .arg(home.path(), mp)
                                               .toUtf8());
         AiQuotaProvider p(cfg);
-        // Claude Code -> magpie is not a relay of its own; CC Switch's Claude relay and Codex relay are
-        QCOMPARE(p.routes().size(), 2);
+        // Claude Code -> magpie is not a relay of its own; CC Switch's Claude relay and Codex relay are (read off the
+        // GUI thread, so they arrive a moment later)
+        QTRY_COMPARE_WITH_TIMEOUT(p.routes().size(), 2, 5000);
         const auto isClaudeRelay = [](const QuotaSource &s) { return s.id.startsWith(QLatin1String("relay:claude:")); };
         const auto relayIn = [&] {
             const auto now = p.sources(); // one copy: begin and end of the same list
