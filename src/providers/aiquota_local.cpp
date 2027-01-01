@@ -111,7 +111,7 @@ QuotaSource magpieAccount(const QJsonObject &q, const QString &iconsDir, qint64 
 QString tomlSectionValue(const QString &toml, const QString &section, const QString &key) {
     bool in = false;
     static const QRegularExpression head(QStringLiteral(R"(^\s*\[([^\]]+)\]\s*$)"));
-    static const QRegularExpression kv(QStringLiteral(R"(^\s*([A-Za-z0-9_.-]+)\s*=\s*"([^"]*)")"));
+    static const QRegularExpression kv(QStringLiteral(R"re(^\s*([A-Za-z0-9_.-]+)\s*=\s*"([^"]*)")re"));
     for (const auto &line : toml.split(QLatin1Char('\n'))) {
         const auto h = head.match(line);
         if (h.hasMatch()) {
@@ -129,7 +129,7 @@ QString tomlSectionValue(const QString &toml, const QString &section, const QStr
 
 QString topLevel(const QString &toml, const QString &key) {
     static const QRegularExpression head(QStringLiteral(R"(^\s*\[)"));
-    static const QRegularExpression kv(QStringLiteral(R"(^\s*([A-Za-z0-9_.-]+)\s*=\s*"([^"]*)")"));
+    static const QRegularExpression kv(QStringLiteral(R"re(^\s*([A-Za-z0-9_.-]+)\s*=\s*"([^"]*)")re"));
     for (const auto &line : toml.split(QLatin1Char('\n'))) {
         if (head.match(line).hasMatch())
             break;
@@ -281,7 +281,7 @@ std::optional<AiRoute> ccSwitchRoute(const QString &app, const QString &name, co
                                           : tomlSectionValue(toml, QStringLiteral("model_providers.") + provider,
                                                              QStringLiteral("base_url"));
         if (base.isEmpty()) {
-            static const QRegularExpression any(QStringLiteral(R"(base_url\s*=\s*"([^"]+)")"));
+            static const QRegularExpression any(QStringLiteral(R"re(base_url\s*=\s*"([^"]+)")re"));
             base = any.match(toml).captured(1);
         }
         r.base = QUrl(base);

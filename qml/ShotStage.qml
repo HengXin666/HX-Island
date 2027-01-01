@@ -142,6 +142,8 @@ Rectangle {
         { scene: "quota-many", state: "compact", h: 130, name: "compact-quota-many" },
         { scene: "quota-many", state: "expanded", page: "aiquota/many", h: 400, name: "expanded-quota-many" },
         { scene: "quota-model", state: "expanded", page: "aiquota/model", h: 360, name: "expanded-quota-model" },
+        { scene: "quota-local", state: "expanded", page: "aiquota/local", h: 360, name: "expanded-quota-local-sources" },
+        { scene: "quota-local", state: "compact", h: 130, name: "compact-quota-local-sources" },
         { scene: "quota-balance", state: "expanded", page: "aiquota/balance", h: 360, name: "expanded-quota-balance" },
         // system notices over the pill (osd provider): each a moment, then the pill is back to what it showed
         { scene: "osd-volume", state: "compact", h: 130, name: "osd-volume" },

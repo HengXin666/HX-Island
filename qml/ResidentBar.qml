@@ -215,7 +215,7 @@ Item {
             }
             Image {
                 readonly property real s: q.dual ? 10 : 12
-                source: "assets/ai-icons/" + (["antigravity", "claude", "codex", "deepseek", "gemini", "glm", "grokbot", "kimi", "kiro", "minimax", "opencode", "workbuddy", "zcode"]
+                source: q.modelData.icon ? q.modelData.icon : "assets/ai-icons/" + (["antigravity", "claude", "codex", "deepseek", "gemini", "glm", "grokbot", "kimi", "kiro", "minimax", "opencode", "workbuddy", "zcode"]
                          .indexOf(q.modelData.provider) >= 0 ? q.modelData.provider : "api-key") + ".png"
                 sourceSize: Qt.size(48, 48)
                 width: s; height: s; smooth: true; mipmap: true

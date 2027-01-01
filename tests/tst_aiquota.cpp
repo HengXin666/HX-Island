@@ -95,8 +95,17 @@ void makeCcSwitchDb(const QString &path, const QString &claudeBase, const QStrin
         };
         add("official", "claude", "Claude Official", QStringLiteral("{}"), 0);
         add("hx", "claude", "HX-Api-CC", QStringLiteral(R"({"env":{"ANTHROPIC_BASE_URL":"%1","ANTHROPIC_AUTH_TOKEN":"sk-cc"}})").arg(claudeBase), 1);
-        add("hx", "codex", "HX-Api", QStringLiteral(R"({"auth":{"OPENAI_API_KEY":"sk-cx"},"config":"model_provider = \"hx\"\n\n[model_providers.hx]\nname = \"hx\"\nbase_url = \"%1\"\n"})").arg(codexBase), 1);
-        add("off", "codex", "Other", QStringLiteral(R"({"auth":{},"config":"base_url = \"https://x.example/v1\""})"), 0);
+        const auto codexConfig = [](const QString &toml, const char *key) {
+            QJsonObject auth;
+            if (key)
+                auth.insert(QStringLiteral("OPENAI_API_KEY"), QString::fromLatin1(key));
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("auth"), auth}, {QStringLiteral("config"), toml}})
+                                         .toJson(QJsonDocument::Compact));
+        };
+        add("hx", "codex", "HX-Api",
+            codexConfig(QStringLiteral("model_provider = 'hx'\n\n[model_providers.hx]\nname = 'hx'\nbase_url = '%1'\n").arg(codexBase)
+                            .replace(QLatin1Char('\''), QLatin1Char('"')), "sk-cx"), 1);
+        add("off", "codex", "Other", codexConfig(QStringLiteral("base_url = 'https://x.example/v1'").replace(QLatin1Char('\''), QLatin1Char('"')), nullptr), 0);
         db.close();
     }
     QSqlDatabase::removeDatabase(QStringLiteral("mk"));
@@ -299,7 +308,7 @@ private slots:
         QCOMPARE(x->base.port(), 3425); // the selected provider's section, not the first base_url
         QVERIFY(x->isLoopback());
         QCOMPARE(x->key, QStringLiteral("sk-x"));
-        QVERIFY(!codexRoute("model_provider = \"openai\"\n", {})); // the official login
+        QVERIFY(!codexRoute(QByteArray("model_provider = \"openai\"\n"), {})); // the official login
         QVERIFY(!claudeRoute(R"({"env":{}})"));
     }
 
@@ -347,7 +356,7 @@ private slots:
         // Claude Code itself goes through magpie: its empty official record is not shown
         QVERIFY(QDir().mkpath(home.path() + "/.claude"));
         writeFile(home.path() + "/.claude/settings.json",
-                  QStringLiteral(R"({"env":{"ANTHROPIC_BASE_URL":"http://%1","ANTHROPIC_AUTH_TOKEN":"sk-m"}})").arg(magpie.addr()).toUtf8());
+                  QStringLiteral("{\"env\":{\"ANTHROPIC_BASE_URL\":\"http:/" "/%1\",\"ANTHROPIC_AUTH_TOKEN\":\"sk-m\"}}").arg(magpie.addr()).toUtf8());
         const auto cfg = Config::fromJson(QStringLiteral(R"({"providers":{"aiquota":{"claude_status_files":["%1/x.json"],)"
                                                          R"("claude_dir":"%1/.claude","codex_dir":"%1/.codex","magpie_dir":"%2",)"
                                                          R"("ccswitch_db":"%1/cc.db"}}})")
@@ -382,7 +391,7 @@ private slots:
         QTemporaryDir home;
         QVERIFY(QDir().mkpath(home.path() + "/.claude"));
         writeFile(home.path() + "/.claude/settings.json",
-                  QStringLiteral(R"({"env":{"ANTHROPIC_BASE_URL":"http://%1/v1","ANTHROPIC_AUTH_TOKEN":"sk-r"}})").arg(down.addr()).toUtf8());
+                  QStringLiteral("{\"env\":{\"ANTHROPIC_BASE_URL\":\"http:/" "/%1/v1\",\"ANTHROPIC_AUTH_TOKEN\":\"sk-r\"}}").arg(down.addr()).toUtf8());
         const auto cfg = Config::fromJson(QStringLiteral(R"({"providers":{"aiquota":{"claude_status_files":["%1/x.json"],)"
                                                          R"("claude_dir":"%1/.claude","codex_dir":"%1/.codex","magpie_dir":"%1/nomagpie",)"
                                                          R"("ccswitch_db":"%1/none.db"}}})")

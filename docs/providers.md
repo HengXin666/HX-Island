@@ -21,7 +21,7 @@
 | notify | `notify/inbox` notify (按应用的未读), `notify/otp` otp (验证码) | 监视连接上的 Notify 调用, 通知服务的回复与 NotificationClosed / ActionInvoked; 通知服务换主人 (NameOwnerChanged); 验证码卡的单次隐藏定时器 | - |
 | shelf | `shelf/files` shelf (有文件时才有) | 无 (只在拖入, 点按时动) | 展开时查一次每个文件还在不在 |
 | clip | `clip/history` clip (Klipper 在或有固定时) | Klipper `clipboardHistoryUpdated` 只置脏标记; 服务出现 / 消失 (NameOwnerChanged) | 展开时若脏就读一次 `getClipboardHistoryMenu` |
-| aiquota | `aiquota/all` quota (Claude Code / Codex / DeepSeek 额度) | statusline 文件与 Codex sessions 目录的 inotify (1.5 s 合并); 下一个重置时刻的单次定时器 | DeepSeek 配了 key 文件时查一次余额 (两次至少隔 60 s) |
+| aiquota | `aiquota/all` quota (Claude Code / Codex / DeepSeek / 喜鹊账号 / CC Switch 与中转 额度) | statusline 文件与 Codex sessions 目录的 inotify (1.5 s 合并); 下一个重置时刻的单次定时器; 本机来源每 10 分钟一次 (喜鹊回环 + 中转) | DeepSeek 配了 key 文件时查一次余额, 本机来源重问一次 (两次至少隔 60 s) |
 | osd | `osd/notice` osd (系统提示, 最新一条) | pactl subscribe 的输出行, ScreenBrightness / fcitx CurrentIM / UPower / BlueZ 信号, evdev LED 事件; 卡片的单次定时器 (1.5 s, 电源与蓝牙 3 s); pactl 退出后的单次重启 (2 s 翻倍到 5 min), 插键盘后的单次重扫 | - |
 
 启动时每个 provider 各读一次 (mpris ListNames + GetAll, pxy 发现 + 连流 + GET groups, webx snapshot + reminders, hako status, dbus ListNames); top 启动时不读
@@ -140,12 +140,18 @@
 
 ## aiquota
 
-- 只读本机文件, 不读任何登录令牌, 不请求 Claude / OpenAI 的额度接口 (同岛仔)
+- 官方 Claude / Codex: 只读本机文件, 不读任何登录令牌, 不请求 Claude / OpenAI 的额度接口 (同岛仔). 不假设只有官方账号: 本机的喜鹊, CC Switch 和 Claude Code / Codex 指向的中转各自是一个来源 (见下面「本机来源」)
 - Claude Code: 它只把 5 小时 / 每周额度交给 statusLine 命令的 stdin (`rate_limits.five_hour` / `seven_day`: `used_percentage`, `resets_at` 秒), 不写别的文件; 岛读 statusline 脚本落盘的那份 JSON, `claude_status_files` 里谁有额度用谁, 都有取较新的. 默认 `~/.config/token-tracker/tt-status.json` (机主的 token-tracker 已经在写) 和 `$XDG_STATE_HOME/hx-island/claude-status.json` (自己的 statusline 脚本 `tee` 一份过来即可). 不是官方订阅 (API key, 本地中转) 时 statusline 没有 rate_limits, 页面写明原因
 - Codex: `codex_dir/sessions/YYYY/MM/DD/rollout-*.jsonl`, 最新的 8 个文件各读尾部 256 KB, 取最后一个 `event_msg` / `token_count` 里 `rate_limits.primary` / `secondary` 非空的 (`used_percent`, `window_minutes`, `resets_at`); 只认还没过重置时刻的记录; 最新会话走第三方 `model_provider` (如 magpie) 时注明没有官方额度. 文件按 size + mtime 缓存, 没变不重读
 - 监视: statusline 文件和它的目录 (常被改名替换), `sessions/`, 最新 rollout 文件和它的日 / 月 / 年目录 (新的一天出新目录); 不监视 `~/.codex` 根 (history.jsonl 一直在写)
 - 窗口过了 `resets_at` 就当 0% (已重置), 直到工具再报; 单次定时器挂在最近的重置时刻 (或进入「快重置」的时刻), 不轮询
 - 收起的岛 (urgency 1): 某个窗口用到 `alert_pct` (默认 80) % 以上, 或用过一半且 `soon_min` (默认 30) 分钟内重置, 或 DeepSeek 余额不可用; 黑丸写剩下多少「Codex 5 小时剩 14%」(用完写「已用尽」), 环也是剩余, 快用完时为警告色
+- 本机来源 (`src/providers/aiquota_local.*`, `local` 默认 true; false 全关). 每个账号 / 中转一张页签, 带来源 (`origin`: 喜鹊 / CC Switch / Claude Code 设置 / Codex 设置), 打码的账号 (`al…r@gmail.com`, 中转写域名), logo 和状态行:
+  - 喜鹊 magpie (`magpie_dir`, 默认 `~/.config/magpie`): `gateway.json` 的 `addr` (只认回环地址, 机主的是 `127.0.0.1:3425`) 上 `GET /v1/magpie/quotas` (不带任何 key), 返回 `{data: [{provider, name, icon, plan, user, windows: [{name, used (百分比), limit, resetsAt, aside, balanceText, unit}], balance, error, readError, readAt}]}` — 就是喜鹊自己额度页上它在路由的账号. 有 limit 或 used 的窗口画环 (非 aside 的在前), 只有 balanceText 的窗口 / 账号的 `balance` 是余额; `error` (如登录被拒) 原话放进说明, 不算告警; `readError` 标「喜鹊读取失败 · 显示上次的额度」. 喜鹊没在跑 (连不上) 时读它的缓存 `quotas.json` (`{"<provider>/<user>": {quota: {...}}}`), 标「喜鹊未运行 · 缓存」. 时间是喜鹊的 `Mon 2026-12-28 2:48 AM (UTC+08:00)` 格式. logo: `icon` 为 `file:<名>` 时用 `magpie_dir/icons/<名>`, 为品牌键 (`workbuddy-color`, `kiro`) 时用岛自带的 `assets/ai-icons/<品牌>.png`, 都没有用喜鹊自己的图标 (`image://appicon/magpie`)
+  - CC Switch (`ccswitch_db`, 默认 `~/.cc-switch/cc-switch.db`, sqlite 只读打开): `providers` 表里 `is_current = 1` 的 claude / codex 供应商, 名字用机主起的 (`HX-Api-CC`), 地址来自 `settings_config` (claude: `env.ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`; codex: `config` TOML 里 `model_provider` 那一节的 `base_url` + `auth.OPENAI_API_KEY`). 官方供应商没有 base URL, 不算中转
+  - Claude Code `claude_dir/settings.json` 的 `env.ANTHROPIC_BASE_URL`, Codex `codex_dir/config.toml` 的 `model_provider` (不是 `openai` 时) 那一节 `base_url` (key: 该节 `env_key` 指的环境变量, 否则 `auth.json` 的 `OPENAI_API_KEY`). 这是 CLI 现在真正走的地方; 指向喜鹊的 (端口同 `gateway.json`) 不另算, 额度就是喜鹊那几张. CLI 走喜鹊或中转时, 没有数字的官方 Claude / Codex 页签不显示
+  - 中转的额度: 同主机同 key 只问一次, 用 CLI 本来就发给它的 key, 只发给配置它的那个主机: 先 `GET <根>/api/usage/token` (new-api / one-api: `total_granted` / `total_used` / `total_available`, 500000 = $1, `unlimited_quota`), 不是这个形状再 `GET /v1/dashboard/billing/subscription` + `/v1/dashboard/billing/usage` (OpenAI 式: `hard_limit_usd`, `total_usage` 分). 5xx / 连不上写「中转站无法访问 (HTTP 502)」并保留这次运行里上一次的数字, 404 写「这个中转站没有公开额度接口」. 回环地址的中转 (别的本地网关) 不走代理, 远程的走桌面代理
+  - 什么时候问: 启动一次, 展开时 (两次至少隔 60 s), 后台每 10 分钟一次; 喜鹊那一问是本机回环, 中转是一次 HTTPS. key 不进日志, 不进卡片, 失败只记状态码
 - DeepSeek / OpenAI 兼容余额: 只有配置了 `deepseek_key_file` (文件第一行是 key) 才查, 展开时 `GET deepseek_url` (默认 `https://api.deepseek.com/user/balance`), key 只放在请求头里, 失败只记 HTTP 状态码
 
 ## osd
@@ -209,7 +215,8 @@
     "clip": {"enabled": true, "limit": 30, "pins_file": "$XDG_DATA_HOME/hx-island/clip-pins.json"},
     "aiquota": {"enabled": true, "claude_status_files": ["~/.config/token-tracker/tt-status.json", "$XDG_STATE_HOME/hx-island/claude-status.json"],
                 "claude_dir": "~/.claude", "codex_dir": "~/.codex", "alert_pct": 80, "soon_min": 30,
-                "deepseek_key_file": "", "deepseek_url": "https://api.deepseek.com/user/balance"},
+                "deepseek_key_file": "", "deepseek_url": "https://api.deepseek.com/user/balance",
+                "local": true, "magpie_dir": "~/.config/magpie", "ccswitch_db": "~/.cc-switch/cc-switch.db"},
     "osd": {"enabled": true, "linger_ms": 1500, "volume": true, "brightness": true, "locks": true,
             "input_method": true, "power": true, "bluetooth": true, "pactl": "pactl"}
   }

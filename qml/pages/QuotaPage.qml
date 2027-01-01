@@ -59,9 +59,21 @@ Item {
     onVisibleChanged: if (visible) now = Date.now()
 
     // ---- helpers -------------------------------------------------------------------------------------------
-    function accentOf(s) { // daozai src/quota_ui.rs:125 accent_color (Brand)
-        return s.id === "codex" ? dzACCENT_VIOLET : s.id === "claude" ? dzACCENT_ORANGE
-             : s.id === "deepseek" ? dzDEEPSEEK_BLUE : dzACCENT_CYAN
+    function accentOf(s) { // daozai src/quota_ui.rs:125 accent_color (Brand); local sources by their logo key
+        const p = s.provider || s.id
+        if (p === "codex") return dzACCENT_VIOLET
+        if (p === "claude") return dzACCENT_ORANGE
+        if (p === "deepseek") return dzDEEPSEEK_BLUE
+        const v = { opencode: "#8e43ff", kiro: "#8e43ff", kimi: "#287eff", glm: "#287eff", zcode: "#287eff",
+                    grokbot: "#34dd91", workbuddy: "#34dd91", gemini: "#00d5f2", minimax: "#ff2b84" }[p] // quota_ui.rs accent_color
+        return v || dzACCENT_CYAN
+    }
+    // a local source's logo (magpie's icon file, magpie's own mark, or a bundled AI logo), "" for the official ones
+    readonly property var dzBundledLogos: ["antigravity", "gemini", "glm", "grokbot", "kimi", "kiro", "minimax", "opencode", "workbuddy", "zcode"]
+    function logoOf(s) {
+        if (!s || !s.origin) return ""
+        if (s.icon) return s.icon
+        return dzBundledLogos.indexOf(s.provider) >= 0 ? "assets/ai-icons/" + s.provider + ".png" : "assets/ai-icons/api-key.png"
     }
     function rgb(c) { const h = String(c); return [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255) } // colours pass through JS arrays as "#rrggbb"
     function mix(a, b, t) { const x = rgb(a), y = rgb(b); return Qt.rgba(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t, 1) }
@@ -97,12 +109,21 @@ Item {
         return m[p] || p || ""
     }
     function nameLine(s) {
+        if (s.origin) // a local source: its name and plan as magpie / CC Switch name them
+            return planText(s.plan) ? s.name + " · " + planText(s.plan) : (s.name || "")
         if (s.id === "claude")
             return "Claude · 本地记录"
         const p = planText(s.plan)
         return p ? (s.name + " · " + p) : (s.name || "")
     }
     function statusText(s) { // daozai src/quota_ui.rs:703-711
+        if (s.origin) { // where it came from, then why it may be old, else when it was read
+            const head = [s.origin, s.account].filter(x => !!x).join(" · ")
+            const t = s.updatedAt > 0 ? new Date(s.updatedAt) : null
+            const when = !t ? "" : t.toDateString() === new Date(now).toDateString() ? two(t.getHours()) + ":" + two(t.getMinutes()) + " 更新"
+                       : two(t.getMonth() + 1) + "/" + two(t.getDate()) + " " + two(t.getHours()) + ":" + two(t.getMinutes()) + " 更新"
+            return [head, s.status || when].filter(x => !!x).join(" · ")
+        }
         if (!(s.updatedAt > 0))
             return ""
         const t = new Date(s.updatedAt)
@@ -234,8 +255,14 @@ Item {
                 col: ringView.cols[index]
             }
         }
+        Image { // a local source's logo in the middle, 24
+            visible: ringView.dual && source != ""
+            x: root.dzRING_X - 12; y: root.dzRING_Y - 12; width: 24; height: 24
+            sourceSize: Qt.size(48, 48); smooth: true; mipmap: true; fillMode: Image.PreserveAspectFit
+            source: root.logoOf(root.shown)
+        }
         BrandIcon { // dual: the mark in the middle, 24 (quota_ui.rs:291)
-            visible: ringView.dual
+            visible: ringView.dual && root.logoOf(root.shown) === ""
             x: root.dzRING_X - 12; y: root.dzRING_Y - 12
             size: 24; brand: root.brandOf(root.shown); name: root.shown.name || ""; color: root.dzWHITE
         }
@@ -288,7 +315,14 @@ Item {
     Item {
         anchors.fill: parent
         visible: root.services.length > 0 && ringView.balance
+        Image { // a local source (magpie account, relay): its logo where DeepSeek's badge sits
+            visible: root.shown.id !== "deepseek"
+            x: 85 - 20; y: 105 - 20; width: 40; height: 40
+            sourceSize: Qt.size(80, 80); smooth: true; mipmap: true; fillMode: Image.PreserveAspectFit
+            source: root.logoOf(root.shown)
+        }
         Rectangle { // deepseek_badge: circle r48/100 fill #e9edff rim #cfd7ff 3/100, whale 75 % (quota_ui.rs:241)
+            visible: root.shown.id === "deepseek"
             x: 85 - 24; y: 105 - 24; width: 48; height: 48; radius: 24
             color: "#e9edff"; border.color: "#cfd7ff"; border.width: 1.5
             BrandIcon { anchors.centerIn: parent; size: 37; brand: "deepseek"; name: "DeepSeek"; color: root.dzDEEPSEEK_BLUE }
@@ -304,7 +338,7 @@ Item {
             text: root.shown.balance || ""
         }
         Repeater {
-            model: parent.hasWallet ? [[90, "充值"], [118, "赠送"]] : []
+            model: parent.hasWallet && root.shown.id === "deepseek" ? [[90, "充值"], [118, "赠送"]] : []
             Item {
                 required property var modelData
                 T { ax: 281; ay: parent.modelData[0]; px: 10; color: root.dzGRAY; text: parent.modelData[1] }
