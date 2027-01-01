@@ -2705,6 +2705,24 @@
           "style": "plain"
         }
       ]
+    },
+    {
+      "id": "webx/reminder/long",
+      "provider": "webx",
+      "kind": "reminder",
+      "title": "该起来活动一下了：已经连续坐了两个小时四十五分钟，颈椎和腰椎都在抗议，站起来走两步再回来写代码",
+      "subtitle": "久坐提醒 · 每 45 分钟 · 上一次起身是 11:20, 今天已经提醒了 7 次, 起身 3 次, 目标 8 次, 还差 5 次",
+      "icon": "timer",
+      "value": "久坐提醒",
+      "progress": -1,
+      "active": true,
+      "urgency": 3,
+      "ageSec": 0,
+      "actions": [
+        {"id": "done", "label": "起身了", "icon": "check", "style": "primary"},
+        {"id": "snooze", "label": "10 分钟后", "icon": "clock", "style": "plain"},
+        {"id": "silence", "label": "静音", "icon": "volume-x", "style": "plain"}
+      ]
     }
   ],
   "scenes": [
@@ -3108,7 +3126,8 @@
     { "name": "frame-all", "cards": ["mpris/hxloli_studio", "agenda/today", "agenda/focus", "weather/now", "aiquota/all", "pxy/proxy", "webx/services", "hako/last"] },
     {"name": "workbench", "cards": ["agenda/wb", "notify/inbox", "shelf/files", "clip/history", "mpris/hxloli_studio"]},
     {"name": "workbench-long", "cards": ["agenda/wb-long", "notify/wb-big", "shelf/long", "clip/long", "mpris/hxloli_studio"]},
-    {"name": "workbench-empty", "cards": ["agenda/today-empty", "webx/services"]}
+    {"name": "workbench-empty", "cards": ["agenda/today-empty", "webx/services"]},
+    { "name": "reminder-long", "cards": ["webx/reminder/long", "mpris/hxloli_studio"] }
   ],
   "battery": 76
 }

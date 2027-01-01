@@ -1,68 +1,175 @@
-// ReminderPage: the urgency-3 reminder (water, a meeting, the focus run's end) in the island itself, every screen at
-// once: what kind, a large white title on up to two lines, the message on up to three, then 10 分钟后 / 静音 as
-// labels and 喝了 as the white pill. Acting on any screen collapses all of them (ReminderController).
+// ReminderPage: the urgency-3 reminder when it is due, a transient activity (it pops over the island, gets no page
+// dot, and the island goes back to its page once it is answered). Two shapes after 岛仔 (extras.rs draw_notice):
+// - a meeting ("会议 15:00") is reminder.png: the calendar tile, the start time big, 「10 分钟后」 in a dark capsule at
+//   the top right (小时后 further out, 正在开始 / 已开始 once due), the meeting name bold on one line, a hairline, the time span and place grey at the bottom left and
+//   the actions as capsules at the bottom right (加入会议 in the accent);
+// - anything else (water, the focus run's end, a todo, rain) is the notice strip: glyph, bold title over a grey line,
+//   capsules at the right (TransientBar).
+// Every line is one line and elides. Acting on any screen collapses all of them (ReminderController).
 //   ReminderPage { card: controller.card; onAct: id => controller.act(id) }
 import QtQuick
 import QtQuick.Layouts
 import HxUi
 import "island.js" as Island
 
-ColumnLayout {
+Item {
     id: root
     property var card
     property bool busy: false
+    readonly property bool isTransient: true // "transient" is a reserved word in QML: the frame reads isTransient
+    readonly property var titleParts: meeting ? ["会议", "提醒"] : ["到点", "提醒"]
+    readonly property color accent: meeting ? "#0a84ff" : Theme.info
     readonly property var fallbackActions: [
         { id: "snooze", label: "10 分钟后", style: "plain" },
         { id: "silence", label: "静音", style: "plain" },
-        { id: "done", label: "喝了", style: "primary" }
+        { id: "done", label: "知道了", style: "primary" }
     ]
+    readonly property var actions: card && card.actions && card.actions.length ? card.actions : fallbackActions
+    // "会议 15:00" (agenda_provider.cpp): the start time, else not a meeting
+    readonly property var startMatch: /^会议\s*(\d{1,2}):(\d{2})/.exec(card && card.value || "")
+    readonly property bool meeting: !!startMatch
+    readonly property string startText: meeting ? startMatch[1].padStart(2, "0") + ":" + startMatch[2] : ""
+    // the minutes until the start, read while shown, once a minute
+    property date now: new Date()
+    Timer {
+        running: root.meeting && root.visible
+        repeat: true
+        interval: 60000 - Date.now() % 60000 + 50
+        onTriggered: {
+            root.now = new Date()
+            interval = 60000 - Date.now() % 60000 + 50
+        }
+    }
+    readonly property int minutesLeft: {
+        if (!meeting)
+            return 0
+        const s = new Date(now)
+        s.setHours(Number(startMatch[1]), Number(startMatch[2]), 0, 0)
+        let d = (s.getTime() - now.getTime()) / 60000
+        if (d < -12 * 60)
+            d += 24 * 60
+        return Math.ceil(d)
+    }
+    readonly property string countdown: !meeting ? "" : minutesLeft > 90 ? Math.floor(minutesLeft / 60) + " 小时后"
+                                      : minutesLeft > 0 ? minutesLeft + " 分钟后" : minutesLeft > -5 ? "正在开始" : "已开始"
     signal act(string actionId)
-    spacing: Theme.space2
+    // 岛仔's meeting card is 360 x 136, its strip 334 x 44 (app.rs notice_size), at 520/419
+    implicitWidth: meeting ? 446 : 414
+    implicitHeight: meeting ? 169 : 55
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-        CardIcon { icon: Island.glyph(root.card); size: 16; tint: Theme.brand }
-        Text {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 40
-            text: root.card.value || "提醒"
-            color: Qt.rgba(1, 1, 1, 0.5)
-            font.pixelSize: Theme.fontSmall
+    TransientBar {
+        visible: !root.meeting
+        anchors.fill: parent
+        icon: Island.glyph(root.card)
+        accent: root.accent
+        title: root.card ? root.card.title || "提醒" : ""
+        caption: root.card ? root.card.subtitle || root.card.value || "" : "" // the message; the kind line when there is none
+        actions: root.actions
+        enabled_: !root.busy
+        onTriggered: id => root.act(id)
+    }
+
+    Item { // the meeting card; below 150 high (the pager's content area) the hairline goes and the rows close up
+        id: meetingCard
+        visible: root.meeting
+        readonly property bool roomy: root.height >= 150
+        anchors.fill: parent
+        anchors.leftMargin: 20
+        anchors.rightMargin: 20
+        anchors.topMargin: roomy ? 22 : 8
+        anchors.bottomMargin: roomy ? 16 : 8
+
+        Rectangle { // the calendar tile
+            id: tile
+            width: meetingCard.roomy ? 45 : 36
+            height: width
+            radius: width * 0.25
+            color: root.accent
+            Icon { anchors.centerIn: parent; name: "calendar"; size: Math.round(parent.width * 0.52); color: "#ffffff"; strokeWidth: 2.2 }
+        }
+        Text { // the start time, as big as 岛仔's 30 px
+            id: start
+            anchors.left: tile.right
+            anchors.leftMargin: 14
+            anchors.right: badge.left
+            anchors.rightMargin: 10
+            y: meetingCard.roomy ? -6 : -4
+            text: root.startText
+            color: "#ffffff"
+            font.pixelSize: meetingCard.roomy ? 37 : 30
+            font.weight: Font.Bold
             font.features: { "tnum": 1 }
             elide: Text.ElideRight
         }
-    }
-    Text { // a long meeting name takes two lines, then ends in …
-        objectName: "reminderTitle"
-        Layout.fillWidth: true
-        Layout.topMargin: 2
-        text: root.card.title || ""
-        color: "#ffffff"
-        font.pixelSize: Theme.fontTitle + 2
-        font.weight: Font.DemiBold
-        wrapMode: Text.Wrap
-        maximumLineCount: 2
-        elide: Text.ElideRight
-        lineHeight: 1.1
-    }
-    Text { // the time and the place, or the message: three lines at most
-        Layout.fillWidth: true
-        visible: text !== ""
-        text: root.card.subtitle || ""
-        color: Qt.rgba(1, 1, 1, 0.72)
-        font.pixelSize: Theme.fontBody
-        font.features: { "tnum": 1 }
-        wrapMode: Text.Wrap
-        maximumLineCount: 3
-        elide: Text.ElideRight
-        lineHeight: 1.2
-    }
-    ActionBar {
-        Layout.fillWidth: true
-        Layout.topMargin: Theme.space2
-        actions: root.card.actions && root.card.actions.length ? root.card.actions : root.fallbackActions
-        enabled_: !root.busy
-        onTriggered: id => root.act(id)
+        Rectangle { // 10 分钟后
+            id: badge
+            visible: root.countdown !== ""
+            anchors.right: parent.right
+            y: 2
+            width: visible ? countdownText.implicitWidth + 20 : 0
+            height: 25
+            radius: height / 2
+            color: "#1c1c1e"
+            Text {
+                id: countdownText
+                anchors.centerIn: parent
+                text: root.countdown
+                color: "#ffffff"
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
+            }
+        }
+        Text { // the meeting name: one line
+            objectName: "reminderTitle"
+            anchors.left: start.left
+            anchors.right: parent.right
+            anchors.top: start.bottom
+            anchors.topMargin: meetingCard.roomy ? -2 : -4
+            text: root.card ? root.card.title || "" : ""
+            textFormat: Text.PlainText
+            color: "#ffffff"
+            font.pixelSize: meetingCard.roomy ? Theme.fontTitle : Theme.fontLarge + 1
+            font.weight: Font.Bold
+            elide: Text.ElideRight
+            maximumLineCount: 1
+        }
+        Rectangle {
+            visible: meetingCard.roomy
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: bottomRow.top
+            anchors.bottomMargin: 12
+            height: 1
+            color: "#242424"
+        }
+        RowLayout {
+            id: bottomRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            spacing: 12
+            Text { // 15:00 – 16:00 · 3 楼会议室
+                Layout.fillWidth: true
+                Layout.minimumWidth: 40
+                text: root.card ? "今天 · " + (root.card.subtitle || root.startText) : ""
+                textFormat: Text.PlainText
+                color: "#aeaeb2"
+                font.pixelSize: Theme.fontBody
+                font.features: { "tnum": 1 }
+                elide: Text.ElideRight
+                maximumLineCount: 1
+            }
+            TransientActions {
+                Layout.preferredWidth: Math.min(implicitWidth, bottomRow.width * 0.6)
+                Layout.preferredHeight: implicitHeight
+                actions: root.actions
+                accent: root.accent
+                pillHeight: meetingCard.roomy ? 30 : 26
+                fontSize: Theme.fontBody
+                enabled_: !root.busy
+                onTriggered: id => root.act(id)
+            }
+        }
     }
 }
