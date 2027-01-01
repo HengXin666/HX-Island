@@ -2239,6 +2239,448 @@
         }
       ],
       "openApp": "~/Apps/HX-Island.AppImage"
+    },
+    {
+      "id": "agenda/wb",
+      "provider": "agenda",
+      "kind": "agenda",
+      "title": "今天",
+      "subtitle": "11月2日 周一 · 3 项待办 · 5 个日程",
+      "icon": "calendar",
+      "value": "14:30 产品方案评审",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 600,
+      "actions": [],
+      "detail": {
+        "day": "11月2日 周一",
+        "placeholder": "15:00 写周报 · 每天 9:00 站会",
+        "error": "",
+        "calendarError": "",
+        "todosDone": 0,
+        "todosTotal": 3,
+        "items": [
+          {
+            "id": "w0",
+            "kind": "event",
+            "time": "10:00",
+            "end": "10:15",
+            "title": "站会",
+            "sub": "",
+            "done": false,
+            "state": "past"
+          },
+          {
+            "id": "w1",
+            "kind": "todo",
+            "time": "11:00",
+            "title": "整理会议资料",
+            "sub": "",
+            "done": false,
+            "state": "later",
+            "action": "done:w1",
+            "remove": "delete:w1"
+          },
+          {
+            "id": "w2",
+            "kind": "event",
+            "time": "14:30",
+            "end": "15:15",
+            "title": "产品方案评审",
+            "sub": "3 楼会议室",
+            "done": false,
+            "state": "next",
+            "action": "join:w2",
+            "inMin": 15
+          },
+          {
+            "id": "w3",
+            "kind": "todo",
+            "time": "15:00",
+            "title": "Review design details for the v4 frame",
+            "sub": "工作日",
+            "done": false,
+            "state": "later",
+            "action": "done:w3",
+            "remove": "delete:w3"
+          },
+          {
+            "id": "w4",
+            "kind": "event",
+            "time": "15:30",
+            "end": "16:00",
+            "title": "客户沟通：合同条款确认",
+            "sub": "",
+            "done": false,
+            "state": "later",
+            "action": "join:w4"
+          },
+          {
+            "id": "w5",
+            "kind": "event",
+            "time": "16:00",
+            "end": "16:30",
+            "title": "下一阶段的设计方案与评审准备",
+            "sub": "",
+            "done": false,
+            "state": "later",
+            "action": "join:w5"
+          },
+          {
+            "id": "w6",
+            "kind": "event",
+            "time": "16:30",
+            "end": "17:00",
+            "title": "交付验收会议",
+            "sub": "",
+            "done": false,
+            "state": "later"
+          },
+          {
+            "id": "w7",
+            "kind": "todo",
+            "time": "17:30",
+            "title": "确认项目需求与下周排期",
+            "sub": "周一三",
+            "done": false,
+            "state": "later",
+            "action": "done:w7",
+            "remove": "delete:w7"
+          },
+          {
+            "id": "w8",
+            "kind": "event",
+            "time": "17:00",
+            "end": "17:30",
+            "title": "项目进度同步",
+            "sub": "",
+            "done": false,
+            "state": "later",
+            "action": "join:w8"
+          }
+        ],
+        "water": {
+          "enabled": true,
+          "count": 3,
+          "goal": 8,
+          "intervalMin": 40,
+          "window": "09:00–22:00",
+          "next": "15:40"
+        },
+        "focus": {
+          "phase": "idle",
+          "progress": 0,
+          "until": "",
+          "leftSec": 0,
+          "totalMin": 25,
+          "workMin": 25,
+          "breakMin": 5,
+          "rounds": 2
+        }
+      }
+    },
+    {
+      "id": "agenda/wb-long",
+      "provider": "agenda",
+      "kind": "agenda",
+      "title": "今天",
+      "subtitle": "12月31日 周四",
+      "icon": "calendar",
+      "value": "",
+      "progress": -1,
+      "active": false,
+      "urgency": 0,
+      "ageSec": 600,
+      "actions": [],
+      "detail": {
+        "day": "12月31日 周四",
+        "placeholder": "15:00 写周报 · 每天 9:00 站会",
+        "error": "",
+        "calendarError": "",
+        "todosDone": 9,
+        "todosTotal": 14,
+        "items": [
+          {
+            "id": "L0",
+            "kind": "event",
+            "time": "全天",
+            "end": "",
+            "title": "灵动岛 0.4.0 冲刺最后一天，所有分支在今晚十二点之前合入主干",
+            "sub": "",
+            "done": false,
+            "state": "past"
+          },
+          {
+            "id": "L1",
+            "kind": "event",
+            "time": "14:00",
+            "end": "15:30",
+            "title": "和产品、设计、前端、后端一起过一遍灵动岛 0.4.0 的整体交互与视觉验收清单（第三轮，务必带上录屏）",
+            "sub": "深圳市南山区科技园科苑路 15 号讯美科技广场 3 号楼 21 层大会议室 2108（进门右手边第二间）",
+            "done": false,
+            "state": "now",
+            "action": "join:L1"
+          },
+          {
+            "id": "L2",
+            "kind": "event",
+            "time": "17:00",
+            "end": "17:30",
+            "title": "Weekly sync with the Kubernetes platform infrastructure reliability team",
+            "sub": "Zoom",
+            "done": false,
+            "state": "later",
+            "action": "join:L2"
+          },
+          {
+            "id": "L3",
+            "kind": "event",
+            "time": "19:00",
+            "end": "21:00",
+            "title": "跨年夜家庭聚餐（老地方，记得提前订位并且带上给外婆的新年礼物）",
+            "sub": "",
+            "done": false,
+            "state": "later"
+          },
+          {
+            "id": "T0",
+            "kind": "todo",
+            "time": "08:00",
+            "title": "把 HX-Island 的 README 截图墙全部换成 0.4.0 新版式并且补上英文说明和每一张图的标注",
+            "sub": "",
+            "done": true,
+            "state": "past",
+            "action": "done:T0",
+            "remove": "delete:T0"
+          },
+          {
+            "id": "T1",
+            "kind": "todo",
+            "time": "09:07",
+            "title": "去楼下快递柜取件 取件码 88888888 顺便把上周的两个退货也一起寄掉",
+            "sub": "每天",
+            "done": true,
+            "state": "past",
+            "action": "done:T1",
+            "remove": "delete:T1"
+          },
+          {
+            "id": "T2",
+            "kind": "todo",
+            "time": "10:14",
+            "title": "健身：深蹲 5×5、卧推 5×5、硬拉 1×5，然后拉伸二十分钟",
+            "sub": "每周一二三四五（工作日）",
+            "done": false,
+            "state": "later",
+            "action": "done:T2",
+            "remove": "delete:T2"
+          },
+          {
+            "id": "T3",
+            "kind": "todo",
+            "time": "11:21",
+            "title": "读完《深入理解计算机系统》第九章虚拟内存并写一页读书笔记",
+            "sub": "每周一三五",
+            "done": false,
+            "state": "later",
+            "action": "done:T3",
+            "remove": "delete:T3"
+          },
+          {
+            "id": "T4",
+            "kind": "todo",
+            "time": "12:28",
+            "title": "Reply to the Kubernetes platform infrastructure reliability team about the on-call rotation",
+            "sub": "",
+            "done": false,
+            "state": "later",
+            "action": "done:T4",
+            "remove": "delete:T4"
+          },
+          {
+            "id": "T5",
+            "kind": "todo",
+            "time": "13:35",
+            "title": "给猫铲屎并且换水",
+            "sub": "每天",
+            "done": true,
+            "state": "past",
+            "action": "done:T5",
+            "remove": "delete:T5"
+          },
+          {
+            "id": "T6",
+            "kind": "todo",
+            "time": "14:42",
+            "title": "写日记",
+            "sub": "每周一二三四五（工作日）",
+            "done": true,
+            "state": "past",
+            "action": "done:T6",
+            "remove": "delete:T6"
+          },
+          {
+            "id": "T7",
+            "kind": "todo",
+            "time": "15:49",
+            "title": "整理 2026 年全年的发票和报销单据（交给财务之前再核对一遍）",
+            "sub": "每周一三五",
+            "done": false,
+            "state": "later",
+            "action": "done:T7",
+            "remove": "delete:T7"
+          },
+          {
+            "id": "T8",
+            "kind": "todo",
+            "time": "16:56",
+            "title": "确认 0.4.0 发版说明",
+            "sub": "",
+            "done": true,
+            "state": "past",
+            "action": "done:T8",
+            "remove": "delete:T8"
+          },
+          {
+            "id": "T9",
+            "kind": "todo",
+            "time": "17:03",
+            "title": "备份 ~/Loli 到移动硬盘",
+            "sub": "每天",
+            "done": true,
+            "state": "past",
+            "action": "done:T9",
+            "remove": "delete:T9"
+          },
+          {
+            "id": "T10",
+            "kind": "todo",
+            "time": "18:10",
+            "title": "买年货：坚果、糖果、春联、福字、灯笼、红包",
+            "sub": "每周一二三四五（工作日）",
+            "done": false,
+            "state": "later",
+            "action": "done:T10",
+            "remove": "delete:T10"
+          },
+          {
+            "id": "T11",
+            "kind": "todo",
+            "time": "19:17",
+            "title": "给爸妈打电话",
+            "sub": "每周一三五",
+            "done": true,
+            "state": "past",
+            "action": "done:T11",
+            "remove": "delete:T11"
+          },
+          {
+            "id": "T12",
+            "kind": "todo",
+            "time": "20:24",
+            "title": "把书桌收拾干净",
+            "sub": "",
+            "done": true,
+            "state": "past",
+            "action": "done:T12",
+            "remove": "delete:T12"
+          },
+          {
+            "id": "T13",
+            "kind": "todo",
+            "time": "21:31",
+            "title": "提交第四季度 OKR 自评（截止今天 23:59）",
+            "sub": "每天",
+            "done": true,
+            "state": "past",
+            "action": "done:T13",
+            "remove": "delete:T13"
+          }
+        ],
+        "water": {
+          "enabled": true,
+          "count": 12,
+          "goal": 12,
+          "intervalMin": 40,
+          "window": "09:00–22:00",
+          "next": ""
+        },
+        "focus": {
+          "phase": "idle",
+          "progress": 0,
+          "until": "",
+          "leftSec": 0,
+          "totalMin": 25,
+          "workMin": 25,
+          "breakMin": 5,
+          "rounds": 11
+        }
+      }
+    },
+    {
+      "id": "notify/wb-big",
+      "provider": "notify",
+      "kind": "notify",
+      "title": "微信",
+      "subtitle": "",
+      "icon": "app:wechat|brand:wechat",
+      "value": "12345",
+      "urgency": 1,
+      "app": "wechat",
+      "ageSec": 20,
+      "detail": {
+        "bodyHidden": false
+      },
+      "items": [
+        {
+          "app": "wechat",
+          "name": "微信（工作号 · HXLoLi 二次元开发与设计协作）",
+          "icon": "app:wechat|brand:wechat",
+          "unread": 12000,
+          "rows": [
+            {
+              "summary": "HXLoLi 二次元开发与设计协作超长群名称测试群（2027 新年版）",
+              "body": "恒心：@所有人 今晚八点开会，议题是灵动岛 0.4.0 的工作台页面到底长什么样",
+              "ageSec": 20
+            }
+          ]
+        },
+        {
+          "app": "qq",
+          "name": "QQ",
+          "icon": "app:qq|brand:qq",
+          "unread": 345,
+          "rows": [
+            {
+              "summary": "小唐的灵动岛岛仔用户交流与反馈群（官方）",
+              "body": "新年快乐！",
+              "ageSec": 200
+            }
+          ]
+        },
+        {
+          "app": "thunderbird",
+          "name": "Thunderbird Daily 邮件与新闻组客户端（夜间构建版）",
+          "icon": "app:thunderbird",
+          "unread": 0,
+          "rows": [
+            {
+              "summary": "GitHub · [HX-Island] PR #84 feat(workbench): 日程/待办/消息/置物架/剪贴板合成一页",
+              "body": "",
+              "ageSec": 3700
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "clear",
+          "label": "全部已读",
+          "icon": "check",
+          "style": "plain"
+        }
+      ]
     }
   ],
   "scenes": [
@@ -2638,7 +3080,10 @@
       ]
     },
     { "name": "frame-resident", "cards": ["aiquota/all", "weather/now"] },
-    { "name": "frame-all", "cards": ["mpris/hxloli_studio", "agenda/today", "agenda/focus", "weather/now", "aiquota/all", "pxy/proxy", "webx/services", "hako/last"] }
+    { "name": "frame-all", "cards": ["mpris/hxloli_studio", "agenda/today", "agenda/focus", "weather/now", "aiquota/all", "pxy/proxy", "webx/services", "hako/last"] },
+    {"name": "workbench", "cards": ["agenda/wb", "notify/inbox", "shelf/files", "clip/history", "mpris/hxloli_studio"]},
+    {"name": "workbench-long", "cards": ["agenda/wb-long", "notify/wb-big", "shelf/long", "clip/long", "mpris/hxloli_studio"]},
+    {"name": "workbench-empty", "cards": ["agenda/today-empty", "webx/services"]}
   ],
   "battery": 76
 }

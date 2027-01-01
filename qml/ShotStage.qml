@@ -194,12 +194,25 @@ Rectangle {
         { scene: "frame-resident", state: "hint", h: 90, name: "frame-compact" },
         { scene: "media", state: "compact", h: 90, name: "frame-compact-media" },
         { scene: "frame-all", state: "expanded", page: "weather/now", h: 240, name: "frame-pages-4", pages: ["music", "focus", "weather", "tray"] },
-        { scene: "otp", state: "expanded", page: "notify/otp", h: 260, name: "frame-transient-otp" }
+        { scene: "otp", state: "expanded", page: "notify/otp", h: 260, name: "frame-transient-otp" },
+        // the workbench (日程 / 待办 / 消息 / 置物架 / 剪贴板 on one page, HX-Island#84), each section, then long words and big numbers
+        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "agenda", h: 240, name: "workbench-agenda" },
+        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "todo", h: 240, name: "workbench-todo" },
+        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "inbox", h: 240, name: "workbench-inbox" },
+        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "shelf", h: 240, name: "workbench-shelf" },
+        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "clip", h: 240, name: "workbench-clip" },
+        { scene: "workbench", state: "expanded", page: "agenda/wb", section: "shelf", h: 240, name: "workbench-shelf-picked", select: 2 },
+        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "agenda", h: 240, name: "workbench-long-agenda" },
+        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "todo", h: 240, name: "workbench-long-todo" },
+        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "inbox", h: 240, name: "workbench-long-inbox" },
+        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "shelf", h: 240, name: "workbench-long-shelf" },
+        { scene: "workbench-long", state: "expanded", page: "agenda/wb-long", section: "clip", h: 240, name: "workbench-long-clip" },
+        { scene: "workbench-empty", state: "expanded", page: "agenda/today-empty", section: "agenda", h: 240, name: "workbench-empty" }
     ]
 
     function shotList() {
         return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
-            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.menu || s.chain || s.select || s.clipOpen ? 500 : 350 }))
+            file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.menu || s.chain || s.select || s.clipOpen || s.section ? 500 : 350 }))
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
@@ -221,6 +234,8 @@ Rectangle {
             Qt.callLater(() => openMenu(shot))
         if (shot.chain)
             Qt.callLater(openChain)
+        if (shot.section)
+            Qt.callLater(() => showSection(shot.section))
         if (shot.select)
             Qt.callLater(() => selectShelf(shot.select))
         if (shot.clipOpen)
@@ -233,6 +248,12 @@ Rectangle {
         const page = findByName(island, "trayPage")
         if (page)
             page.shotHoverKey = key
+    }
+    // the workbench on one section, as a tap on its switch does
+    function showSection(id) {
+        const page = findByName(island, "workbenchPage")
+        if (page)
+            page.section = id
     }
     // one clip row opened to its preview, as a tap on its chevron does
     function openClip(key) {

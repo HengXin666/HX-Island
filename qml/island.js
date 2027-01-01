@@ -242,7 +242,7 @@ function action(c, part) {
 // IslandShape's fill (岛仔 classic black, daozai src/theme.rs)
 const pageDefs = {
     "music":     { titleParts: ["音乐", "播放"], accent: "#ff6f9c", merged: false, empty: "没有正在播放的音乐" },
-    "workbench": { titleParts: ["工作", "台"],   accent: "#30d158", merged: false, empty: "今天没有日程和待办" },
+    "workbench": { titleParts: ["工作", "台"],   accent: "#30d158", merged: true,  empty: "今天没有日程和待办", file: "WorkbenchPage.qml" },
     "focus":     { titleParts: ["番茄", "专注"], accent: "#fd685c", merged: true,  empty: "没有进行中的专注" },
     "weather":   { titleParts: ["天气", "预报"], accent: "#3eacf8", merged: false, empty: "还没有天气数据" },
     "quota":     { titleParts: ["AI ", "额度"],  accent: "#a970ff", merged: true,  empty: "还没有 AI 额度数据" },
