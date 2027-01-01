@@ -72,6 +72,36 @@ private slots:
         QVERIFY(c.saveError().isEmpty());
     }
 
+    void writesSeveralKeysAtOnce() {
+        const QString p = m_dir.filePath("many.json");
+        QFile f(p);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"({"hand": "edit", "providers": {"weather": {"rain_lead_min": 30, "city": "北京"}}})");
+        f.close();
+        SettingsController c(p);
+        QSignalSpy changed(&c, &SettingsController::changed);
+        // a city pick: city + lat / lon in one write, an unknown general.* key kept as written, null removes a key
+        QVERIFY(c.setValues({{"providers.weather.city", QStringLiteral("杭州")},
+                             {"providers.weather.lat", 30.29},
+                             {"providers.weather.lon", 120.16},
+                             {"general.settings_theme", QStringLiteral("light")},
+                             {"providers.weather.rain_lead_min", QVariant()}}));
+        QCOMPARE(changed.size(), 1); // one write, one change
+        const QJsonObject raw = Config::readRaw(p);
+        const QJsonObject w = raw["providers"][QStringLiteral("weather")].toObject();
+        QCOMPARE(raw["hand"].toString(), QStringLiteral("edit"));
+        QCOMPARE(w["city"].toString(), QStringLiteral("杭州"));
+        QCOMPARE(w["lat"].toDouble(), 30.29);
+        QCOMPARE(w["lon"].toDouble(), 120.16);
+        QVERIFY(!w.contains("rain_lead_min"));
+        QCOMPARE(raw["general"][QStringLiteral("settings_theme")].toString(), QStringLiteral("light"));
+        // read back: the window's own keys as written, removed keys show their default again
+        QCOMPARE(c.value("general.settings_theme").toString(), QStringLiteral("light"));
+        QCOMPARE(c.value("providers.weather.city").toString(), QStringLiteral("杭州"));
+        QCOMPARE(c.value("providers.weather.rain_lead_min").toInt(), Config::defaults().integer("weather", "rain_lead_min", -1));
+        QVERIFY(c.saveError().isEmpty());
+    }
+
     void citySearchAndPick() {
         FakeGeocode geo;
         const QString p = m_dir.filePath("city.json");
