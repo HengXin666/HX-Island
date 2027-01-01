@@ -37,10 +37,10 @@ Item {
         return out
     }
     readonly property var bodyPoints: polyline(DzShape.body(shapeX, shapeY, shapeW, shapeH, params, feather, pill))
-    readonly property var shadowLayers: shadow ? DzShape.shadow(shapeX, shapeY, shapeW, shapeH, params, progress, 4, pill, feather) : []
+    readonly property var shadowLayers: shadow ? DzShape.shadow(shapeX, shapeY, shapeW, shapeH, params, progress, 24, pill, feather) : []
 
-    Repeater { // the shadow's nested fills (at most 4 + 4 + 3 + 1), outermost first
-        model: 12
+    Repeater { // the shadow's nested fills (one per physical pixel of each fade), outermost first
+        model: root.shadowLayers.length
         Shape {
             id: layer
             required property int index

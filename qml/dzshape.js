@@ -160,7 +160,8 @@ function shadowK() {
 }
 
 // src/shape.rs shadow() for strength smoothstep(0.1, 0.9, pc) * shadowK (src/app.rs:4077): four grown copies of the
-// outline, each a translucent black fading out over grow * 0.9. Each copy's fade is drawn as `steps` nested fills.
+// outline, each a translucent black fading out over grow * 0.9. Each copy's fade is drawn as nested fills, one per
+// physical pixel of the fade (feather = 1 / devicePixelRatio) and at most `steps`, so the falloff reads smooth.
 // Returns [{ alpha, points }] from the outermost in, empty when there is no shadow
 function shadow(x, y, w, h, p, pc, steps, pill, feather) {
     var strength = smoothstep(0.1, 0.9, clamp01(pc)) * shadowK()
@@ -178,9 +179,14 @@ function shadow(x, y, w, h, p, pc, steps, pill, feather) {
         }
         var pts = outline(sections(x - grow * 0.6, y, x + w + grow * 0.6, y + h + grow, p.flare, p.flareH, p.radius + grow * 0.8))
         var f = grow * 0.9
-        var n = Math.max(1, Math.min(steps || 4, Math.round(f)))
-        for (var s = n - 1; s >= 0; --s)
-            out.push({ alpha: a / n, points: flush(grown(pts, f * (s + 0.5) / n, y), y) })
+        var n = Math.max(1, Math.min(steps || 4, Math.round(f / (feather || 1))))
+        // the renderer keeps 8-bit alpha, so a / n rounds away most of a thin fill: spread a over the fills in whole
+        // 1/255 steps instead (the fills still add up to a)
+        var q = feather ? 255 : 0
+        for (var s = n - 1; s >= 0; --s) {
+            var as = q ? (Math.round(a * q * (n - s) / n) - Math.round(a * q * (n - s - 1) / n)) / q : a / n
+            out.push({ alpha: as, points: flush(grown(pts, f * (s + 0.5) / n, y), y) })
+        }
     }
     return out
 }
