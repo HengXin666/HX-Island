@@ -236,17 +236,19 @@ function action(c, part) {
 // ---- the expanded island's pages (HX-Island#80 spec §2, §3) ----
 // At most 8 pages, flipped with the ‹ › arrows, the wheel or the page dots; which ones and in what order is config
 // `pages` (Hub.pages). Each card belongs to one page (pageOf); a page with no card shows its empty state. A page
-// whose component shows all its cards at once (`merged`) is one stop in the ring; until a page merges its cards,
-// each of its cards is a stop of its own and they share the page's dot. Page components may override titleParts and
+// whose component shows all its cards at once (`merged`; with `own`, only those providers' cards, the rest a stop
+// each) is one stop in the ring; until a page merges its cards, each of its cards is a stop of its own and they
+// share the page's dot. Page components may override titleParts and
 // accent with their own properties. The island is black in both themes, so these colours are fixed like
 // IslandShape's fill (岛仔 classic black, daozai src/theme.rs)
 const pageDefs = {
     "music":     { titleParts: ["音乐", "播放"], accent: "#ff6f9c", merged: false, empty: "没有正在播放的音乐" },
     "workbench": { titleParts: ["工作", "台"],   accent: "#30d158", merged: true,  empty: "今天没有日程和待办", file: "WorkbenchPage.qml" },
-    "focus":     { titleParts: ["番茄", "专注"], accent: "#fd685c", merged: true,  empty: "没有进行中的专注" },
+    "focus":     { titleParts: ["番茄", "专注"], accent: "#fd685c", merged: true,  empty: "没有进行中的专注", file: "FocusPage.qml" },
     "weather":   { titleParts: ["天气", "预报"], accent: "#3eacf8", merged: false, empty: "还没有天气数据" },
     "quota":     { titleParts: ["AI ", "额度"],  accent: "#a970ff", merged: true,  empty: "还没有 AI 额度数据" },
-    "stat":      { titleParts: ["系统", "性能"], accent: "#66dbff", merged: false, empty: "没有系统状态" },
+    "stat":      { titleParts: ["系统", "性能"], accent: "#66dbff", merged: true,  empty: "没有系统状态", file: "SysPage.qml",
+                   own: ["top", "net", "pxy"] },
     "tray":      { titleParts: ["系统", "托盘"], accent: "#ffc43d", merged: true,  empty: "托盘里没有图标" }
 }
 const pageKeysDefault = ["music", "workbench", "focus", "weather", "quota", "stat", "tray"]
@@ -318,8 +320,16 @@ function pageRing(keys, ids, cardById, current, known) {
                 mine.push(ids[i])
         if (!mine.length)
             out.push({ key: key, id: "page:" + key })
-        else if (pageDefs[key].merged)
-            out.push({ key: key, id: mine.indexOf(current) >= 0 ? current : mine[0] })
+        else if (pageDefs[key].merged) {
+            // `own`: only these providers' cards merge into the page's one stop; any other card is a stop of its own
+            const own = pageDefs[key].own
+            const group = own ? mine.filter(id => own.indexOf((cardById[id] || {}).provider) >= 0) : mine
+            if (group.length)
+                out.push({ key: key, id: group.indexOf(current) >= 0 ? current : group[0] })
+            for (let i = 0; i < mine.length; ++i)
+                if (group.indexOf(mine[i]) < 0)
+                    out.push({ key: key, id: mine[i] })
+        }
         else
             for (let i = 0; i < mine.length; ++i)
                 out.push({ key: key, id: mine[i] })

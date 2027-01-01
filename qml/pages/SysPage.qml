@@ -6,7 +6,7 @@
 //         under them and the system proxy switch as a capsule at the tile's top right (HX-Pxy's toggle action)
 // This page takes the place of StatPage's HX-Top and network layouts and of ProxyPage. A tile whose card is missing
 // shows "–", so the page keeps its shape while a provider is starting.
-//   SysPage { perf: cards["top/top"]; net: cards["net/total"]; proxy: cards["pxy/proxy"]; hub: Hub }
+//   SysPage { card: stopCard; cards: pageCards; hub: Hub }   (or perf / net / proxy set directly)
 import QtQuick
 import QtQuick.Layouts
 import HxUi
@@ -16,9 +16,15 @@ import "island.js" as Island
 Item {
     id: root
     objectName: "sysPage"
-    property var perf: null  // HX-Top's card (provider "top")
-    property var net: null   // the network card (provider "net")
-    property var proxy: null // HX-Pxy's toggle card (provider "pxy")
+    // the frame gives the stop's card and every card on the page (island.js pageDefs.stat: HX-Top, the network and
+    // HX-Pxy make one stop, this dashboard; any other stat card is a stop of its own, drawn by StatPage)
+    property var card: ({})
+    property var cards: []
+    readonly property var find: (prov, pred) => (cards || []).find(c => c && c.provider === prov && (!pred || pred(c))) || null
+    property var perf: find("top")  // HX-Top's card
+    property var net: find("net")   // the network card
+    property var proxy: find("pxy", c => (c.actions || []).some(a => a.id === "toggle" || a.id === "system-proxy")) || find("pxy")
+    readonly property bool dashboard: !card || !card.id || Island.pageDefs.stat.own.indexOf(card.provider) >= 0
     property QtObject hub
     readonly property var titleParts: ["系统", "性能"]
     readonly property color accent: Island.pageDefs.stat.accent
@@ -32,7 +38,14 @@ Item {
     readonly property color muted: Island.style.dim
 
     implicitWidth: 440
-    implicitHeight: 110
+    implicitHeight: dashboard ? 110 : other.implicitHeight
+
+    Loader { // a stat card that is not part of the dashboard (HX-Hako, HX-webx, a D-Bus stat): its own layout
+        id: other
+        active: !root.dashboard
+        width: parent.width
+        sourceComponent: StatPage { card: root.card || ({}); hub: root.hub }
+    }
 
     // "9.8 / 31.0 GB" -> "21.2 GB": what is left, as 岛仔's 可用 line; "" when memText does not read that way
     function memFree() {
@@ -51,6 +64,7 @@ Item {
     }
 
     RowLayout {
+        visible: root.dashboard
         anchors.fill: parent
         spacing: 8
         Metric {

@@ -266,6 +266,7 @@ Item {
                 const bind = (name, f) => { if (name in item) item[name] = Qt.binding(f) }
                 bind("card", () => root.card || ({}))
                 bind("cards", () => root.shownCards)
+                bind("cardById", () => root.cardById)
                 bind("hub", () => root.hub)
                 bind("tray", () => root.tray)
                 // 保持展开 and a file dragged out of the shelf hold the island open (the workbench page)
