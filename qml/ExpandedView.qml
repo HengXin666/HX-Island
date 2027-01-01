@@ -110,7 +110,15 @@ Item {
     readonly property int headerH: 36 // pages draw nothing above y 36 (ROUTE.md)
     readonly property int minH: Dz.kPH // daozai src/app.rs:30
     readonly property int maxH: 378 // daozai src/app.rs:73 WIN_H canvas (360 perf page + shadow)
-    readonly property real bodyH: content.item ? Math.ceil(content.item.implicitHeight) : 0
+    // a page sizes itself by implicitHeight, or (the 岛仔 page contract, ROUTE.md) by pageHeight / a fixed height: an
+    // Item with only height: set has implicitHeight 0, and a 0-tall body hid the page (and its Shapes leaked out)
+    readonly property real bodyH: {
+        const it = content.item
+        if (!it)
+            return 0
+        const h = it.implicitHeight > 0 ? it.implicitHeight : it.pageHeight > 0 ? it.pageHeight : it.height
+        return Math.ceil(h)
+    }
     readonly property real bodyMax: maxH - padTop - (drawsUnderHeader ? 0 : headerH) - padBottom
     readonly property bool overflowing: bodyH > bodyMax + 0.5
     implicitHeight: Math.max(minH, padTop + (drawsUnderHeader ? 0 : headerH) + Math.min(bodyH, bodyMax) + padBottom)
@@ -554,10 +562,11 @@ Item {
             source: Qt.resolvedUrl(content.named)
             onLoaded: {
                 if (!item) return
-                if (item.card !== undefined) item.card = Qt.binding(() => content.slot === 5 && root.otpCard === root.card ? null : root.card)
-                if (item.otpCard !== undefined) item.otpCard = Qt.binding(() => root.otpCard)
-                if (item.hub !== undefined) item.hub = root.hub
-                if (item.cards !== undefined) item.cards = Qt.binding(() => root.hxRows) // HX 应用: every running HX app
+                // "in", not !== undefined: a page's own `property var card` starts undefined, so the old test never bound it
+                if ("card" in item) item.card = Qt.binding(() => content.slot === 5 && root.otpCard === root.card ? null : root.card)
+                if ("otpCard" in item) item.otpCard = Qt.binding(() => root.otpCard)
+                if ("hub" in item) item.hub = root.hub
+                if ("cards" in item) item.cards = Qt.binding(() => root.hxRows) // HX 应用: every running HX app
             }
             onStatusChanged: if (status === Loader.Error) console.warn("[page] missing", content.named)
             property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
