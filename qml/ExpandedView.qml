@@ -88,7 +88,8 @@ Item {
     signal answer(var card, string text)
     signal menuRequested(string key, real sceneX, real sceneY)
 
-    implicitWidth: Dz.kPW // daozai src/app.rs:29
+    // daozai src/app.rs:29; a page may be wider (its pageWidth, HX 应用 640): the frame's page_width follows it
+    implicitWidth: Math.max(Dz.kPW, content.item && content.item.pageWidth > 0 ? content.item.pageWidth : 0)
     // the frame (docs: HX-Home docs/island-design-vs-daozai.md): 420 wide, as tall as the page, between minH and
     // maxH; a taller page scrolls inside the body, which clips, so nothing a page draws ever leaves the island
     readonly property int padX: 0 // pages are 419 wide and lay out in 岛仔 panel coordinates
@@ -221,7 +222,7 @@ Item {
     TextMetrics { id: clockTm; font.family: Dz.kFONT; font.pointSize: 12.5 * 0.75; font.weight: Font.Bold; text: root.clockText }
     readonly property real batterySpace: battery ? 24 : 0
     readonly property real headerGroupW: batterySpace + dateTm.advanceWidth + 8 + clockTm.advanceWidth
-    readonly property real headerGroupX: Math.max(155, Math.min(300 - headerGroupW, width / 2 - headerGroupW / 2 + (battery ? 6 : 0)))
+    readonly property real headerGroupX: Math.max(155, Math.min(width - 120 - headerGroupW, width / 2 - headerGroupW / 2 + (battery ? 6 : 0)))
     readonly property real headerDateX: headerGroupX + batterySpace
     readonly property real headerClockX: headerDateX + dateTm.advanceWidth + 8
     Item {
@@ -252,7 +253,7 @@ Item {
     Rectangle { // gear: circle centre (394, 18), r 13, hover white α24, glyph scale 0.8 GRAY → WHITE (daozai src/app.rs:6010)
         z: 3
         visible: !root.focusCard
-        x: 394 - 13; y: 18 - 13; width: 26; height: 26; radius: 13
+        x: root.width - 26 - 13; y: 18 - 13; width: 26; height: 26; radius: 13
         color: gearHover.hovered ? Qt.rgba(1, 1, 1, 24 / 255) : "transparent"
         Icon { anchors.centerIn: parent; name: "settings"; size: 16; color: gearHover.hovered ? "#ffffff" : Dz.kGRAY }
         HoverHandler { id: gearHover; cursorShape: Qt.PointingHandCursor }
@@ -270,7 +271,7 @@ Item {
     Row {
         z: 3
         visible: !root.focusCard && root.playingId !== "" && root.shownSlot !== 0 && !(root.headerActions && root.headerActions.createObject !== undefined)
-        x: 367 - width / 2; y: 18 - 6
+        x: root.width - 53 - width / 2; y: 18 - 6
         spacing: 1.5
         Repeater {
             model: [0.55, 1, 0.7, 0.85]

@@ -249,7 +249,7 @@ Item {
         : split ? Qt.rect(shell.x, 0, bubble.x + bubble.width - shell.x, shell.y + shell.height)
         : Qt.rect(shell.x, 0, shell.width, shell.y + Math.max(shell.height, open ? openPeakH : 0))
 
-    implicitWidth: 480
+    implicitWidth: 700 // screen_manager.h kIslandWidth: the widest page (640) + room for the tray menu
     implicitHeight: 640
 
     // id "": the page pager opens on (the pinned one, the user's last pick, or what the pill shows)
@@ -467,11 +467,13 @@ Item {
         target: expandedLoader.item ? root.openH : Dz.kPH
         stiffness: A.OPEN_H[0] * root.rate2; zeta: A.OPEN_H[1]
     }
+    // the open page's width: 419 unless the page declares a wider pageWidth (ExpandedView.implicitWidth)
+    readonly property real openW: expandedLoader.item ? expandedLoader.item.implicitWidth : Dz.kPW
     DzSpring { // page_width (OPEN_W); 419 unless a page is wider
         id: pageWS
         onRunningChanged: Qt.callLater(shell.syncMorphing)
         enabled: root.springs
-        target: Dz.kPW
+        target: root.openW
         stiffness: A.OPEN_W[0] * root.rate2; zeta: A.OPEN_W[1]
     }
     DzSpring { // w
@@ -652,7 +654,7 @@ Item {
         }
         Loader {
             id: expandedLoader
-            width: 420
+            width: Math.max(420, root.openW)
             active: root.pagesLoaded // lazy: the pages exist only while open (and fading out)
             // 内容只随形体揭开: no scale, clipped to the panel, fades in from 50 % of the progress (daozai src/app.rs:4183)
             opacity: root.springs ? A.reveal(shell.progress, root.open) : 1

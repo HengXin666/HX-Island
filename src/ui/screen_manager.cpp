@@ -77,7 +77,7 @@ SurfaceWindow *ScreenManager::makeIsland(QScreen *s) {
     spec.layer.size = QSize(kIslandWidth, kIslandHeight);
     // collapsed: the strip the pill sits in (the panel's height in placement=panel) and room below it for the light;
     // the input mask keeps that room click-through
-    spec.smallSize = QSize(kIslandWidth, kPillHeight + 2 * config_.pillTop(kPillHeight) + kLightRoom);
+    spec.smallSize = QSize(kStripWidth, kPillHeight + 2 * config_.pillTop(kPillHeight) + kLightRoom);
     spec.releaseAfterMs = config_.releaseAfterMs;
     auto *w = new SurfaceWindow(engine_, s, spec, props_);
     connect(w, &SurfaceWindow::expandedChanged, this, &ScreenManager::syncExpanded);

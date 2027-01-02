@@ -5,6 +5,8 @@
 // main switch as a capsule on the right (HX-Pxy 系统代理, HX-IDM 全部暂停, HX-Hako 现在备份) and › to open the app;
 // under it one row per card the app has on the island: its line on the left, its figure on the right, a thin bar
 // for a download / backup in progress. An app that is not running has no card and is not listed.
+// 640 wide (a page wider than the 419 panel: the frame's page_width follows pageWidth), the cards two to a row so all
+// six apps fit the frame's body without scrolling; a lone app spans the row.
 //   HxAppsPage { cards: Island.hxAppRows(allCards); hub: Hub }   (ExpandedView passes hxRows)
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -19,7 +21,7 @@ Item {
     property QtObject hub
 
     // page contract
-    readonly property real pageWidth: 419
+    readonly property real pageWidth: 640
     readonly property string pageTitle: "HX "
     readonly property string pageTitleAccent: "应用"
     readonly property color pageTitleAccentColor: dzCYAN
@@ -92,16 +94,39 @@ Item {
         return { text: c.subtitle || c.title || "", figure: c.value || "" }
     }
 
-    Column {
+    // two cards to a row; both cards of a row take the taller one's height (the rows' lines, as the card lays them out)
+    readonly property int columns: cards.length > 1 ? 2 : 1
+    readonly property real cardW: (pageWidth - 2 * dzMARGIN - (columns - 1) * dzGAP) / columns
+    function naturalH(row) {
+        let h = dzHEAD + 6
+        for (const c of row.cards) {
+            const l = lineOf(row.app, c)
+            if (l.text === "" && l.figure === "")
+                continue
+            const bar = c.progress >= 0 && (Island.template(c) === "progress" || row.app.key === "top")
+            h += bar ? dzROW + 4 : dzROW
+        }
+        return h
+    }
+    function rowH(i) {
+        const a = i - i % columns
+        let h = 0
+        for (let k = a; k < Math.min(cards.length, a + columns); ++k)
+            h = Math.max(h, naturalH(cards[k]))
+        return h
+    }
+
+    Grid {
         id: list
         x: root.dzMARGIN
         y: 4
         width: root.pageWidth - 2 * root.dzMARGIN
+        columns: root.columns
         spacing: root.dzGAP
 
         Text { // nothing running (the page is then normally hidden, PageRegistry)
             visible: root.cards.length === 0
-            width: parent.width; height: 60
+            width: list.width; height: 60
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             text: "没有在运行的 HX 应用"
             color: root.dzGRAY; font.pointSize: 12.5 * 0.75
@@ -113,11 +138,12 @@ Item {
                 id: appCard
                 objectName: "hxApp_" + modelData.app.key
                 required property var modelData
+                required property int index
                 readonly property var app: modelData.app
                 readonly property var main: root.mainAction(modelData)
                 readonly property var lead: modelData.cards[0]
-                width: list.width
-                height: root.dzHEAD + rows.height + 6
+                width: root.cardW
+                height: Math.max(root.dzHEAD + rows.height + 6, root.rowH(index))
                 radius: root.dzRADIUS
                 color: root.dzCARD
                 border.width: 0.8

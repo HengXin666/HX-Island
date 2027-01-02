@@ -31,7 +31,8 @@ public:
     ~ScreenManager() override;
     void start();
 
-    static constexpr int kIslandWidth = 480; // expanded island (420) + room for the tray menu
+    static constexpr int kIslandWidth = 700; // the widest page (HX 应用, 640) + room for the tray menu
+    static constexpr int kStripWidth = 480;  // collapsed: the strip the pill sits in
     static constexpr int kIslandHeight = 640;
     static constexpr int kPillHeight = 30;   // IslandSurface.pillH = 岛仔 BAR_H (daozai src/app.rs:58)
     static constexpr int kLightRoom = 18;    // px below the strip where a song's light shines out of the pill
