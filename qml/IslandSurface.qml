@@ -49,7 +49,7 @@ Item {
     // 形状 (config appearance.shape, settings 外观): 刘海 by default (岛仔's island_shape Notch, daozai src/model.rs:575)
     // hangs from the screen's top edge; 胶囊 floats below it, centred on the panel strip (settings.pillTop) or
     // 岛仔's PILL_GAP 6 under the edge (src/app.rs:75)
-    readonly property bool capsule: !!hub && hub.islandShape === "capsule"
+    readonly property bool capsule: ov("appearance.shape", hub ? hub.islandShape : "") === "capsule"
     property int pad: !capsule ? 0 : settings.pillTop > 0 ? settings.pillTop : Dz.kPILL_GAP
     property string mode: "rest"    // rest | expanded (what the pointer asked for)
     property int rev: 0
@@ -82,7 +82,10 @@ Item {
     readonly property int hoverHoldMs: settings.hoverHoldMs !== undefined ? settings.hoverHoldMs : 300
     // 展开速度 (general.expand_speed): 岛仔's hover dwell before opening and its spring rate (daozai src/model.rs:1029-1045).
     // hoverHoldMs 0 still means click only
-    readonly property string expandSpeed: root.general.expand_speed || "normal"
+    readonly property string expandSpeed: gen("expand_speed") || "normal"
+    // 通用 › 展开方式 (general.expand_on_click, 岛仔 expand_on_click): 点击 — the pointer resting on the island never
+    // opens it, a click does (the hover swell is off too)
+    readonly property bool expandOnClick: pref("general.expand_on_click", false) === true
     readonly property real motionRate: A.motionRate(expandSpeed)
     readonly property int hoverDelayMs: Math.round(A.hoverDelay(expandSpeed, false) * 1000)
 
@@ -129,8 +132,9 @@ Item {
     // every 岛仔 page in its order (island.js pagerEntries): cards plus card-less pages, so each page shows its empty state
     // PageRegistry (page_registry.h, a context property): pages with nothing to show leave the pager
     readonly property var visiblePages: typeof PageRegistry !== "undefined" && PageRegistry ? PageRegistry.visiblePages : null
-    readonly property var pagerInput: Island.pagerEntries(cards, compactKinds, frontApps, hub && hub.pagesEnabled ? hub.pagesEnabled : null,
-                                                         hub && hub.pagesOrder ? hub.pagesOrder : null, visiblePages)
+    readonly property var pagesEnabled: ov("pages.enabled", hub && hub.pagesEnabled ? hub.pagesEnabled : null)
+    readonly property var pagesOrder: ov("pages.order", hub && hub.pagesOrder ? hub.pagesOrder : null)
+    readonly property var pagerInput: Island.pagerEntries(cards, compactKinds, frontApps, pagesEnabled, pagesOrder, visiblePages)
     onPagerInputChanged: pager.sync(pagerInput, tray ? ["tray"] : [])
     readonly property var interrupt: controller && controller.card && controller.card.id ? controller.card : null
     readonly property bool leaving: !!controller && !!controller.leaving
@@ -150,10 +154,15 @@ Item {
     readonly property var musicCard: cards.find(c => c && Island.template(c) === "media") || null
     // the resident bar's settings (config general, settings 页面管理): an item is on unless its switch is false
     readonly property var general: hub && hub.general ? hub.general : ({})
-    function showItem(key) { return general[key] !== false }
+    function showItem(key) { return gen(key) !== false }
+    // a general.* value: a shot's override (parity shots), else the hub's (applyConfig)
+    function gen(key) { return ov("general." + key, general[key]) }
+    // the parity shots (ShotStage, docs/settings-audit.md): one setting changed over what the hub / prefs say
+    property var overrides: ({})
+    function ov(key, fallback) { return overrides[key] !== undefined ? overrides[key] : fallback }
     // a page with no pages.enabled entry is on, except 置物架 (Config::pageOnByDefault, 设置 › 页面管理)
     function pageOn(key) {
-        const v = hub && hub.pagesEnabled ? hub.pagesEnabled[key] : undefined
+        const v = pagesEnabled ? pagesEnabled[key] : undefined
         return v === undefined ? key !== "shelf" : v !== false
     }
     readonly property bool shelfOn: pageOn("shelf")
@@ -390,6 +399,8 @@ Item {
     readonly property real msgAppear: (shown === "expanded" || closing) && msgRailOn && msgInstances.length > 0
                                       ? A.smoothstep(0, 1, Math.max(0, Math.min(1, (shell.progress - 0.7) / 0.3))) : 0
     function pref(key, fallback) {
+        if (overrides[key] !== undefined)
+            return overrides[key]
         if (!prefs)
             return fallback
         void prefs.revision
@@ -458,7 +469,9 @@ Item {
     // the island's silhouette: 岛仔's one closed outline (刘海 shoulders, walls, bottom corners; daozai src/shape.rs),
     // shaped continuously by the open progress and drawn under the shell's content. The shell only springs the size
     // and holds the content; it paints nothing itself
-    readonly property color bodyFill: root.shown === "focus" && Island.highRisk(root.focusCard) ? "#1e0507" : "#000000"
+    // 外观 › 不透明度 (appearance.opacity, 40–100 %): the body's alpha; the content stays opaque
+    readonly property real bodyAlpha: Math.max(0.4, Math.min(1, Number(pref("appearance.opacity", 100)) / 100))
+    readonly property color bodyFill: root.shown === "focus" && Island.highRisk(root.focusCard) ? Qt.rgba(30/255, 5/255, 7/255, bodyAlpha) : Qt.rgba(0, 0, 0, bodyAlpha)
     DzOutline {
         id: outline
         objectName: "islandOutline"
@@ -647,7 +660,7 @@ Item {
             // and the clock travel to the top bar in morphLayer (daozai src/app.rs:5700-5760)
             opacity: root.barMorph || root.closing ? 1 - A.smoothstep(0, 0.22, Math.max(0, shell.progress)) : 1
             handOff: root.morphActive
-            order: root.general.resident_order || []
+            order: root.gen("resident_order") || []
             battery: root.showItem("show_battery") && root.batteryCard
                      ? { pct: Math.round(root.batteryCard.progress * 100), charging: !!(root.batteryCard.detail && root.batteryCard.detail.charging) } : null
             pet: root.general.pet === true // 吉祥物 not done on Linux (BASELINE §5): off unless set (#54 u1)
@@ -789,6 +802,9 @@ Item {
                 battery: residentBar.battery
                 headerHandOff: root.morphActive
                 headerReveal: expandedLoader.opacity
+                pagesEnabled: root.pagesEnabled
+                pagesOrder: root.pagesOrder
+                showArrows: root.pref("general.page_arrows", true) !== false
                 onPageRequested: id => root.pager.choose(id)
                 onPinRequested: id => id === root.pager.pinned ? root.pager.unpin() : root.pager.pin(id)
                 onAct: (card, id) => root.act(card, id)
@@ -839,7 +855,7 @@ Item {
                 root.pointerEntered()
                 leaveTimer.stop()
                 menuLeaveTimer.stop()
-                if (!root.open && root.hoverHoldMs > 0 && root.shown !== "banner") // a banner: the pointer pauses it
+                if (!root.open && root.hoverHoldMs > 0 && !root.expandOnClick && root.shown !== "banner") // a banner: the pointer pauses it
                     holdTimer.restart()
             } else {
                 holdTimer.stop()

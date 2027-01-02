@@ -75,6 +75,9 @@ through the controller). Generated with the test rows from one table; keep them 
 | 64 | 天气 | 城市 · 添加 / 移除 | list editor + search | `providers.weather.cities` (+ city / lat / lon of the added one, one write) | WeatherProvider (rebuilt): the first saved when none is selected | an added city is the island's weather at once |
 | 65 | 消息与提示 | 展开后显示账号栏 | ToggleSwitch | `messenger.rail` | IslandSurface (SettingsController prefs, live) msgRailOn | no WeChat / QQ rail beside the open island |
 | 66 | 消息与提示 | 来消息时岛边亮起 | ToggleSwitch | `messenger.edge_light` | IslandSurface (SettingsController prefs, live) msgLightOn | no light along the island when a message arrives |
+| 67 | 外观与位置 | 不透明度 | Slider | `appearance.opacity` | IslandSurface (SettingsController prefs, live) bodyAlpha | the island's black body at 70 % (content stays opaque) |
+| 68 | 通用 | 展开方式 | SegmentedControl | `general.expand_on_click` | IslandSurface (SettingsController prefs, live) expandOnClick | resting the pointer no longer opens the island; a click does |
+| 69 | 通用 | 翻页箭头 | ToggleSwitch | `general.page_arrows` | IslandSurface (SettingsController prefs, live) → ExpandedView showArrows | no ‹ › on the open island |
 
 ## Removed (nothing reads them; no greyed 暂未支持 rows any more)
 
@@ -92,3 +95,11 @@ now leaves the sidebar by itself).
 
 HX 应用 → 页面管理 (a page like the others); 邮箱 → 消息与提示 › 验证码; 系统性能 / 无线设备 常驻 → 页面管理 › 收起时显示;
 电源提示 → 消息与提示 › 状态提示. A feature's section (音乐, 专注与健康, 置物架, AI 额度, 日程, 天气) shows only while its page is on.
+
+## 岛上对照 (parity shots)
+
+Every row above whose effect is something the island shows has a pair of shots in the CI `island-shots` artifact,
+`<theme>-P<row>a-<name>.png` (default) and `P<row>b` (that one value changed through `IslandSurface.overrides`,
+the same code path `pref()` / the hub values take): 01 02 03 04 09 11 12 14 15 16 17 20 24 65 67 69 (qml/ShotStage.qml
+`parity`). The other rows change behaviour, not a still frame (timing 07 08 68, a process 05 06 10, a provider's
+data 21–33 40–64, this window 00) and are covered by `wiredLive`. 音乐 (34–39) is its own change.
