@@ -99,7 +99,7 @@ SideRail {
                     elide: Text.ElideRight
                     text: t.entry ? t.entry.value : ""
                     color: "white"
-                    font.family: Dz.kFONT; font.pixelSize: 12.5; font.weight: Font.Bold
+                    font.family: Dz.kFONT; font.pixelSize: 13; font.weight: Font.Bold
                 }
                 Text {
                     visible: text !== ""
@@ -109,7 +109,7 @@ SideRail {
                     elide: Text.ElideRight
                     text: t.entry && t.entry.sub ? t.entry.sub : ""
                     color: Qt.rgba(1, 1, 1, 0.55)
-                    font.family: Dz.kFONT; font.pixelSize: 8.5
+                    font.family: Dz.kFONT; font.pixelSize: 8
                 }
             }
         }
