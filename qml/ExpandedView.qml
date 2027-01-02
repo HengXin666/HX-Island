@@ -297,19 +297,9 @@ Item {
         hoverSwitch: root.hoverSwitch
         onRequested: id => root.pageRequested(id)
     }
-    WheelHandler { // accumulate ≥ 8 within 0.18 s → turn, ≥ 0.08 s apart (daozai src/app.rs:3816-3870)
+    DzWheelPager { // a list under the pointer scrolls first; its edge turns a page only after a pause (#132)
         enabled: root.multi
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        property real acc: 0
-        property real last: 0
-        property real lastTurn: 0
-        onWheel: event => {
-            const now = Date.now(), d = (event.angleDelta.y || event.angleDelta.x) / 8
-            if (now - last > 180 || acc * d < 0) acc = 0 // a pause or a turn-back drops the rest (daozai src/app.rs:3838)
-            last = now; acc += d
-            if (Math.abs(acc) >= 8 && now - lastTurn >= 80) { root.step(acc < 0 ? 1 : -1); acc = 0; lastTurn = now }
-            event.accepted = !root.overflowing
-        }
+        onTurn: d => root.step(d)
     }
     Keys.onLeftPressed: root.step(-1)
     Keys.onRightPressed: root.step(1)
