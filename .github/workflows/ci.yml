@@ -74,6 +74,12 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: /usr/lib/qt6/bin/qmltestrunner -input plasmoid/tests
 
+      - name: Island wheel tests
+        # the expanded island's wheel: lists scroll first, an edge turns a page after a pause (#132)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: /usr/lib/qt6/bin/qmltestrunner -input tests/qml
+
       - name: Package installs
         run: |
           root=$(mktemp -d)
