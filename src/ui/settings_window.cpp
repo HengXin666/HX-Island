@@ -59,7 +59,8 @@ int SettingsWindow::shoot(const QString &dir) {
     const qreal dpr = qApp->devicePixelRatio();
     const QString suffix = dpr > 1.5 ? QStringLiteral("@2x") : QString();
     int failures = 0;
-    const QString mode = QStringLiteral("dark"); // the window follows general.settings_theme; shots use the config's
+    for (const QString &mode : {QStringLiteral("dark"), QStringLiteral("light")}) {
+    m_controller->setValue(QStringLiteral("general.settings_theme"), mode); // the fixture's temp copy
     for (const QString &s : {QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("position"),
                              QStringLiteral("pages"), QStringLiteral("music"), QStringLiteral("focus"),
                              QStringLiteral("tasks"), QStringLiteral("notify"), QStringLiteral("mail"),
@@ -80,6 +81,7 @@ int SettingsWindow::shoot(const QString &dir) {
         } else {
             std::printf("[settings] %s %dx%d\n", qPrintable(file), img.width(), img.height());
         }
+    }
     }
     return failures;
 }
