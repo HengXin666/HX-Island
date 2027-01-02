@@ -207,7 +207,7 @@ QVariantList MessengersProvider::instances() const { return published_; }
 
 void MessengersProvider::publish() {
     QList<const Instance *> order;
-    for (const Instance &in : instances_)
+    for (const Instance &in : std::as_const(instances_))
         order.append(&in);
     // WeChat first, then QQ; each in start order (岛仔 Target.started)
     std::sort(order.begin(), order.end(), [](const Instance *a, const Instance *b) {

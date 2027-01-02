@@ -122,8 +122,8 @@ private slots:
             proc(300, 1, 700, "qqmusic", "/opt/qqmusic/qqmusic"),
             proc(400, 1, 800, "wechat", ""),                                 // exe unreadable: comm decides
         });
-        QCOMPARE(msg::programOf(t[103]), msg::App::None);
-        QCOMPARE(msg::programOf(t[300]), msg::App::None);
+        QVERIFY(msg::programOf(t[103]) == msg::App::None);
+        QVERIFY(msg::programOf(t[300]) == msg::App::None);
         QVERIFY(msg::isMain(t[100], t));
         QVERIFY(!msg::isMain(t[101], t));
         QVERIFY(!msg::isMain(t[201], t));
@@ -139,15 +139,15 @@ private slots:
     }
 
     void namesFromText() {
-        QCOMPARE(msg::appFromText("wechat"), msg::App::WeChat);
-        QCOMPARE(msg::appFromText("微信"), msg::App::WeChat);
-        QCOMPARE(msg::appFromText("com.tencent.wechat"), msg::App::WeChat);
-        QCOMPARE(msg::appFromText("WeChatAppEx"), msg::App::None);
-        QCOMPARE(msg::appFromText("QQ"), msg::App::Qq);
-        QCOMPARE(msg::appFromText("qq"), msg::App::Qq);
-        QCOMPARE(msg::appFromText("QQ音乐"), msg::App::None);
-        QCOMPARE(msg::appFromText("qqmusic"), msg::App::None);
-        QCOMPARE(msg::appFromText("Discover 通知"), msg::App::None);
+        QVERIFY(msg::appFromText("wechat") == msg::App::WeChat);
+        QVERIFY(msg::appFromText("微信") == msg::App::WeChat);
+        QVERIFY(msg::appFromText("com.tencent.wechat") == msg::App::WeChat);
+        QVERIFY(msg::appFromText("WeChatAppEx") == msg::App::None);
+        QVERIFY(msg::appFromText("QQ") == msg::App::Qq);
+        QVERIFY(msg::appFromText("qq") == msg::App::Qq);
+        QVERIFY(msg::appFromText("QQ音乐") == msg::App::None);
+        QVERIFY(msg::appFromText("qqmusic") == msg::App::None);
+        QVERIFY(msg::appFromText("Discover 通知") == msg::App::None);
     }
 
     // 岛仔 desktop.rs three_or_more_instances_never_rebind_to_another_or_the_last_instance, and the pid-reuse guard
