@@ -113,6 +113,39 @@ private slots:
         QTRY_COMPARE(quotaCount(bar), 0);
         QTest::qWait(100);
     }
+
+    // ResidentBar alone, shown and animating as on the owner's screen: after the quotas change, its slots ride the
+    // spring for a few frames (FrameAnimation), so every ring binding on bar.cx re-evaluates while the released
+    // delegates of a `model: bar.quotas` Repeater were still waiting for their deferred delete.
+    void residentBarShownThroughQuotaChanges() {
+        QQuickView view;
+        view.engine()->addImportPath(QStringLiteral(ISLAND_QML_IMPORT));
+        auto acct = [](const QString &p, QVariantList rem) {
+            return QVariantMap{{QStringLiteral("provider"), p}, {QStringLiteral("remaining"), rem}};
+        };
+        const QVariantList three{acct("claude", {80, 50}), acct("codex", {30}), acct("kimi", {90, 10})};
+        view.setInitialProperties({{QStringLiteral("clock"), QStringLiteral("09:41")},
+                                   {QStringLiteral("battery"), QVariantMap{{QStringLiteral("pct"), 80}, {QStringLiteral("charging"), false}}},
+                                   {QStringLiteral("quotas"), three}});
+        view.resize(480, 30);
+        view.loadFromModule("IslandUi", "ResidentBar");
+        QQuickItem *bar = view.rootObject();
+        QVERIFY2(bar, qPrintable(view.errors().isEmpty() ? QString() : view.errors().first().toString()));
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QTest::qWait(200);
+        const QList<QVariantList> steps{
+            {},                                                        // the bell rings: no rings for 4.5 s
+            three,                                                     // it stops
+            {acct("claude", {70, 40}), acct("codex", {20})},           // a refresh, one account fewer
+            {acct("claude", {60, 30}), acct("codex", {20}), acct("kimi", {80, 5}), acct("glm", {50})}, // one more
+            {acct("claude", {60, 30}), acct("codex", {20}), acct("kimi", {80, 5}), acct("glm", {50})}, // same, new array
+            {}};
+        for (const auto &q : steps) {
+            bar->setProperty("quotas", q);
+            QTest::qWait(250); // the spring's frames
+        }
+    }
 };
 
 QTEST_MAIN(TstResidentQuota)
