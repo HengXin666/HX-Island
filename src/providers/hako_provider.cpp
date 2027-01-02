@@ -95,10 +95,17 @@ void HakoProvider::refresh() {
         return;
     }
     m_status = run({QStringLiteral("status"), QStringLiteral("--json")});
+    // the CLI is gone (uninstalled, moved): no card, rather than the last status forever (#117 row 17)
+    connect(m_status, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart)
+            statusGone();
+    });
     connect(m_status, &QProcess::finished, this, [this, proc = m_status.data()] {
         const auto parsed = parseHakoStatus(proc->readAllStandardOutput());
         rewatch();
-        if (parsed && (!m_last || !(*m_last == *parsed))) {
+        if (!parsed) {
+            statusGone(); // no JSON at all: crashed or not the hako CLI
+        } else if (!m_last || !(*m_last == *parsed)) {
             m_last = parsed;
             m_updatedAt = nowMs();
             emit cardsChanged();
@@ -108,6 +115,15 @@ void HakoProvider::refresh() {
         if (std::exchange(m_again, false))
             refresh();
     });
+}
+
+void HakoProvider::statusGone() {
+    m_status = nullptr;
+    if (!m_last)
+        return;
+    m_last.reset();
+    m_updatedAt = nowMs();
+    emit cardsChanged();
 }
 
 void HakoProvider::setExpanded(bool expanded) {

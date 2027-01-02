@@ -97,13 +97,20 @@ void PxyProvider::onStreamDone() {
     if (m_closing || reply != m_stream)
         return;
     m_stream = nullptr;
-    if (m_connected) {
-        m_connected = false;
-        m_traffic.reset();
-        m_updatedAt = nowMs();
-        emit cardsChanged();
-    }
+    disconnected();
     scheduleReconnect();
+}
+
+void PxyProvider::disconnected() {
+    if (!m_connected)
+        return;
+    // hx-pxyd went away: the card leaves (HX 应用 lists running apps only, #117 row 17); the next state event
+    // brings it back
+    m_connected = false;
+    m_traffic.reset();
+    m_busy.clear();
+    m_updatedAt = nowMs();
+    emit cardsChanged();
 }
 
 void PxyProvider::scheduleReconnect() {
@@ -208,7 +215,7 @@ void PxyProvider::activate(const QString &cardId, const QString &actionId) {
 }
 
 QList<Card> PxyProvider::cards() const {
-    if (!m_status)
+    if (!m_status || !m_connected)
         return {};
     const PxyStatus &s = *m_status;
     Card c;
@@ -220,18 +227,14 @@ QList<Card> PxyProvider::cards() const {
     c.openApp = m_app;
     c.app = QStringLiteral("hx-pxy");
     c.updatedAt = m_updatedAt;
-    c.active = m_connected && (s.systemProxy || s.tun);
-    if (!m_connected)
-        c.subtitle = QStringLiteral("未连接");
-    else if (!m_busy.isEmpty())
+    c.active = s.systemProxy || s.tun;
+    if (!m_busy.isEmpty())
         c.subtitle = m_busy;
     else if (!m_node.now.isEmpty())
         c.subtitle = m_node.delay > 0 ? QStringLiteral("%1 · %2 ms").arg(m_node.now).arg(m_node.delay) : m_node.now;
     if (m_traffic)
         c.value = QStringLiteral("↑%1 ↓%2").arg(formatRate(m_traffic->up), formatRate(m_traffic->down));
-    c.urgency = m_connected && (s.systemProxy || s.tun) && !s.dataplaneRunning ? 2 : 0;
-    if (!m_connected)
-        return {c};
+    c.urgency = (s.systemProxy || s.tun) && !s.dataplaneRunning ? 2 : 0;
     c.actions.append({QStringLiteral("system-proxy"), s.systemProxy ? QStringLiteral("关闭系统代理") : QStringLiteral("开启系统代理"),
                       QStringLiteral("globe"), s.systemProxy ? QStringLiteral("primary") : QStringLiteral("plain")});
     if (s.tunAvailable || s.tun)

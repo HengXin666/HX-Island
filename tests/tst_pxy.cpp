@@ -98,6 +98,21 @@ private slots:
         QVERIFY(p.cards()[0].value.isEmpty());
     }
 
+    // HX 应用 lists running apps only: when hx-pxyd goes away the card leaves, and comes back with it (#117 row 17)
+    void cardLeavesWhenDaemonStops() {
+        island::PxyProvider p(unreachableConfig());
+        p.ingest("event: state\ndata: " + kStatus + "\n\n");
+        QCOMPARE(p.cards().size(), 1);
+        QSignalSpy changed(&p, &island::Provider::cardsChanged);
+        p.disconnected();
+        QVERIFY(p.cards().isEmpty());
+        QCOMPARE(changed.count(), 1);
+        p.disconnected(); // already gone: nothing new
+        QCOMPARE(changed.count(), 1);
+        p.ingest("event: state\ndata: " + kStatus + "\n\n");
+        QCOMPARE(p.cards().size(), 1);
+    }
+
     void brokenDataplaneNeedsAttention() {
         island::PxyProvider p(unreachableConfig());
         QByteArray down = kStatus;

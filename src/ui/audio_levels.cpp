@@ -27,6 +27,17 @@ namespace {
 constexpr int kRate = 48000;
 constexpr int kStopDelayMs = 800; // compact bars hand over to the page's bars without a restart
 constexpr int kLogForMs = 3000;   // the first seconds of each run are logged once a second
+// a frame that moves nothing on screen by more than this (0..1 units) is not posted to the GUI: a sink that keeps
+// running on near-silence (a paused tab holding its stream) would otherwise rebind the strips, glow and ribbon
+// ~47 times a second for nothing (#117 row 14)
+constexpr float kStillEps = 1.f / 512;
+
+template <typename A> bool closeAll(const A &a, const A &b) {
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (std::abs(float(a[i]) - float(b[i])) > kStillEps)
+            return false;
+    return true;
+}
 // HX_ISLAND_AUDIOLOG=1: one line per analysed frame (time, level, bass, pulse, flux / threshold, beat), to line the
 // light up against the drum (#134)
 const bool kFrameLog = qEnvironmentVariableIntValue("HX_ISLAND_AUDIOLOG") > 0;
@@ -52,7 +63,16 @@ struct AudioLevels::Stream {
     QString target; // the sink whose monitor the stream captures, empty for the default output
     Spectrum spectrum{kRate};
     bool announced = false;
+    Spectrum::Frame posted; // the last frame handed to the GUI
+    bool havePosted = false;
     std::atomic<int> buffers{0};
+
+    // nothing the GUI draws would move: same audibility, no beat, every value within kStillEps
+    bool unchanged(const Spectrum::Frame &f, bool beat) const {
+        return havePosted && !beat && f.audible == posted.audible && std::abs(f.level - posted.level) <= kStillEps &&
+               std::abs(f.bass - posted.bass) <= kStillEps && std::abs(f.pulse - posted.pulse) <= kStillEps &&
+               closeAll(f.bands, posted.bands) && closeAll(f.light, posted.light) && closeAll(f.fine, posted.fine);
+    }
 
     explicit Stream(AudioLevels *o) : owner(o) {}
 
@@ -80,6 +100,12 @@ struct AudioLevels::Stream {
                           static_cast<long long>(QDateTime::currentMSecsSinceEpoch() % 100000), f.level, f.bass,
                           f.pulse, f.flux, f.threshold, f.beat ? " BEAT" : "");
             });
+            if (have && s->unchanged(last, beat))
+                have = false, s->announced = true; // still: nothing to post (#117 row 14)
+            else if (have) {
+                s->posted = last;
+                s->havePosted = true;
+            }
             if (have || !s->announced) {
                 s->announced = true;
                 const QList<qreal> bands = have ? QList<qreal>(last.bands.begin(), last.bands.end()) : QList<qreal>();
@@ -91,8 +117,8 @@ struct AudioLevels::Stream {
                 QMetaObject::invokeMethod(
                     s->owner,
                     [o = s->owner, bands, level, bass, light, audible, fine, pulse, beat] {
-                        o->deliverFine(fine, pulse, beat);
-                        o->deliver(bands, level, bass, light, audible);
+                        const bool moved = o->deliverFine(fine, pulse, beat);
+                        o->deliver(bands, level, bass, light, audible, moved);
                     },
                     Qt::QueuedConnection);
             }
@@ -281,16 +307,20 @@ AudioLevels::AudioLevels(QObject *parent)
 
 AudioLevels::~AudioLevels() = default;
 
-void AudioLevels::deliverFine(const QList<qreal> &fine, qreal pulse, bool hit) {
+bool AudioLevels::deliverFine(const QList<qreal> &fine, qreal pulse, bool hit) {
     if (!m_stream)
-        return;
-    if (!fine.isEmpty())
+        return false;
+    bool moved = pulse != m_pulse;
+    if (!fine.isEmpty() && fine != m_fine) {
         m_fine = fine;
+        moved = true;
+    }
     m_pulse = pulse;
     if (hit) {
         ++m_beats;
         emit beat();
     }
+    return moved;
 }
 
 void AudioLevels::request(QObject *viewer, bool on, const QString &source) {
@@ -378,7 +408,7 @@ void AudioLevels::stop() {
     qInfo("[levels] stop after %.1f s, %d buffers, %d frames drawn", secs, buffers, m_frames);
     m_bands = QList<qreal>(Spectrum::kBands, 0.0);
     emit bandsChanged();
-    setFrame(0, 0, {});
+    setFrame(0, 0, {}, true); // fine and pulse were reset too
     if (m_audible) {
         m_audible = false;
         emit audibleChanged();
@@ -401,27 +431,33 @@ void AudioLevels::showStill(qreal level, qreal bass, const std::array<float, 3> 
     m_pulse = 0.8;
     for (int i = 0; i < kFineBands; ++i)
         m_fine[i] = 0.25 + 0.5 * std::abs(std::sin(0.45 * i)) * (1.0 - double(i) / (2 * kFineBands));
-    setFrame(level, bass, light);
+    setFrame(level, bass, light, true);
     emit availableChanged();
     emit audibleChanged();
     emit bandsChanged();
 }
 
-void AudioLevels::setFrame(qreal level, qreal bass, const std::array<float, 3> &light) {
-    m_level = level;
-    m_bass = bass;
+bool AudioLevels::setFrame(qreal level, qreal bass, const std::array<float, 3> &light, bool force) {
+    QList<qreal> glow(4 * kGlowLayers, 0.0);
     const auto layers = ambientLayers(light);
     for (int i = 0; i < kGlowLayers; ++i) {
-        m_glow[4 * i] = layers[i].opacity;
-        m_glow[4 * i + 1] = layers[i].dx;
-        m_glow[4 * i + 2] = layers[i].dy;
-        m_glow[4 * i + 3] = layers[i].grow;
+        glow[4 * i] = layers[i].opacity;
+        glow[4 * i + 1] = layers[i].dx;
+        glow[4 * i + 2] = layers[i].dy;
+        glow[4 * i + 3] = layers[i].grow;
     }
+    // the same picture again: no frameChanged, so nothing bound to it re-evaluates (#117 row 14)
+    if (!force && level == m_level && bass == m_bass && glow == m_glow)
+        return false;
+    m_level = level;
+    m_bass = bass;
+    m_glow = std::move(glow);
     emit frameChanged();
+    return true;
 }
 
 void AudioLevels::deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light,
-                          bool audible) {
+                          bool audible, bool fineMoved) {
     if (!m_stream)
         return;
     if (!m_available) {
@@ -434,7 +470,7 @@ void AudioLevels::deliver(const QList<qreal> &bands, qreal level, qreal bass, co
         emit bandsChanged();
     }
     if (!bands.isEmpty())
-        setFrame(level, bass, light);
+        setFrame(level, bass, light, fineMoved); // fine and pulse are read on frameChanged too
     if (audible != m_audible) {
         m_audible = audible;
         emit audibleChanged();

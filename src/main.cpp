@@ -18,6 +18,7 @@
 #include "ui/im_env.h"
 #include "ui/island_config.h"
 #include "ui/layer_shell.h"
+#include "ui/xdg_activation.h"
 #include "ui/edge_light_window.h"
 #include "ui/memory_report.h"
 #include "ui/page_focus.h"
@@ -223,6 +224,7 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/IslandUi/assets/hx-island.png")));
     QGuiApplication::setQuitOnLastWindowClosed(false);
     CleanUrlOpener::install(&app);
+    installXdgActivation(&app); // tokens for the apps a notification click hands focus to
     const AppOptions opt = parseOptions(app.arguments());
 #ifdef ISLAND_REAL_HUB
     if (opt.fixtures.isEmpty() && !opt.shooting())

@@ -35,6 +35,8 @@ signals:
 
 // Splits command like a shell (quotes honoured), expands a leading ~ and starts it detached
 bool launchDetached(const QString &command);
+// the same, with XDG_ACTIVATION_TOKEN set so the started (or already running) app may raise its window on Wayland
+bool launchDetached(const QString &command, const QString &activationToken);
 
 // The environment the island was started with, before main() set anything for itself (QSG_RENDER_LOOP,
 // QT_QUICK_CONTROLS_STYLE, QT_QPA_PLATFORM, QT_IM_MODULE(S)). Every process the island starts gets this one, so
@@ -44,7 +46,7 @@ void captureLaunchEnvironment();
 void captureLaunchEnvironment(const QProcessEnvironment &env); // tests
 QProcessEnvironment launchEnvironment();
 // QProcess::startDetached(program, args) with launchEnvironment()
-bool startDetachedClean(const QString &program, const QStringList &args);
+bool startDetachedClean(const QString &program, const QStringList &args, const QString &activationToken = {});
 
 // Qt.openUrlExternally / QDesktopServices::openUrl start xdg-open with the island's own environment: route
 // http(s), file and mailto through xdg-open with launchEnvironment() instead

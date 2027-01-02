@@ -8,6 +8,8 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusReply>
+#include <QElapsedTimer>
+#include <QSignalSpy>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTest>
@@ -126,6 +128,26 @@ private slots:
     void cleanupTestCase() {
         m_daemon.kill();
         m_daemon.waitForFinished(2000);
+    }
+
+    // connecting (open, Hello, BecomeMonitor) runs off the GUI thread: the constructor returns at once, ready() and
+    // isActive() follow; destroying it while it connects leaks nothing and calls nothing (#117 row 9)
+    void monitorConnectsWithoutBlocking() {
+        QElapsedTimer t;
+        t.start();
+        island::NotifyMonitor m(m_address, QString());
+        QVERIFY(t.elapsed() < 50);
+        QVERIFY(m.isConnecting());
+        QVERIFY(!m.isActive());
+        QSignalSpy ready(&m, &island::NotifyMonitor::ready);
+        QTRY_COMPARE(ready.count(), 1);
+        QVERIFY(m.isActive());
+        for (int i = 0; i < 5; ++i)
+            delete new island::NotifyMonitor(m_address, QString());
+        island::NotifyMonitor bad(QByteArray("unix:path=/nonexistent/bus"), QString());
+        QSignalSpy failed(&bad, &island::NotifyMonitor::failed);
+        QTRY_COMPARE(failed.count(), 1);
+        QVERIFY(!bad.isActive());
     }
 
     void inboxFollowsTheServer() {

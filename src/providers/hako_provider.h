@@ -36,6 +36,7 @@ public:
 
 private:
     void refresh();
+    void statusGone(); // the status read failed: the card leaves
     void rewatch();
     void capture();
     QProcess *run(const QStringList &args);

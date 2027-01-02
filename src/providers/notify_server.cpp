@@ -5,6 +5,9 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusMetaType>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <utility>
 
 namespace island {
 
@@ -75,29 +78,56 @@ NotifyServer::NotifyServer(QDBusConnection bus, QObject *parent) : QObject(paren
 
 NotifyServer::~NotifyServer() { release(); }
 
-bool NotifyServer::tryRegister() {
-    if (m_registered)
-        return true;
-    if (!m_bus.isConnected() || !m_bus.interface())
-        return false;
-    if (m_bus.interface()->isServiceRegistered(kName).value())
-        return false; // Plasma (or another server) has it: stay a mirror
-    if (!m_bus.registerObject(kPath, this, QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableSignals))
-        return false;
-    const auto reply = m_bus.interface()->registerService(kName, QDBusConnectionInterface::DontQueueService,
-                                                          QDBusConnectionInterface::DontAllowReplacement);
-    if (!reply.isValid() || reply.value() != QDBusConnectionInterface::ServiceRegistered) {
-        m_bus.unregisterObject(kPath);
-        return false;
+void NotifyServer::tryRegister(std::function<void(bool)> done) {
+    if (m_registered) {
+        if (done)
+            done(true);
+        return;
     }
-    m_registered = true;
-    return true;
+    if (!m_bus.isConnected()) {
+        if (done)
+            done(false);
+        return;
+    }
+    const bool first = m_waiting.isEmpty();
+    m_waiting.append(std::move(done));
+    if (!first)
+        return;
+    if (!m_bus.registerObject(kPath, this, QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableSignals)) {
+        finishRegister(false);
+        return;
+    }
+    // RequestName(name, DO_NOT_QUEUE = 4), no ALLOW_REPLACEMENT/REPLACE_EXISTING: an owner (Plasma) keeps it
+    QDBusMessage ask = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+                                                      QStringLiteral("org.freedesktop.DBus"), QStringLiteral("RequestName"));
+    ask << kName << uint(4);
+    auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(ask, 5000), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QDBusPendingReply<uint> reply = *call;
+        // 1 primary owner, 4 already the owner; 3 exists (someone else has it)
+        const bool ok = reply.isValid() && (reply.value() == 1 || reply.value() == 4);
+        finishRegister(ok);
+    });
+}
+
+void NotifyServer::finishRegister(bool ok) {
+    if (!ok)
+        m_bus.unregisterObject(kPath);
+    m_registered = ok;
+    const auto waiting = std::exchange(m_waiting, {});
+    for (const auto &cb : waiting)
+        if (cb)
+            cb(ok);
 }
 
 void NotifyServer::release() {
     if (!m_registered)
         return;
-    m_bus.unregisterService(kName);
+    // ReleaseName without waiting for the answer (QDBusConnection::unregisterService would block)
+    m_bus.asyncCall(QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+                                                   QStringLiteral("org.freedesktop.DBus"), QStringLiteral("ReleaseName"))
+                    << kName);
     m_bus.unregisterObject(kPath);
     m_registered = false;
 }
@@ -160,9 +190,11 @@ void NotifyServer::CloseNotification(uint id) {
     close(id, 3);
 }
 
-void NotifyServer::invoke(quint32 id, const QString &key) {
+void NotifyServer::invoke(quint32 id, const QString &key, const QString &token) {
     if (!m_open.contains(id))
         return;
+    if (!token.isEmpty())
+        emit ActivationToken(id, token); // the spec sends it first, so the app has it when ActionInvoked arrives
     emit ActionInvoked(id, key);
     if (!m_resident.contains(id))
         close(id, 2);
