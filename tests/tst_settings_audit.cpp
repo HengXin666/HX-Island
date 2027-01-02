@@ -73,9 +73,9 @@ void addRows() {
     QTest::newRow("32 providers.osd.bluetooth") << QStringLiteral("providers.osd.bluetooth") << j("[true]") << j("[false]") << QStringLiteral("provider:osd");
     QTest::newRow("33 providers.osd.power") << QStringLiteral("providers.osd.power") << j("[true]") << j("[false]") << QStringLiteral("provider:osd");
     QTest::newRow("34 music.ambient.enabled") << QStringLiteral("music.ambient.enabled") << j("[true]") << j("[false]") << QStringLiteral("prefs");
-    QTest::newRow("35 music.ambient.placement") << QStringLiteral("music.ambient.placement") << j("[\"island\"]") << j("[\"edges\"]") << QStringLiteral("prefs");
-    QTest::newRow("36 music.ambient.style") << QStringLiteral("music.ambient.style") << j("[\"ring\"]") << j("[\"ripple\"]") << QStringLiteral("prefs");
-    QTest::newRow("37 music.ambient.intensity") << QStringLiteral("music.ambient.intensity") << j("[0.7]") << j("[0.3]") << QStringLiteral("prefs");
+    QTest::newRow("35 music.ambient.placement") << QStringLiteral("music.ambient.placement") << j("[\"island\"]") << j("[\"full\"]") << QStringLiteral("prefs");
+    QTest::newRow("36 music.ambient.style") << QStringLiteral("music.ambient.style") << j("[\"hxring\"]") << j("[\"hxwaves\"]") << QStringLiteral("prefs");
+    QTest::newRow("37 music.ambient.intensity") << QStringLiteral("music.ambient.intensity") << j("[0.7]") << j("[1.8]") << QStringLiteral("prefs");
     QTest::newRow("38 music.ambient.color") << QStringLiteral("music.ambient.color") << j("[\"art\"]") << j("[\"custom\"]") << QStringLiteral("prefs");
     QTest::newRow("39 music.ambient.custom_color") << QStringLiteral("music.ambient.custom_color") << j("[\"#8b6cff\"]") << j("[\"#3ad0ff\"]") << QStringLiteral("prefs");
     QTest::newRow("40 providers.agenda.focus_work_min") << QStringLiteral("providers.agenda.focus_work_min") << j("[25]") << j("[50]") << QStringLiteral("provider:agenda");
@@ -105,6 +105,8 @@ void addRows() {
     QTest::newRow("64 providers.weather.cities") << QStringLiteral("providers.weather.cities") << QJsonValue(QJsonValue::Undefined) << j("[[{\"name\": \"\\u676d\\u5dde\", \"lat\": 30.29, \"lon\": 120.16}]]") << QStringLiteral("provider:weather");
     QTest::newRow("65 messenger.rail") << QStringLiteral("messenger.rail") << j("[true]") << j("[false]") << QStringLiteral("prefs");
     QTest::newRow("66 messenger.edge_light") << QStringLiteral("messenger.edge_light") << j("[true]") << j("[false]") << QStringLiteral("prefs");
+    QTest::newRow("70 music.ambient.sensitivity") << QStringLiteral("music.ambient.sensitivity") << j("[1]") << j("[1.6]") << QStringLiteral("prefs");
+    QTest::newRow("71 music.ambient.placement lower") << QStringLiteral("music.ambient.placement") << j("[\"edges\"]") << j("[\"lower\"]") << QStringLiteral("prefs");
 }
 
 void seed(const QString &path) {

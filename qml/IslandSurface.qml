@@ -398,8 +398,9 @@ Item {
     }
     readonly property bool ambientOn: pref("music.ambient.enabled", true)
     readonly property string ambientPlace: pref("music.ambient.placement", "island")
-    readonly property string ambientStyle: pref("music.ambient.style", "ring")
-    readonly property real ambientIntensity: pref("music.ambient.intensity", 0.7)
+    readonly property string ambientStyle: pref("music.ambient.style", "hxring")
+    readonly property real ambientIntensity: pref("music.ambient.intensity", 0.7)     // 0.1 .. 2
+    readonly property real ambientSensitivity: pref("music.ambient.sensitivity", 1)   // 0.5 .. 2
     readonly property string ambientScreen: Screen.name // the edge strips go on this island's screen
     readonly property size ambientScreenSize: Qt.size(Screen.width, Screen.height)
     readonly property var ambientColors: {
@@ -416,8 +417,12 @@ Item {
         on: root.ambientOn && root.ambientPlace === "island" && root.ambientStyle !== "glow"
         card: on ? root.glowCard : null
         audio: root.audio
-        style: root.ambientStyle
+        // around the island there is no room for HX-UI-Qt's circle: its styles become their outline counterparts,
+        // still on HX-UI-Qt's analyzer (audio.analyzer)
+        style: ({ hxring: "ring", hxbars: "bars", hxcenter: "bars", hxmirror: "bars", hxbeat: "ripple", hxwaves: "ribbon",
+                  hxscope: "halo" })[root.ambientStyle] || root.ambientStyle
         intensity: root.ambientIntensity
+        sensitivity: root.ambientSensitivity
         colors: root.ambientColors
         track: "island"
         islandBox: Qt.rect(shell.x, shell.y, shell.width, shell.height)
@@ -427,7 +432,7 @@ Item {
     }
     // loaded only when wanted: its strips are layer-shell windows (HxIsland.Ambient, registered by the app)
     Loader {
-        active: root.ambientOn && (root.ambientPlace === "edges" || root.ambientPlace === "bottom")
+        active: root.ambientOn && ["edges", "bottom", "lower", "full"].indexOf(root.ambientPlace) >= 0
         source: "AmbientEdges.qml"
         onLoaded: item.host = root
     }

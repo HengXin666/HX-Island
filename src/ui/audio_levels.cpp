@@ -16,6 +16,8 @@
 #include "ui/audio_route.h"
 #include "ui/spectrum.h"
 
+#include "audio/audioanalyzer.h" // HX-UI-Qt
+
 #ifdef HAS_PIPEWIRE
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
@@ -91,6 +93,9 @@ struct AudioLevels::Stream {
             Spectrum::Frame last;
             bool have = false;
             bool beat = false; // a beat in any of them still counts
+            // HX-UI-Qt's analyzer gets every sample too (lock-free ring; this thread is its one producer)
+            if (hxui::AudioAnalyzer *an = s->owner->m_analyzer)
+                an->feedPcm(samples, int(size / sizeof(float)), 1, kRate);
             s->spectrum.push(samples, size / sizeof(float), [&](const Spectrum::Frame &f) {
                 last = f;
                 have = true;
@@ -300,12 +305,20 @@ struct AudioLevels::Stream {
 
 AudioLevels::AudioLevels(QObject *parent)
     : QObject(parent), m_bands(Spectrum::kBands, 0.0), m_glow(4 * kGlowLayers, 0.0), m_fine(kFineBands, 0.0) {
+    m_analyzer = new hxui::AudioAnalyzer(this);
+    m_analyzer->setActive(false);
     m_stopTimer.setSingleShot(true);
     m_stopTimer.setInterval(kStopDelayMs);
     connect(&m_stopTimer, &QTimer::timeout, this, &AudioLevels::stop);
 }
 
-AudioLevels::~AudioLevels() = default;
+AudioLevels::~AudioLevels() {
+    m_stream.reset(); // the PipeWire thread feeds m_analyzer: stop it first
+}
+
+QObject *AudioLevels::analyzer() const {
+    return m_analyzer;
+}
 
 bool AudioLevels::deliverFine(const QList<qreal> &fine, qreal pulse, bool hit) {
     if (!m_stream)
@@ -388,6 +401,8 @@ void AudioLevels::start() {
 #endif
         return;
     }
+    m_analyzer->clear();
+    m_analyzer->setActive(true);
     m_stream = std::move(s);
     emit capturingChanged();
     m_startedAt = m_lastLog = QDateTime::currentMSecsSinceEpoch();
@@ -400,6 +415,7 @@ void AudioLevels::stop() {
         return;
     const int buffers = m_stream->buffers.load();
     m_stream.reset();
+    m_analyzer->setActive(false);
     emit capturingChanged();
     m_fine = QList<qreal>(kFineBands, 0.0);
     m_pulse = 0;
