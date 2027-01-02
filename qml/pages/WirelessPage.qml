@@ -14,6 +14,8 @@
 import QtQuick
 import QtQuick.Shapes
 
+// "dzwheel.js", not "../": pages/ is flattened into the IslandUi module (CMakeLists QT_RESOURCE_ALIAS), so "../"
+// pointed outside it in the AppImage (a black 无线设备 page, #174); qml/pages/dzwheel.js links ../dzwheel.js for the source tree
 import "dzwheel.js" as W
 
 Item {
