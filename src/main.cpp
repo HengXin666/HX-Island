@@ -49,7 +49,6 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
-#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -338,18 +337,10 @@ int main(int argc, char *argv[]) {
                       {QStringLiteral("audio"), QVariant::fromValue<QObject *>(audio)},
                       {QStringLiteral("tray"), QVariant::fromValue(tray)},
                       {QStringLiteral("settings"), settingsOf(cfg)}};
-    // 消息 (WeChat / QQ): until the `messengers` provider lands, HX_ISLAND_FAKE_MESSENGERS=1 serves the contract's
-    // fixture from QML (qml/MessengersStub.qml) so the resident bar's red dots, the account rail and the edge light run
-    if (qEnvironmentVariableIntValue("HX_ISLAND_FAKE_MESSENGERS") > 0) {
-        QQmlComponent stub(&engine);
-        stub.loadFromModule("IslandUi", "MessengersStub");
-        if (QObject *m = stub.create()) {
-            m->setParent(&engine);
-            props.insert(QStringLiteral("messengers"), QVariant::fromValue(m));
-        } else {
-            qWarning("[messengers] stub: %s", qPrintable(stub.errorString()));
-        }
-    }
+    // 消息 (WeChat / QQ): the island reads the `messengers` provider (the fixture with --fixtures /
+    // HX_ISLAND_FAKE_MESSENGERS=1) as its own property; without islandcore it stays null and the 消息 UI hides
+    if (messengers)
+        props.insert(QStringLiteral("messengers"), QVariant::fromValue(messengers));
 
     if (opt.shooting()) {
         audio->showStill(0.55, 0.5, {0.75f, 0.45f, 0.35f}); // screenshots have no output to listen to: a mid-loud song

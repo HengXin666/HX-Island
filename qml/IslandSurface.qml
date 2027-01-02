@@ -372,9 +372,15 @@ Item {
     // default "ring" (圆环频谱) and the other styles are AmbientLight around the outline, or AmbientEdges on the
     // screen's edges / bottom
     property QtObject prefs: null
-    // 消息 (WeChat / QQ, r4 MSG-CONTRACT): the `messengers` provider (instances, arrived, activate), null without it
+    // 消息 (WeChat / QQ): the `messengers` provider (src/providers/messengers_provider.h, docs/messengers.md), null in an
+    // ISLAND_FAKE_HUB build. Logos are 岛仔's bundled assets (MessengerIcon), never instance.icon (image://appicon)
     property QtObject messengers: null
     readonly property var msgInstances: messengers && messengers.instances ? messengers.instances : []
+    // raise exactly that instance's window (the provider refuses with two or more accounts and no tray icon)
+    function activateMessenger(id) {
+        if (messengers)
+            messengers.activate(id)
+    }
     readonly property bool msgRailOn: pref("messenger.rail", true)        // 消息与提示 › 展开后显示账号栏
     readonly property bool msgLightOn: pref("messenger.edge_light", true) // 消息与提示 › 来消息时岛边亮起
     // the collapsed unread logos join the resident bar's body on its right (daozai bar_parts: body = panel ∪ badge)
@@ -544,7 +550,7 @@ Item {
         instances: root.msgInstances
         pageH: pageHS.pos + (root.capsule ? gap : 0)
         appear: root.msgAppear
-        onActivate: id => root.messengers.activate(id)
+        onActivate: id => root.activateMessenger(id)
     }
     // the shape's size on 岛仔's springs (daozai src/app.rs:1351-1354, 5419-5530): w/h open on OPEN_W/OPEN_H (x rate^2),
     // swell on SWELL_K while the pointer dwells, close on the critically damped CLOSE; page_height / page_width spring
@@ -668,7 +674,7 @@ Item {
             scale: stackScale
             opacity: stackScale
             transformOrigin: Item.TopLeft
-            onActivate: id => root.messengers.activate(id)
+            onActivate: id => root.activateMessenger(id)
             onReveal: root.expandTo("")
         }
         Row { // hint: what this is, when nothing is live

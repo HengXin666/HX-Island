@@ -12,7 +12,7 @@ Rectangle {
     property QtObject tray: null
     property QtObject audio: null   // a still frame of a song (AudioLevels.showStill), so the light is in the shots
     property QtObject palette: null
-    property QtObject messengers: null // HX_ISLAND_FAKE_MESSENGERS=1 / the provider; the 消息 shots use their own stub
+    property QtObject messengers: null // the provider; with --fixtures it serves tests/fixtures/messengers.json (fake)
     property var settings: ({})
     property int panel: 50
     property int gap: 6
@@ -59,7 +59,6 @@ Rectangle {
         property bool leaving: false
         function act(id) {}
     }
-    MessengersStub { id: shotMessengers }
     IslandSurface {
         id: island
         messengers: stage.messengers
@@ -229,8 +228,7 @@ Rectangle {
         island.forcedPage = shot.page || ""
         island.hintTime = shot.state === "hint" ? "00:32" : ""
         if (shot.msg)
-            shotMessengers.instances = shotMessengers.instances.map(i => Object.assign({}, i, { unread: shot.msg.indexOf(i.id) >= 0 }))
-        island.messengers = shot.msg ? shotMessengers : stage.messengers
+            setUnread(shot.msg)
         if (shot.msgLight !== undefined)
             Qt.callLater(() => {
                 const light = findByName(island, "messageLight")
@@ -252,6 +250,20 @@ Rectangle {
             if (banner)
                 banner.full = !!shot.bannerFull
         })
+    }
+    // the 消息 shots' unread accounts ("wechat:1" = WeChat ①) on the fixture provider: simulateArrival / activate
+    // (the forced still state never plays the light from arrived)
+    function setUnread(keys) {
+        const m = stage.messengers
+        if (!m || !m.fake)
+            return
+        for (const i of m.instances) {
+            const want = keys.indexOf(i.app + ":" + i.index) >= 0
+            if (want && !i.unread)
+                m.simulateArrival(i.id)
+            else if (!want && i.unread)
+                m.activate(i.id)
+        }
     }
     // the tray icon under a pointer (its disc, the line under the grid, its tooltip after the delay)
     function hoverTray(key) {
