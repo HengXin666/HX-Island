@@ -95,7 +95,7 @@ private slots:
         QCOMPARE(safeRichText("见 https://github.com/HengXin666。"),
                  QString("见 <a href=\"https://github.com/HengXin666\">https://github.com/HengXin666</a>。"));
         QCOMPARE(safeRichText("<span style=\"color:red\">&lt;b&gt;</span>"), QString("&lt;b&gt;"));
-        QCOMPARE(safeRichText("验证码 482910", "482910"), QString("验证码 4****0"));
+        QCOMPARE(safeRichText("验证码 482910", "482910"), QString("验证码 ••••••"));
     }
     void bannerTimeouts() {
         QCOMPARE(island::bannerTimeout(5000, 1, 6000, 10), 5000); // the app's own
@@ -152,9 +152,10 @@ private slots:
     }
 
     void masks() {
-        QCOMPARE(island::maskOtp("482910"), QString("4****0"));
-        QCOMPARE(island::maskOtp("7741"), QString("7**1"));
-        QCOMPARE(island::maskIn("验证码 482910，勿泄露", "482910"), QString("验证码 4****0，勿泄露"));
+        // 岛仔 mail_privacy.rs: six bullets whatever the code, so not even its length or first digit shows
+        QCOMPARE(island::maskOtp("482910"), QString("••••••"));
+        QCOMPARE(island::maskOtp("7741"), QString("••••••"));
+        QCOMPARE(island::maskIn("验证码 482910，勿泄露", "482910"), QString("验证码 ••••••，勿泄露"));
         QCOMPARE(island::plainText("<a href=\"x\">Hi</a>&amp;\n  there"), QString("Hi & there"));
     }
 
@@ -238,8 +239,26 @@ private slots:
         QVERIFY(!card->detail.value("bodyHidden").toBool());
     }
 
+    // #z3: 显示通知正文 off (the default) — the banner tells that something came, never what (岛仔 notification_preview)
+    void bannerRespectsShowBody() {
+        island::Banner b;
+        b.notice = notice(9, "wechat", 10, "妈妈");
+        b.notice.body = QStringLiteral("晚上回家吃饭吗");
+        b.rich = QStringLiteral("晚上回家<b>吃饭</b>吗");
+        const auto hidden = island::bannerCard(b, 0, false);
+        QCOMPARE(hidden.subtitle, QString("妈妈"));
+        QCOMPARE(hidden.value, island::bodyHiddenText());
+        QVERIFY(hidden.detail.value("rich").toString().isEmpty());
+        QVERIFY(hidden.detail.value("bodyHidden").toBool());
+        QVERIFY(!hidden.value.contains("吃饭"));
+        const auto shown = island::bannerCard(b, 2, true);
+        QCOMPARE(shown.value, QString("晚上回家吃饭吗"));
+        QCOMPARE(shown.detail.value("rich").toString(), QString("晚上回家<b>吃饭</b>吗"));
+        QVERIFY(!shown.detail.value("bodyHidden").toBool());
+        QCOMPARE(shown.detail.value("queued").toInt(), 2);
+    }
     void otpCardShape() {
-        const Notice from = notice(3, "wechat", 10, "验证码 4****0");
+        const Notice from = notice(3, "wechat", 10, "验证码 ••••••");
         auto c = island::otpCard({"482910"}, from, false);
         QCOMPARE(c.id, QString("notify/otp"));
         QCOMPARE(c.kind, QString("otp"));

@@ -206,7 +206,7 @@ private slots:
         QCOMPARE(otp.urgency, 2);
         // previews never show the code, even with bodies on
         const auto rows = card(p, "notify/inbox")->items[0].toMap().value("rows").toList();
-        QCOMPARE(rows[0].toMap().value("body").toString(), QString("验证码：4****0，5分钟内有效"));
+        QCOMPARE(rows[0].toMap().value("body").toString(), QString("验证码：••••••，5分钟内有效"));
         p.activate("notify/otp", "copy"); // no GUI here: through Klipper, which is absent on this bus
         QVERIFY(card(p, "notify/otp")->active);
         QTRY_VERIFY_WITH_TIMEOUT(!card(p, "notify/otp").has_value(), 2000); // hid itself
@@ -214,7 +214,7 @@ private slots:
 
     // every notification drops down in full: markup made safe, the picture, the app's actions going back to it
     void bannerCarriesEverything() {
-        NotifyProvider p(conn("island4"), m_address, {.showBody = false, .otpHideMs = 60000, .ignore = {}});
+        NotifyProvider p(conn("island4"), m_address, {.showBody = true, .otpHideMs = 60000, .ignore = {}});
         QTRY_VERIFY(p.monitoring());
         QDBusConnection mail = conn("mail4");
         QDBusArgument img;
@@ -238,7 +238,7 @@ private slots:
         QCOMPARE(b.actions.size(), 2);
         QCOMPARE(b.actions[0].id, QString("act:reply"));
         QCOMPARE(b.actions[0].label, QString("回复"));
-        // the history keeps it even though the banner shows the body (show_body only governs the list)
+        // the history keeps it too
         QCOMPARE(card(p, "notify/inbox")->value, QString("1"));
 
         // 回复: through the server (Plasma's InvokeAction), which tells the app; the banner leaves
@@ -250,6 +250,22 @@ private slots:
         p.activate("notify/banner", "act:nonsense"); // nothing to act on
     }
 
+    // #z3: by default the banner hides the body; a code is masked even with 验证码高亮 off (then there is no 复制 card)
+    void bannerPrivacyByDefault() {
+        NotifyProvider p(conn("island8"), m_address, {.showBody = false, .otpHideMs = 60000, .otp = false, .ignore = {}});
+        QTRY_VERIFY(p.monitoring());
+        QDBusConnection app = conn("app8");
+        notify(app, "微信", "【腾讯云】验证码 482910", "验证码：482910，5分钟内有效。妈妈：晚上回家吃饭吗");
+        QTRY_VERIFY(card(p, "notify/banner").has_value());
+        const auto b = *card(p, "notify/banner");
+        QVERIFY(!card(p, "notify/otp").has_value());
+        QCOMPARE(b.subtitle, QString("【腾讯云】验证码 ••••••"));
+        QCOMPARE(b.value, island::bodyHiddenText());
+        QVERIFY(b.detail.value("rich").toString().isEmpty());
+        QVERIFY(b.detail.value("bodyHidden").toBool());
+        const auto rows = card(p, "notify/inbox")->items[0].toMap().value("rows").toList();
+        QVERIFY(!rows[0].toMap().value("summary").toString().contains("482910"));
+    }
     void bannerExpiresDismissesAndRespectsDnd() {
         NotifyProvider p(conn("island5"), m_address, {.showBody = false, .otpHideMs = 60000, .ignore = {}, .dnd = true});
         QTRY_VERIFY(p.monitoring());

@@ -21,7 +21,7 @@
 namespace island {
 
 struct NotifySettings {
-    bool showBody = false;    // providers.notify.show_body: the inbox lists bodies, not only summaries
+    bool showBody = false;    // providers.notify.show_body: the banner and the inbox show bodies, not only summaries
     int otpHideMs = 60'000;   // providers.notify.otp_hide_s (settings 邮箱 › 验证码隐藏, 10–600 s)
     bool otp = true;          // providers.notify.otp (邮箱 › 验证码高亮): a code in a notification gets the big 复制 card
     QStringList ignore;       // providers.notify.ignore: app keys or names never counted

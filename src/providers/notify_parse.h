@@ -22,8 +22,10 @@ struct Otp {
 // 40 characters from a keyword (验证码 校验码 动态码 确认码 code OTP passcode PIN ...); the closest one wins, a pure
 // number before a mixed one. Prices, years in dates, times and phone numbers are not codes. Markup is ignored
 std::optional<Otp> findOtp(const QString &summary, const QString &body);
-// "482910" -> "4****0": what previews show instead of the code
+// "482910" -> "••••••" (daozai mail_privacy.rs): what previews show instead of the code, whatever its length
 QString maskOtp(const QString &code);
+// what the banner shows instead of the body while providers.notify.show_body is off
+QString bodyHiddenText();
 // the text with every occurrence of the code masked
 QString maskIn(const QString &text, const QString &code);
 // notification body markup (<b>, <a href>, &amp;) as plain text, whitespace runs collapsed
@@ -98,8 +100,9 @@ struct Banner {
 int bannerTimeout(int expireTimeout, int urgency, int lingerMs, qsizetype textLength);
 // notify/banner (kind banner): title the app, subtitle the summary, value the plain body, icon the app's, urgency
 // 1 (critical is detail.critical, never the reminder surface); actions "act:<key>" with their labels; detail {id, rich, image, timeoutMs, critical,
-// hasDefault, queued, at}
-Card bannerCard(const Banner &b, int queued);
+// hasDefault, queued, at, bodyHidden}. showBody false (providers.notify.show_body, default): value is bodyHiddenText(),
+// rich empty, bodyHidden true. Codes are already masked in the notice (maskIn)
+Card bannerCard(const Banner &b, int queued, bool showBody);
 
 // The inbox card (notify/inbox, kind notify): the newest app's icon and name, the total unread as value, and per
 // app {app, name, icon, unread, rows: [{id, summary, body, rich, at}]} in items (rows newest first, at most `rows`;

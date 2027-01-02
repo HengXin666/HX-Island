@@ -26,7 +26,7 @@ Page {
         }
         SettingRow {
             visible: pg.source
-            title: "显示通知正文"; text: "屏幕共享时建议关闭"
+            title: "显示通知正文"; text: "横幅和通知页显示正文；关闭时只显示标题，验证码始终打码"
             ToggleSwitch { checked: pg.s.val("providers.notify.show_body", false); onToggled: pg.s.put("providers.notify.show_body", checked) }
         }
     }

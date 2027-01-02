@@ -250,10 +250,12 @@ std::optional<NotifyProvider::Pending> NotifyProvider::prepare(const NotifyCall 
     // an OSD-like message (volume, a finished copy): a banner at most, not something to read later
     p.transient = call.hints.value(QStringLiteral("transient")).toBool();
     p.replaces = call.replacesId;
-    // 验证码高亮 off: a code is an ordinary notification (no 复制 card, the text is not masked)
+    // a code is masked everywhere the notification is shown (banner, list), as 岛仔 does; 验证码高亮 off only means
+    // no 复制 card (the code is then an ordinary, masked notification)
+    const auto found = findOtp(call.summary, call.body);
     if (m_settings.otp)
-        p.otp = findOtp(call.summary, call.body);
-    const QString code = p.otp ? p.otp->code : QString();
+        p.otp = found;
+    const QString code = found ? found->code : QString();
     p.notice.summary = maskIn(plainText(call.summary), code);
     p.notice.body = maskIn(plainText(call.body), code);
     p.notice.rich = safeRichText(call.body, code);
@@ -428,10 +430,10 @@ void NotifyProvider::onServerProps(const QString &iface, const QVariantMap &chan
 QList<Card> NotifyProvider::cards() const {
     QList<Card> out;
     if (m_banner)
-        out.append(bannerCard(*m_banner, int(m_queue.size())));
+        out.append(bannerCard(*m_banner, int(m_queue.size()), m_settings.showBody));
     if (m_otp)
         out.append(*m_otp);
-    if (auto inbox = inboxCard(m_book, m_settings.showBody))
+    if (auto inbox = inboxCard(m_book, m_settings.showBody, 20)) // the 通知 page scrolls
         out.append(*inbox);
     return out;
 }
