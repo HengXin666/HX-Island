@@ -197,11 +197,14 @@ QStringList pageOrder(const QStringList &order) {
     return keys;
 }
 
+// every page that is on shows, with or without content (#174, UX audit P0): 待办 with no todo yet is where the first
+// one is added, 天气 with no city is where the city is set. Content only decides between a page's own view and its
+// empty state (hasContent); a page turned off in 页面管理 never shows
 QStringList visiblePages(const QVariantList &cards, const QVariantMap &enabled, const QStringList &order) {
-    const QSet<QString> content = contentPages(cards);
+    Q_UNUSED(cards)
     QStringList out;
     for (const QString &k : pageOrder(order))
-        if (pageEnabled(k, enabled) && content.contains(k))
+        if (pageEnabled(k, enabled))
             out << k;
     return out;
 }

@@ -249,15 +249,15 @@ mouse | gamepad | speaker | phone | watch | other. `providers.wireless.state_fil
 
 ## Pages with nothing to show
 
-The island shows a 岛仔 page only when it is on (config.json `pages.enabled`, settings 页面管理) **and** has content:
-data of the user's own. `PageRegistry` (src/ui/page_registry.h, a QML context property) computes this live from the
-hub's rows; `PageRegistry.visiblePages` (page keys in page order) is the one list the pager, the page dots and the
-expanded ring read. A page that loses its content while the island is open leaves the ring and the island moves to
-the nearest page still there in the page order (the later one on a tie; PageFocus and ExpandedView). Settings 页面管理
-shows a page that is on but has no content greyed, 「暂无数据，有数据时自动显示」. The collapsed resident bar already
-draws only items with data (no battery, no weather pill, no quota account, no device: the item is not drawn).
+Every 岛仔 page that is on (config.json `pages.enabled`, settings 页面管理) shows, whether or not it has content
+(#174): a page with nothing of the user's own yet draws its 岛仔 empty state and the next step — 待办 「添加待办」,
+天气 「设置城市」, 日程 「连接日历」 and so on — so the first todo can be added on the page itself. A page that is off
+never shows. `PageRegistry` (src/ui/page_registry.h, a QML context property) keeps `visiblePages` (the pages that are on,
+in page order: the one list the pager, the page dots and the expanded ring read) and `contentPages` / `hasContent(key)`,
+computed live from the hub's rows, which say which of them have content. The collapsed resident bar still draws only
+items with data (no battery, no weather pill, no quota account, no device: the item is not drawn).
 
-| page | has content when |
+| page | has content (its own view, not the empty state) when |
 |---|---|
 | 音乐 music | a media / video card: an MPRIS player is there |
 | 专注 focus | the agenda provider's today card (it carries the timer and 专注 N 分钟), or a running focus card |
@@ -268,7 +268,7 @@ draws only items with data (no battery, no weather pill, no quota account, no de
 | AI 额度 quota | a quota card with at least one account |
 | 日程 calendar | at least one calendar event today in the agenda card (ICS / CalDAV source) |
 | 天气 weather | a weather card with a reading (a city set and data fetched; not the 未设置城市 card) |
-| 时光岛 time-island | a timeisland card (no provider yet: hidden) |
+| 时光岛 time-island | a timeisland card (no provider yet: its empty state) |
 | 系统性能 performance | a stat card (HX-Top and the other stat providers); off by default |
 | 无线设备 wireless | a wireless / bluetooth card with at least one device |
 | HX 应用 hx-apps | at least one of the owner's HX apps runs: a card from pxy, webx (not its reminders), hako, top, `dbus:hxidm`, `dbus:tokei` |

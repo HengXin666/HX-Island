@@ -150,11 +150,14 @@ Item {
         x: root.dx(271) - width / 2; y: root.dy(76) - height / 2
         text: "今天没有日程"; color: root.gray; font.pixelSize: root.fs(11)
     }
-    Rectangle { // ＋ 添加日程 (calendar_ui.rs:518)
+    Rectangle { // ＋ 添加日程 (calendar_ui.rs:518): the next step on Linux is a calendar source (ICS / CalDAV), #174
+        objectName: "agendaConnect"
         visible: root.all.length === 0
         x: root.dx(222); y: root.dy(94); width: root.u * 54; height: root.u * 18; radius: root.u * 8
         color: root.btnBg
-        Text { anchors.centerIn: parent; text: "＋ 添加日程"; color: "#ffffff"; font.pixelSize: root.fs(9) }
+        Text { anchors.centerIn: parent; text: "＋ 连接日历"; color: "#ffffff"; font.pixelSize: root.fs(9) }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: if (root.hub) root.hub.activate("agenda/today", "settings:calendar") }
     }
 
     Item { // featured: y 52..120 (calendar_ui.rs:539)
