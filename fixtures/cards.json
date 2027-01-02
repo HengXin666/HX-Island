@@ -1,6 +1,17 @@
 {
   "cards": [
     {
+      "id": "battery",
+      "provider": "osd",
+      "kind": "battery",
+      "title": "电量",
+      "value": "76%",
+      "progress": 0.76,
+      "detail": {
+        "charging": false
+      }
+    },
+    {
       "id": "mpris/hxloli_studio",
       "provider": "mpris",
       "kind": "media",
@@ -2255,6 +2266,14 @@
       "cards": [
         "webx/services",
         "hako/last"
+      ]
+    },
+    {
+      "name": "idle-battery",
+      "cards": [
+        "webx/services",
+        "hako/last",
+        "battery"
       ]
     },
     {

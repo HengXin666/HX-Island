@@ -293,8 +293,8 @@ function daozaiIndex(c) {
     if (!c)
         return 99
     const t = template(c)
-    if (t === "osd" || c.kind === "banner") // a notification banner belongs to no page (page_registry.cpp pageOfCard)
-        return 99
+    if (t === "osd" || c.kind === "banner" || c.kind === "battery") // a notification banner belongs to no page, nor does
+        return 99                                                    // the battery (resident bar only; page_registry.cpp pageOfCard)
     // an HX app's cards feed the HX 应用 page (HX-IDM's progress card is a download, not a 专注 timer); HX-Top keeps
     // its 系统性能 overview and shows on HX 应用 as well (page_registry.cpp pageOfCard / contributions)
     const app = hxAppOf(c)

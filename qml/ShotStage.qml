@@ -211,12 +211,40 @@ Rectangle {
         { scene: "meeting-long", state: "focus", h: 360, name: "meeting-long", interrupt: true }
     ]
 
+    // the settings parity shots (docs/settings-audit.md › 岛上对照): each settings row that changes what the island
+    // shows, rendered with the default (a) and with that one value changed (b) through IslandSurface.overrides.
+    // Rows whose effect is behaviour (timing, a process, a provider's data) are checked by tst_settings_audit instead
+    readonly property var parity: [
+        { row: "01", name: "clock-12h", scene: "idle", state: "idle", h: 130, set: { "general.clock_12h": true } },
+        { row: "02", name: "period", scene: "idle", state: "idle", h: 130, set: { "general.period": "detail" } },
+        { row: "03", name: "seconds", scene: "idle", state: "idle", h: 130, set: { "general.show_seconds": true } },
+        { row: "04", name: "date", scene: "idle", state: "idle", h: 130, set: { "general.resident_date": "solar" } },
+        { row: "09", name: "shape", scene: "idle", state: "idle", h: 130, set: { "appearance.shape": "capsule" } },
+        { row: "11", name: "page-off", scene: "media", state: "expanded", h: 330, set: { "pages.enabled": { "music": false } } },
+        { row: "12", name: "page-order", scene: "weather", state: "expanded", page: "weather/now", h: 380, set: { "pages.order": ["weather", "music"] } },
+        { row: "14", name: "show-clock", scene: "idle", state: "idle", h: 130, set: { "general.show_clock": false } },
+        { row: "15", name: "show-battery", scene: "idle-battery", state: "idle", h: 130, set: { "general.show_battery": false } },
+        { row: "16", name: "show-weather", scene: "weather", state: "idle", h: 130, set: { "general.show_weather": false } },
+        { row: "17", name: "show-quota", scene: "quota", state: "idle", h: 130, set: { "general.show_quota": false } },
+        { row: "20", name: "resident-order", scene: "weather", state: "idle", h: 130, set: { "general.resident_order": ["weather", "clock", "battery"] } },
+        { row: "24", name: "banner", scene: "banner-short", state: "banner", h: 160, set: { "notify.enabled": false } },
+        { row: "65", name: "msg-rail", scene: "media", state: "expanded", h: 330, msg: ["wechat:1", "qq:1"], set: { "messenger.rail": false } },
+        { row: "67", name: "opacity", scene: "media", state: "expanded", h: 330, light: true, set: { "appearance.opacity": 60 } },
+        { row: "67", name: "opacity-idle", scene: "idle", state: "idle", h: 130, light: true, set: { "appearance.opacity": 60 } },
+        { row: "69", name: "page-arrows", scene: "media", state: "expanded", h: 330, set: { "general.page_arrows": false } }
+    ]
     function shotList() {
-        return shots.map((s, i) => Object.assign({}, s, { theme: "dark",
+        const list = shots.map((s, i) => Object.assign({}, s, { theme: "dark",
             file: String(i + 1).padStart(2, "0") + "-" + s.name, wait: s.hover ? 900 : s.bannerFull ? 700 : s.menu || s.chain || s.select || s.clipOpen ? 500 : 350 }))
+        for (const p of parity)
+            for (const side of ["a", "b"])
+                list.push(Object.assign({}, p, { theme: "dark", wait: 450, overrides: side === "b" ? p.set : ({}),
+                                                 file: "P" + p.row + side + "-" + p.name }))
+        return list
     }
     function prepareShot(shot) {
         Theme.mode = shot.theme
+        island.overrides = shot.overrides || ({})
         lightDesk = !!shot.light
         if (hub.setScene)
             hub.setScene(shot.scene)
@@ -312,6 +340,7 @@ Rectangle {
             Qt.callLater(() => island.trayMenu.activate(3)) // the 状态 submenu of the fixture menu
     }
     function finishShot(shot) {
+        island.overrides = ({})
         island.closeTrayMenu()
         const light = findByName(island, "messageLight")
         if (light) { light.still = false; light.stop() }

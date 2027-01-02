@@ -38,8 +38,11 @@ Item {
     // clips) are one page led by its primary card; 系统性能/工作台 stay off (daozai src/model.rs:575)
     function slotFor(id) { return Island.slotOf(id, cardById[id] || null) }
     // the page ring (island.js pageRing): the one list the pager, the arrows, the wheel and the dots walk
-    readonly property var pagesOrder: hub && hub.pagesOrder ? hub.pagesOrder : null
-    readonly property var ring: Island.pageRing(pageIds, cardById, hub && hub.pagesEnabled ? hub.pagesEnabled : null,
+    // IslandSurface passes its own (the hub's, or a shot's override); standalone the hub's
+    property var pagesOrder: hub && hub.pagesOrder ? hub.pagesOrder : null
+    property var pagesEnabled: hub && hub.pagesEnabled ? hub.pagesEnabled : null
+    property bool showArrows: true // 页面管理 › 翻页箭头 (general.page_arrows; 岛仔 hide_page_arrows)
+    readonly property var ring: Island.pageRing(pageIds, cardById, pagesEnabled,
                                                 pagesOrder, visiblePages)
     // pageId may be a secondary card of a page (the code card of 邮箱): it shows that page; a page gone: the nearest
     readonly property int index: Island.ringIndex(ring, pageId, cardById, pagesOrder)
@@ -280,7 +283,7 @@ Item {
         TapHandler { onTapped: root.pageRequested(root.playingId) }
     }
     Repeater { // ‹ › at (21, 68) / (PW-21, 68), r 9, ARROW_BG → hover rgb(78,78,82) (daozai src/paint.rs:579, app.rs:6187)
-        model: root.multi ? [-1, 1] : []
+        model: root.multi && root.showArrows ? [-1, 1] : []
         Rectangle {
             required property int modelData
             z: 3

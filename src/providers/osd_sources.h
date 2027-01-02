@@ -130,6 +130,11 @@ public:
     void takeDaemon(const QVariantMap &props);
     void takeDisplay(const QVariantMap &props);
 
+signals:
+    // the display device's charge for the resident bar's 电脑电量 (general.show_battery): percent 0-100, or -1 when
+    // there is no battery (a desktop); charging while on mains. Emitted when either changes
+    void level(int percent, bool charging);
+
 private slots:
     void onDaemon(const QString &iface, const QVariantMap &changed, const QStringList &invalidated);
     void onDisplay(const QString &iface, const QVariantMap &changed, const QStringList &invalidated);
@@ -139,6 +144,9 @@ private:
     int m_onBattery = -1;
     int m_percent = -1;
     int m_warning = -1;
+    int m_levelSent = -2;
+    bool m_chargingSent = false;
+    void sendLevel();
 };
 
 class BluezWatch : public OsdSource {

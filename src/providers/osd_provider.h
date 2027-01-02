@@ -32,6 +32,10 @@ public:
     // the focused window changed (KWin script SetFrontApps): fcitx reports each window's own input method as focus
     // moves, which is not the user switching it, so an input method change this close to a focus change is dropped
     void focusMoved();
+    // the laptop's battery (UPower DisplayDevice) as a standing card `battery` (provider osd, kind battery, progress
+    // 0-1, detail.charging) for the resident bar's 电脑电量 (general.show_battery); -1: no battery, no card. It belongs
+    // to no page (page_registry.cpp pageOfCard, island.js daozaiIndex) and never drops down over the pill
+    void setBattery(int percent, bool charging);
 
     static constexpr int kFocusQuietMs = 400;
 
@@ -42,6 +46,7 @@ private:
     QJsonObject m_cfg;
     int m_lingerMs;
     std::optional<Card> m_card;
+    std::optional<Card> m_battery;
     QTimer m_linger;
     // an input method change waits this long for a focus change that explains it
     QTimer m_imHold;

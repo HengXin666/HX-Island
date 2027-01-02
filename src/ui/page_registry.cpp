@@ -144,7 +144,8 @@ const QList<DaozaiPage> &daozaiPages() {
 QString pageOfCard(const QVariantMap &c) {
     const QString kind = str(c, "kind"), provider = str(c, "provider"), t = templateOf(c);
     // a notification banner is on screen for seconds and belongs to no page (else 邮箱 blinks in and out, #117)
-    if (t == u"osd" || kind == u"banner")
+    // the battery card only feeds the resident bar's 电脑电量 (osd_provider.h setBattery)
+    if (t == u"osd" || kind == u"banner" || kind == u"battery")
         return {};
     // an HX app's cards feed HX 应用 (HX-IDM's progress card is a download, not a 专注 timer), HX-Top's stays on
     // 系统性能 (island.js daozaiIndex)

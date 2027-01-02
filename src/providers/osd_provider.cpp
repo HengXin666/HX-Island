@@ -30,15 +30,45 @@ void OsdProvider::start(const Config &cfg) {
         add(new LockLeds(QStringLiteral("/dev/input"), this));
     if (enabled(OsdKind::InputMethod))
         add(new FcitxIm(this));
-    if (enabled(OsdKind::Power))
-        add(new UPowerWatch(QDBusConnection::systemBus(), this));
+    // UPower always: its charge feeds the resident bar's 电脑电量 even with the power notices off
+    auto *power = new UPowerWatch(QDBusConnection::systemBus(), this);
+    add(power);
+    connect(power, &UPowerWatch::level, this, &OsdProvider::setBattery);
     if (enabled(OsdKind::Bluetooth))
         add(new BluezWatch(QDBusConnection::systemBus(), this));
 }
 
 bool OsdProvider::enabled(OsdKind kind) const { return m_cfg.value(osdSetting(kind)).toBool(true); }
 
-QList<Card> OsdProvider::cards() const { return m_card ? QList<Card>{*m_card} : QList<Card>{}; }
+QList<Card> OsdProvider::cards() const {
+    QList<Card> out;
+    if (m_card)
+        out.append(*m_card);
+    if (m_battery)
+        out.append(*m_battery);
+    return out;
+}
+
+void OsdProvider::setBattery(int percent, bool charging) {
+    if (percent < 0) {
+        if (!m_battery)
+            return;
+        m_battery.reset();
+        emit cardsChanged();
+        return;
+    }
+    Card c;
+    c.id = QStringLiteral("battery");
+    c.provider = QStringLiteral("osd");
+    c.kind = QStringLiteral("battery");
+    c.title = QStringLiteral("电量");
+    c.value = QString::number(qBound(0, percent, 100)) + QLatin1Char('%');
+    c.progress = qBound(0, percent, 100) / 100.0;
+    c.active = charging;
+    c.detail = {{QStringLiteral("charging"), charging}};
+    m_battery = c;
+    emit cardsChanged();
+}
 
 void OsdProvider::activate(const QString &, const QString &) {}
 
