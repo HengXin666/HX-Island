@@ -89,7 +89,7 @@ Item {
     signal menuRequested(string key, real sceneX, real sceneY)
 
     // daozai src/app.rs:29; a page may be wider (its pageWidth, HX 应用 640): the frame's page_width follows it
-    implicitWidth: Math.max(Dz.kPW, content.item && content.item.pageWidth > 0 ? content.item.pageWidth : 0)
+    implicitWidth: Math.max(Dz.kPW, pageItem && pageItem.pageWidth > 0 ? pageItem.pageWidth : 0)
     // the frame (docs: HX-Home docs/island-design-vs-daozai.md): 420 wide, as tall as the page, between minH and
     // maxH; a taller page scrolls inside the body, which clips, so nothing a page draws ever leaves the island
     readonly property int padX: 0 // pages are 419 wide and lay out in 岛仔 panel coordinates
@@ -691,6 +691,7 @@ Item {
                     property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
                     property string pageTitleAccent: item && item.pageTitleAccent !== undefined ? item.pageTitleAccent : ""
                     property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.kCYAN
+                    property real pageWidth: item && item.pageWidth > 0 ? item.pageWidth : 0 // a wider page (HX 应用 640)
                     property bool drawsUnderHeader: !!(item && item.drawsUnderHeader)
                     property var headerActions: item && item.headerActions !== undefined ? item.headerActions : null
                     property var headerTitle: item && item.headerTitle !== undefined ? item.headerTitle : null
