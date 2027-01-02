@@ -20,7 +20,7 @@ Item {
     property var battery: null     // { pct (0-100 or -1 unknown), charging }
     property bool pet: false
     property string clock: ""      // "" hides the clock
-    property var weather: null     // { icon, kind (dzweather.js), text ("9°"), stale }
+    property var weather: null     // { icon, kind (dzweather.js), text ("9°"), stale } or { unset: true, text: "设置城市" }
     property var quotas: []        // [{ provider, remaining: [0-100, ...] (one or two windows) }]
     property var music: null       // { playing }
     property var timer: null       // { left (s), total (s), rest (bool) }
@@ -50,6 +50,7 @@ Item {
     FrameAnimation { running: bar.animate && (!!bar.music && bar.music.playing || !!bar.timer || bar.pet); onTriggered: bar.t += frameTime }
 
     TextMetrics { id: tempTm; font.family: Dz.kFONT; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; text: bar.weather ? bar.weather.text : "" }
+    TextMetrics { id: unsetTm; font.family: Dz.kFONT; font.pointSize: 11 * 0.75; font.weight: Font.Bold; text: bar.weather && bar.weather.unset ? bar.weather.text : "" }
     TextMetrics { id: clockMetrics; font.family: Dz.kFONT; font.pointSize: 15.5 * 0.75; font.weight: Font.Bold; text: bar.clock }
 
     // the wireless slot: bluetooth_ui.rs resident_slot / resident_width (style 0: ring + reading)
@@ -75,8 +76,8 @@ Item {
                                 clockWidth: clock.length > 5 ? clockMetrics.advanceWidth : 0 })
         if (performance)
             DzBar.addPerformance(l, 146)
-        if (weather) // weather_ui.rs weather_pill_extra: icon 15 + gap 3 + the temperature's ink + 2
-            DzBar.widen(l, DzBar.WEATHER, Math.ceil(15 + 3 + tempTm.tightBoundingRect.width + 2) - DzBar.WEATHER_WIDTH)
+        if (weather) // weather_ui.rs weather_pill_extra: icon 15 + gap 3 + the temperature's ink + 2 (no city: 设置城市 at 11)
+            DzBar.widen(l, DzBar.WEATHER, Math.ceil(15 + 3 + (weather.unset ? unsetTm.advanceWidth : tempTm.tightBoundingRect.width) + 2) - DzBar.WEATHER_WIDTH)
         if (clock === "")
             DzBar.hideClock(l)
         if (wireless.length)
@@ -206,14 +207,33 @@ Item {
         anchors.fill: parent
         visible: !!bar.weather && bar.on(DzBar.WEATHER)
         readonly property real lx: bar.cx(DzBar.WEATHER) - bar.layout.widths[DzBar.WEATHER] / 2
+        readonly property bool unset: !!bar.weather && !!bar.weather.unset
         WeatherIcon { // 岛仔's coloured icon (weather_ui.rs icon, PILL_ICON 15)
+            visible: !parent.unset
             kind: bar.weather ? (bar.weather.kind || DzWeather.kindOfGlyph(bar.weather.icon)) : "cloud"; size: 15
             x: parent.lx; y: 21 - tempTm.tightBoundingRect.height / 2 - 15 / 2 - (tempTm.tightBoundingRect.y + tempTm.tightBoundingRect.height)
         }
-        BText {
-            size: 15.5; px: parent.lx + 15 + 3; base: 21
-            text: bar.weather ? bar.weather.text : ""; color: bar.weather && bar.weather.stale ? bar.cGray : bar.cWhite
+        Icon { // no city yet (#171): a map pin and 设置城市 in grey; a click opens 设置 → 天气 at the city field
+            visible: parent.unset
+            name: "map-pin"; size: 14; color: bar.cGray
+            x: parent.lx; y: 15 - 7
         }
+        BText {
+            size: parent.unset ? 11 : 15.5; px: parent.lx + 15 + 3; base: parent.unset ? 15 + 11 * 0.36 : 21
+            text: bar.weather ? bar.weather.text : ""; color: bar.weather && (bar.weather.stale || bar.weather.unset) ? bar.cGray : bar.cWhite
+        }
+    }
+    // ---- clicks (#171): the weather chip → its page (no city: 设置 → 天气), a quota ring → AI 额度. A MouseArea takes
+    // the press, so the island's own tap (open on the page the pill shows) does not also run ----
+    signal weatherTapped()
+    signal quotaTapped(int position)
+    MouseArea {
+        objectName: "residentWeatherHit"
+        visible: !!bar.weather && bar.on(DzBar.WEATHER) && !bar.handOff
+        x: bar.cx(DzBar.WEATHER) - width / 2; y: 0
+        width: (bar.layout.widths[DzBar.WEATHER] || 0) + 8; height: 30
+        cursorShape: Qt.PointingHandCursor
+        onClicked: bar.weatherTapped()
     }
 
     // ---- AI quota: quota_ui.rs ring(x, 15, 27): one ring (stroke 3) or two (2.2, gap 1.5), the logo 12 / 10 inside ----
@@ -264,6 +284,13 @@ Item {
                     track: q.mix(col, Qt.rgba(0, 0, 0, 1), 0.8); ink: col
                     value: Math.max(0, Math.min(100, pct)) / 100
                 }
+            }
+            MouseArea {
+                objectName: "residentQuotaHit"
+                visible: q.visible && !bar.handOff
+                x: bar.cx(q.slot) - 27 / 2 - 2; y: 0; width: 27 + 4; height: 30
+                cursorShape: Qt.PointingHandCursor
+                onClicked: bar.quotaTapped(q.index)
             }
             Image {
                 readonly property real s: q.dual ? 10 : 12

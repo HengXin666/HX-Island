@@ -22,6 +22,16 @@ Item {
     // label: how wide it would like to be (the pill sizes itself from this, not from the elided width)
     readonly property real naturalWidth: loader.item ? (loader.item.natural !== undefined ? loader.item.natural : loader.item.implicitWidth) : 0
     implicitWidth: loader.item ? loader.item.implicitWidth : 0
+    // "Codex 5 小时剩 14%" → { head: "Codex 5h", tail: "14%" }; "Claude Code 每周已用尽" → { head: "Claude Code 周", tail: "已用尽" }
+    // (the aiquota provider's value; 岛仔 names the windows 5h / 周 where room is short, quota_ui.rs display_label)
+    function quotaParts(text) {
+        let s = String(text || "").trim(), tail = ""
+        const m = s.match(/^(.*?)\s*(?:剩余?\s*)?((?:<\s*)?\d+(?:\.\d+)?\s*%|已用尽)$/)
+        if (m) { s = m[1]; tail = m[2].replace(/\s+/g, ""); if (tail.endsWith("%")) tail = "剩" + tail }
+        s = s.replace(/\s*剩余?$/, "").replace(/(\d+)\s*小时/g, "$1h").replace(/每周|本周/g, "周").replace(/每日|今日/g, "日")
+             .replace(/\s*(Total credits|Credits)$/i, "").trim()
+        return { head: s, tail: tail }
+    }
     implicitHeight: 22
 
     Loader {
@@ -70,8 +80,14 @@ Item {
     Component {
         id: label
         Row {
+            id: labelRow
             spacing: 5
-            readonly property real natural: 14 + spacing + words.implicitWidth
+            // AI quota (#171): "Codex 5 小时剩 14%" said as 岛仔's short form "Codex 5h 14%", and the percentage is its
+            // own text that never elides: only the account's name gives way when the pill is narrow
+            readonly property bool quota: root.kind === "quota"
+            readonly property var parts: quota ? root.quotaParts(Island.liveLabel(root.card)) : null
+            readonly property real tailW: parts && parts.tail !== "" ? tail.implicitWidth + 4 : 0
+            readonly property real natural: 14 + spacing + words.implicitWidth + tailW
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 name: Island.liveGlyph(root.card)
@@ -81,13 +97,24 @@ Item {
             Text {
                 id: words
                 anchors.verticalCenter: parent.verticalCenter
-                text: Island.liveLabel(root.card)
+                text: labelRow.parts ? labelRow.parts.head : Island.liveLabel(root.card)
                 color: root.kind === "approval" ? root.tint : "#ffffff"
                 font.pixelSize: Theme.fontSmall
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 maximumLineCount: 1
-                width: Math.max(0, Math.min(implicitWidth, 240, root.maxWidth - 19))
+                width: Math.max(0, Math.min(implicitWidth, 240 - labelRow.tailW, root.maxWidth - 19 - labelRow.tailW))
+            }
+            Text {
+                id: tail
+                objectName: "quotaPercent"
+                visible: labelRow.tailW > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: labelRow.parts ? labelRow.parts.tail : ""
+                color: root.card && root.card.urgency >= 1 ? Theme.warning : "#ffffff"
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.Bold
+                font.features: { "tnum": 1 }
             }
         }
     }

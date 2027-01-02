@@ -32,6 +32,9 @@ Page {
     // the city in use: the selected one, else the first saved (what the provider reads)
     function inUse(c, i) { return pg.city === "" && pg.lat === null ? i === 0 : pg.same(c) }
     readonly property var now: { pg.s.controller.revision; return pg.s.controller.weatherNow ? pg.s.controller.weatherNow() : ({}) }
+    readonly property bool hasData: !!pg.now && pg.now.temp !== undefined
+    // opened from the island's 设置城市 / 去设置城市 (#171): with no city yet the cursor waits in 添加城市
+    Component.onCompleted: if (pg.saved.length === 0) field.forceActiveFocus()
     function pick(c) {
         return { "providers.weather.city": c.name, "providers.weather.lat": c.lat === undefined ? null : c.lat,
                  "providers.weather.lon": c.lon === undefined ? null : c.lon, "providers.weather.auto_locate": false }
@@ -61,7 +64,8 @@ Page {
             title: pg.now && pg.now.temp !== undefined ? (pg.now.place || "当前位置") : "尚无天气数据"
             text: pg.now && pg.now.temp !== undefined
                   ? Math.round(pg.now.temp) + "° " + (pg.now.text || "") + " · 体感 " + Math.round(pg.now.feels) + "° · 湿度 " + pg.now.humidity + "%"
-                  : (pg.saved.length === 0 && !pg.autoLocate ? "还没有城市：岛上不会发出任何天气请求" : "在下面添加或选择城市")
+                  : (pg.saved.length === 0 && !pg.autoLocate ? "还没有城市：在下面「添加城市」输入城市名（不会按 IP 定位）"
+                     : pg.saved.length > 0 ? "已选城市，还没取到天气：检查网络后稍候" : "在下面添加或选择城市")
         }
     }
     SettingsGroup {
@@ -83,7 +87,9 @@ Page {
                 readonly property bool chosen: pg.inUse(modelData, index)
                 title: modelData.name
                 text: modelData.label || ""
-                Button { size: "sm"; kind: crow.chosen ? "primary" : "secondary"; text: crow.chosen ? "使用中" : "使用"; enabled: !crow.chosen; onClicked: pg.useCity(crow.modelData) }
+                // #171: 使用中 only once the island has this city's weather; selected but nothing read yet says so
+                Button { size: "sm"; kind: crow.chosen && pg.hasData ? "primary" : "secondary"
+                         text: !crow.chosen ? "使用" : pg.hasData ? "使用中" : "已选 · 暂无数据"; enabled: !crow.chosen; onClicked: pg.useCity(crow.modelData) }
                 IconButton { iconName: "trash"; size: Theme.controlHeightSm; tip: "移除"; onClicked: pg.removeCity(crow.modelData, crow.index) }
             }
         }
