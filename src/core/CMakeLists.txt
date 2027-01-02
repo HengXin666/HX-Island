@@ -34,6 +34,8 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/aiquota_provider.h ${ISLAND_PROVIDERS_DIR}/aiquota_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/dbus_provider.h ${ISLAND_PROVIDERS_DIR}/dbus_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/hako_provider.h ${ISLAND_PROVIDERS_DIR}/hako_provider.cpp
+    ${ISLAND_PROVIDERS_DIR}/messengers_proc.h ${ISLAND_PROVIDERS_DIR}/messengers_proc.cpp
+    ${ISLAND_PROVIDERS_DIR}/messengers_provider.h ${ISLAND_PROVIDERS_DIR}/messengers_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/mpris_provider.h ${ISLAND_PROVIDERS_DIR}/mpris_provider.cpp
     ${ISLAND_PROVIDERS_DIR}/studio_lyrics.h ${ISLAND_PROVIDERS_DIR}/studio_lyrics.cpp
     ${ISLAND_PROVIDERS_DIR}/media_kind.h ${ISLAND_PROVIDERS_DIR}/media_kind.cpp
@@ -61,6 +63,11 @@ add_library(islandcore STATIC
     ${ISLAND_PROVIDERS_DIR}/wireless_provider.h ${ISLAND_PROVIDERS_DIR}/wireless_provider.cpp
 )
 set_target_properties(islandcore PROPERTIES AUTOMOC ON)
+# the messengers provider's fixture (HX_ISLAND_FAKE_MESSENGERS=1, --fixtures): 2 WeChat + 1 QQ, the first two unread
+qt_add_resources(islandcore messengers_fixture
+    PREFIX /hx-island
+    BASE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures
+    FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/messengers.json)
 target_compile_features(islandcore PUBLIC cxx_std_20)
 target_include_directories(islandcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. )
 target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::Qml)

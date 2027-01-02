@@ -30,6 +30,7 @@
 #ifdef ISLAND_REAL_HUB
 #include "core/bootstrap.h"
 #include "core/provider.h"
+#include "providers/messengers_provider.h"
 #include "providers/notify_provider.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
@@ -309,6 +310,13 @@ int main(int argc, char *argv[]) {
     }
 #endif
     QObject *tray = makeTray(engine, cfg, opt);
+    // WeChat / QQ instances for the 消息 pill (context property `messengers`, messengers_provider.h): the fixture with
+    // --fixtures or HX_ISLAND_FAKE_MESSENGERS=1, else the session bus; null without islandcore
+    QObject *messengers = nullptr;
+#ifdef ISLAND_REAL_HUB
+    messengers = MessengersProvider::create(opt.fixtures, &engine);
+#endif
+    engine.rootContext()->setContextProperty(QStringLiteral("messengers"), messengers);
     // screenshots never read or write the user's pin
     const QString pagerFile = opt.shooting() ? QDir::temp().filePath(QStringLiteral("hx-island-shots-pager.conf")) : QString();
     if (!pagerFile.isEmpty())

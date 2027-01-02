@@ -46,6 +46,8 @@ endforeach()
 island_test(tst_notify)
 # the notify monitor against a private dbus-daemon and a fake notification server (skipped without dbus-daemon)
 island_test(tst_notify_bus)
+# WeChat / QQ instances: identity rules, the fixture, a fake tray item and notifications on a private dbus-daemon
+island_test(tst_messengers)
 island_test(tst_shelf)
 island_test(tst_clip)
 island_test(tst_state_files)
