@@ -4,10 +4,12 @@
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QScreen>
-#include <QElapsedTimer>
 #include <QSurfaceFormat>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
+#include <string>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -53,19 +55,80 @@ SurfaceWindow::SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, con
         warm.connectNotifySignal(this, SLOT(syncExpanded()));
     if (root->metaObject()->indexOfSignal("pointerEntered()") >= 0)
         connect(root, SIGNAL(pointerEntered()), this, SIGNAL(pointerEntered()));
-    // HX_ISLAND_FRAMELOG=1: one line per presented frame with the island shape's size (the morph's smoothness)
+    // HX_ISLAND_FRAMELOG=1: one line per presented frame, timed where it happens (see FrameLog below)
     if (qEnvironmentVariableIntValue("HX_ISLAND_FRAMELOG") > 0) {
-        if (QQuickItem *shell = root->findChild<QQuickItem *>(QStringLiteral("islandShell"))) {
-            static QElapsedTimer clock;
-            if (!clock.isValid())
-                clock.start();
-            connect(this, &QQuickWindow::frameSwapped, this, [this, shell] {
-                std::fprintf(stderr, "[frame] %s t=%lld w=%.1f h=%.1f win=%dx%d\n",
-                             output_ ? qPrintable(output_->name()) : "?", static_cast<long long>(clock.elapsed()),
-                             shell->width(), shell->height(), width(), height());
-            });
-        }
+        if (QQuickItem *shell = root->findChild<QQuickItem *>(QStringLiteral("islandShell")))
+            startFrameLog(shell);
     }
+}
+
+// The frame log measures the frames of THIS surface where they happen, not where a queued signal lands:
+//   gui     afterAnimating (GUI thread, animations and FrameAnimations just stepped) -> beforeSynchronizing (render
+//           thread, GUI blocked): the GUI thread's own work for the frame, polish included (Shape paths, layouts)
+//   render  beforeRendering -> frameSwapped, on the render thread
+//   dt      frameSwapped to frameSwapped on the render thread (with QtWayland's frame callbacks: the surface's
+//           presentation cadence; a frame the GUI thread held back shows as a long dt)
+//   w h     the island shell's size the GUI thread handed to that frame (the animated shape), and the surface size
+// Every frame prints `[frame]`; each motion (the shell's size changing) ends with one `[frames]` summary line:
+// percentiles of dt and gui over the moving frames. The old log read the size in a slot queued to the GUI thread, so
+// a blocked GUI thread printed ten frames with one timestamp and it could not tell a slow frame from a slow slot
+void SurfaceWindow::startFrameLog(QQuickItem *shell) {
+    using Clock = std::chrono::steady_clock;
+    auto *log = new FrameLog;
+    frameLog_.reset(log);
+    log->name = output_ ? output_->name().toStdString() : std::string("?");
+    connect(this, &QQuickWindow::afterAnimating, this, [log, shell] {
+        log->guiStart.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
+        log->w.store(float(shell->width()), std::memory_order_relaxed);
+        log->h.store(float(shell->height()), std::memory_order_relaxed);
+    }, Qt::DirectConnection);
+    connect(this, &QQuickWindow::beforeSynchronizing, this, [log] {
+        const long long now = Clock::now().time_since_epoch().count();
+        const long long g = log->guiStart.load(std::memory_order_relaxed);
+        log->guiNs = g > 0 ? now - g : 0;
+        log->frameW = log->w.load(std::memory_order_relaxed);
+        log->frameH = log->h.load(std::memory_order_relaxed);
+    }, Qt::DirectConnection);
+    connect(this, &QQuickWindow::beforeRendering, this, [log] {
+        log->renderStart = Clock::now().time_since_epoch().count();
+    }, Qt::DirectConnection);
+    connect(this, &QQuickWindow::frameSwapped, this, [this, log] {
+        const char *name = log->name.c_str();
+        const long long now = Clock::now().time_since_epoch().count();
+        const double dt = log->lastSwap > 0 ? (now - log->lastSwap) / 1e6 : 0;
+        const double gui = log->guiNs / 1e6;
+        const double render = log->renderStart > 0 ? (now - log->renderStart) / 1e6 : 0;
+        log->lastSwap = now;
+        const bool moving = log->frameW != log->prevW || log->frameH != log->prevH;
+        log->prevW = log->frameW;
+        log->prevH = log->frameH;
+        std::fprintf(stderr, "[frame] %s dt=%.1f gui=%.1f render=%.1f w=%.1f h=%.1f win=%dx%d%s\n", name, dt, gui,
+                     render, log->frameW, log->frameH, width(), height(), moving ? " moving" : "");
+        // a moving frame's dt is the wait since the last presented frame; the first one after a still spell waited
+        // for nothing (the island drew no frames while still), so only a moving frame after a moving one counts
+        const bool counted = moving && log->prevMoving && dt > 0;
+        log->prevMoving = moving;
+        auto flush = [log, name] {
+            auto pct = [](std::vector<double> v, double q) {
+                std::sort(v.begin(), v.end());
+                return v[std::min(v.size() - 1, size_t(q * (v.size() - 1) + 0.5))];
+            };
+            std::fprintf(stderr,
+                         "[frames] %s moving n=%zu dt p50=%.1f p95=%.1f p99=%.1f max=%.1f gui p50=%.1f p95=%.1f max=%.1f ms\n",
+                         name, log->dts.size(), pct(log->dts, 0.5), pct(log->dts, 0.95), pct(log->dts, 0.99),
+                         pct(log->dts, 1.0), pct(log->guis, 0.5), pct(log->guis, 0.95), pct(log->guis, 1.0));
+            log->dts.clear();
+            log->guis.clear();
+            log->stillFrames = 0;
+        };
+        if (counted) {
+            log->dts.push_back(dt);
+            log->guis.push_back(gui);
+            log->stillFrames = 0;
+        } else if (!log->dts.empty() && (moving || ++log->stillFrames >= 3)) {
+            flush(); // the motion ended (three still frames), or a new one began after a still spell
+        }
+    }, Qt::DirectConnection);
 }
 
 LayerSpec SurfaceWindow::currentLayer() const {
@@ -79,6 +142,8 @@ void SurfaceWindow::map() {
     if (!output_ || isVisible())
         return;
     placeWindow(this, output_, currentLayer());
+    if (frameLog_) // not rendering while unmapped: the render thread reads it from the next frame
+        frameLog_->name = output_->name().toStdString();
     show();
     syncMask();
     syncSize(); // the scene may already want the full surface (hovered while a screen came back)

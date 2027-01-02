@@ -10,6 +10,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
+import HxIsland.Dz
 import "dzshape.js" as DzShape
 
 Item {
@@ -36,15 +37,22 @@ Item {
             out[i] = Qt.point(pts[i].x, pts[i].y)
         return out
     }
-    readonly property var bodyPoints: polyline(DzShape.body(shapeX, shapeY, shapeW, shapeH, params, feather, pill))
     readonly property var shadowLayers: shadow ? DzShape.shadow(shapeX, shapeY, shapeW, shapeH, params, progress, 24, pill, feather) : []
-    readonly property var shadowHole: shadowLayers.length > 0 ? DzShape.shadowHole(shapeX, shapeY, shapeW, shapeH, params, feather, pill) : null
+    // GPU backends: the outlines go to one pre-tessellated mesh (DzMesh, src/ui/dz_mesh.cpp) built on the render thread's
+    // sync. The Shapes below stay for the software renderer (it draws no custom geometry) and for
+    // HX_ISLAND_SHAPE_SHADOW=1 (A/B): as CurveRenderer paths they were re-processed on the GUI thread every frame of a
+    // morph, 39 of them at 2x, which held the springs (FrameAnimation, GUI thread) to ~20 fps (#54, f1)
+    readonly property bool meshed: mesh.available && GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property var rawBody: DzShape.body(shapeX, shapeY, shapeW, shapeH, params, feather, pill)
+    readonly property var bodyPoints: meshed ? [] : polyline(rawBody)
+    // the body is opaque and drawn over the shadow in the same mesh, so the mesh needs no hole
+    readonly property var shadowHole: !meshed && shadowLayers.length > 0 ? DzShape.shadowHole(shapeX, shapeY, shapeW, shapeH, params, feather, pill) : null
     readonly property var holePoints: shadowHole ? polyline(shadowHole) : []
 
     // the shadow's nested fills (one per physical pixel of each fade), outermost first. The layers exist from the
     // start (a fixed count), hidden while the island is at rest, so opening only changes their paths (#133)
     Repeater {
-        model: root.shadow ? DzShape.shadowCount(24, root.pill, root.feather) : 0
+        model: root.shadow && !root.meshed ? DzShape.shadowCount(24, root.pill, root.feather) : 0
         Shape {
             id: layer
             required property int index
@@ -66,8 +74,19 @@ Item {
             }
         }
     }
+    DzMesh {
+        id: mesh
+        objectName: "dzOutlineMesh"
+        anchors.fill: parent
+        visible: root.meshed
+        layers: root.meshed ? root.shadowLayers : []
+        body: root.meshed ? root.rawBody : []
+        fill: root.fill
+        feather: root.feather
+    }
     Shape {
         objectName: "dzOutlineBody"
+        visible: !root.meshed
         anchors.fill: parent
         antialiasing: true
         preferredRendererType: Shape.CurveRenderer
