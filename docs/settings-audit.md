@@ -75,6 +75,8 @@ through the controller). Generated with the test rows from one table; keep them 
 | 64 | 天气 | 城市 · 添加 / 移除 | list editor + search | `providers.weather.cities` (+ city / lat / lon of the added one, one write) | WeatherProvider (rebuilt): the first saved when none is selected | an added city is the island's weather at once |
 | 65 | 消息与提示 | 展开后显示账号栏 | ToggleSwitch | `messenger.rail` | IslandSurface (SettingsController prefs, live) msgRailOn | no WeChat / QQ rail beside the open island |
 | 66 | 消息与提示 | 来消息时岛边亮起 | ToggleSwitch | `messenger.edge_light` | IslandSurface (SettingsController prefs, live) msgLightOn | no light along the island when a message arrives |
+| 67 | 外观与位置 | 左侧栏 › 显示内容 | SetChoice 运行中的程序 / 数据小组件 / 关闭 | `left_rail.mode` | IslandSurface (SettingsController prefs, live) leftRailMode | the left rail shows the running windows, the picked tiles, or nothing |
+| 68 | 外观与位置 | 左侧栏 › 数据小组件 (on/off + ↑↓) | ToggleSwitch + IconButton per widget | `left_rail.widgets` | IslandSurface (SettingsController prefs, live) leftWidgetKeys | which tiles the left rail shows and in what order |
 
 ## Removed (nothing reads them; no greyed 暂未支持 rows any more)
 

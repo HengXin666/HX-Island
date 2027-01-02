@@ -48,6 +48,8 @@ island_test(tst_notify)
 island_test(tst_notify_bus)
 # WeChat / QQ instances: identity rules, the fixture, a fake tray item and notifications on a private dbus-daemon
 island_test(tst_messengers)
+# the left rail's running windows: rows from KWin's window states, the fixture, activation
+island_test(tst_window_tasks)
 island_test(tst_shelf)
 island_test(tst_clip)
 island_test(tst_state_files)

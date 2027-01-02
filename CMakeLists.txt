@@ -69,6 +69,7 @@ qt_add_executable(hx-island
     src/ui/glow_provider.cpp src/ui/glow_provider.h
     src/ui/layer_shell.cpp src/ui/layer_shell.h
     src/ui/xdg_activation.cpp src/ui/xdg_activation.h
+    src/ui/plasma_windows.cpp src/ui/plasma_windows.h
     src/ui/im_env.cpp src/ui/im_env.h
     src/ui/edge_light_window.cpp src/ui/edge_light_window.h
     src/ui/surface_window.cpp src/ui/surface_window.h
@@ -167,6 +168,16 @@ if(NOT ISLAND_FAKE_HUB AND TARGET Qt6::GuiPrivate AND WAYLAND_CLIENT_FOUND AND W
     target_link_libraries(hx-island PRIVATE Qt6::GuiPrivate PkgConfig::WAYLAND_CLIENT)
     target_compile_definitions(hx-island PRIVATE HAS_XDG_ACTIVATION)
     message(STATUS "hx-island: xdg-activation tokens for notification clicks")
+    # the left rail's running windows (src/ui/plasma_windows.h): KWin's org_kde_plasma_window_management, read-only
+    set(_pwm_xml ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/protocols/plasma-window-management.xml)
+    add_custom_command(OUTPUT ${_xdga_dir}/plasma-window-management-client-protocol.h
+        COMMAND ${WAYLAND_SCANNER} client-header ${_pwm_xml} ${_xdga_dir}/plasma-window-management-client-protocol.h
+        DEPENDS ${_pwm_xml} VERBATIM)
+    add_custom_command(OUTPUT ${_xdga_dir}/plasma-window-management-protocol.c
+        COMMAND ${WAYLAND_SCANNER} private-code ${_pwm_xml} ${_xdga_dir}/plasma-window-management-protocol.c
+        DEPENDS ${_pwm_xml} VERBATIM)
+    target_sources(hx-island PRIVATE ${_xdga_dir}/plasma-window-management-client-protocol.h ${_xdga_dir}/plasma-window-management-protocol.c)
+    target_compile_definitions(hx-island PRIVATE HAS_PLASMA_WM)
 else()
     message(STATUS "hx-island: no wayland-client/wayland-scanner/Qt private Gui headers, notification clicks carry no activation token")
 endif()

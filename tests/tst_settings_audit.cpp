@@ -105,6 +105,10 @@ void addRows() {
     QTest::newRow("64 providers.weather.cities") << QStringLiteral("providers.weather.cities") << QJsonValue(QJsonValue::Undefined) << j("[[{\"name\": \"\\u676d\\u5dde\", \"lat\": 30.29, \"lon\": 120.16}]]") << QStringLiteral("provider:weather");
     QTest::newRow("65 messenger.rail") << QStringLiteral("messenger.rail") << j("[true]") << j("[false]") << QStringLiteral("prefs");
     QTest::newRow("66 messenger.edge_light") << QStringLiteral("messenger.edge_light") << j("[true]") << j("[false]") << QStringLiteral("prefs");
+    QTest::newRow("67 left_rail.mode") << QStringLiteral("left_rail.mode") << j("[\"switcher\"]") << j("[\"widgets\"]") << QStringLiteral("prefs");
+    QTest::newRow("67 left_rail.mode off") << QStringLiteral("left_rail.mode") << j("[\"widgets\"]") << j("[\"off\"]") << QStringLiteral("prefs");
+    QTest::newRow("68 left_rail.widgets") << QStringLiteral("left_rail.widgets") << QJsonValue(QJsonValue::Undefined) << j("[[\"net\", \"cpu\", \"weather\"]]") << QStringLiteral("prefs");
+    QTest::newRow("68 left_rail.widgets reorder") << QStringLiteral("left_rail.widgets") << j("[[\"cpu\", \"net\"]]") << j("[[\"net\", \"cpu\"]]") << QStringLiteral("prefs");
 }
 
 void seed(const QString &path) {
