@@ -109,6 +109,15 @@ private slots:
         const auto off = island::NotifySettings::from(island::Config::fromJson(R"({"providers":{"notify":{"banner":false}}})"));
         QVERIFY(!off.showsBanner(true));
     }
+    // #119: 邮箱 › 验证码高亮 / 验证码隐藏 are the notify provider's otp / otp_hide_s
+    void otpSettingsAreRead() {
+        const auto def = island::NotifySettings::from(island::Config::defaults());
+        QVERIFY(def.otp);
+        QCOMPARE(def.otpHideMs, 60000);
+        const auto off = island::NotifySettings::from(island::Config::fromJson(R"({"providers":{"notify":{"otp":false,"otp_hide_s":120}}})"));
+        QVERIFY(!off.otp);
+        QCOMPARE(off.otpHideMs, 120000);
+    }
     void initTestCase() {
         const QString exe = QStandardPaths::findExecutable("dbus-daemon");
         if (exe.isEmpty())

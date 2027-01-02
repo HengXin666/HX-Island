@@ -30,6 +30,7 @@
 #ifdef ISLAND_REAL_HUB
 #include "core/bootstrap.h"
 #include "core/provider.h"
+#include "providers/notify_provider.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
 #include "ui/settings_controller.h"
@@ -281,8 +282,25 @@ int main(int argc, char *argv[]) {
         } else if (auto *real = qobject_cast<ProviderHub *>(hub)) {
             QObject::connect(real, &ProviderHub::settingsRequested, settingsWindow, open);
             auto *watcher = new ConfigWatcher(Config::load(configPath), configPath, &app);
+            // 消息提醒's status line reads the notify provider itself (接管中 / 镜像中 / 未连接), never the config
+            SettingsController *ctl = settingsWindow->controller();
+            const auto hookNotify = [real, ctl] {
+                if (auto *n = qobject_cast<NotifyProvider *>(real->provider(QStringLiteral("notify"))))
+                    QObject::connect(n, &NotifyProvider::monitoringChanged, ctl, &SettingsController::refreshNotifyState,
+                                     Qt::UniqueConnection);
+                ctl->refreshNotifyState();
+            };
+            ctl->setNotifyProbe([real] {
+                auto *n = qobject_cast<NotifyProvider *>(real->provider(QStringLiteral("notify")));
+                return !n ? QStringLiteral("off") : n->serving() ? QStringLiteral("serving")
+                                                 : n->monitoring() ? QStringLiteral("mirror") : QStringLiteral("none");
+            });
+            hookNotify();
             QObject::connect(watcher, &ConfigWatcher::changed, real,
-                             [real](const Config &next, const Config &previous) { applyConfig(real, next, previous); });
+                             [real, hookNotify](const Config &next, const Config &previous) {
+                                 applyConfig(real, next, previous);
+                                 hookNotify();
+                             });
         }
         if (opt.settings)
             QTimer::singleShot(0, settingsWindow, [settingsWindow, section = opt.settingsSection] { settingsWindow->open(section); });

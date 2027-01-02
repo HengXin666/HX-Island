@@ -1,6 +1,7 @@
 // 专注与健康 (daozai src/extras.rs tabs 2+3). Live: 专注 / 休息 minutes (providers.agenda.focus_work_min /
 // focus_break_min), 喝水提醒 (water_enabled, water_interval_min, water_goal in cups of 每次记录 ml, water_from / water_to);
-// 久坐 / 午休 are kept in health.*.
+// 久坐提醒 (sit_enabled, sit_min) and 午休不提醒 (nap_quiet, nap_from / nap_to in minutes of the day), all read by the
+// agenda provider (#119).
 import QtQuick
 import QtQuick.Layouts
 
@@ -38,8 +39,8 @@ SetSection {
         StepRow { title: "每次记录"; SetStepper { from: 50; to: 1000; step: 50; suffix: " ml"; value: sec.cup; onMoved: v => sec.s.put("providers.agenda.water_cup_ml", v) } }
         StepRow { title: "每日目标"; SetStepper { from: sec.cup; to: 6000; step: sec.cup; suffix: " ml"; value: sec.s.val("providers.agenda.water_goal", 8) * sec.cup; onMoved: v => sec.s.put("providers.agenda.water_goal", Math.max(1, Math.round(v / sec.cup))) } }
         SetSeparator {}
-        SetRow { title: "久坐提醒"; description: "确认提醒或点「起身了」后重新计时"; checked: sec.s.val("health.sit_enabled", true); onToggled: v => sec.s.put("health.sit_enabled", v) }
-        StepRow { title: "久坐时长"; SetStepper { from: 15; to: 180; step: 5; suffix: " 分钟"; value: sec.s.val("health.sit_min", 60); onMoved: v => sec.s.put("health.sit_min", v) } }
+        SetRow { title: "久坐提醒"; description: "提醒后重新计时；提醒时段内每隔「久坐时长」提醒一次"; checked: sec.s.val("providers.agenda.sit_enabled", false); onToggled: v => sec.s.put("providers.agenda.sit_enabled", v) }
+        StepRow { enabled: sec.s.val("providers.agenda.sit_enabled", false); title: "久坐时长"; SetStepper { from: 15; to: 180; step: 5; suffix: " 分钟"; value: sec.s.val("providers.agenda.sit_min", 60); onMoved: v => sec.s.put("providers.agenda.sit_min", v) } }
         SetSeparator {}
         StepRow {
             title: "提醒时段"
@@ -50,14 +51,15 @@ SetSection {
                 SetStepper { fieldWidth: 48; from: 1; to: 24; suffix: " 时"; value: sec.hourOf(sec.s.val("providers.agenda.water_to", "22:00"), 22); onMoved: v => sec.s.put("providers.agenda.water_to", sec.hh(v)) }
             }
         }
-        SetRow { title: "午休不提醒"; description: "午休时间内喝水和久坐都不弹提醒"; checked: sec.s.val("health.nap_quiet", true); onToggled: v => sec.s.put("health.nap_quiet", v) }
+        SetRow { title: "午休不提醒"; description: "午休时间内喝水和久坐都不弹提醒"; checked: sec.s.val("providers.agenda.nap_quiet", true); onToggled: v => sec.s.put("providers.agenda.nap_quiet", v) }
         StepRow {
+            enabled: sec.s.val("providers.agenda.nap_quiet", true)
             title: "午休时间"
             Row {
                 spacing: 8
-                SetStepper { fieldWidth: 56; from: 0; to: 1439; step: 15; wrap: true; format: sec.clock; value: sec.s.val("health.nap_from", 720); onMoved: v => sec.s.put("health.nap_from", v) }
+                SetStepper { fieldWidth: 56; from: 0; to: 1439; step: 15; wrap: true; format: sec.clock; value: sec.s.val("providers.agenda.nap_from", 720); onMoved: v => sec.s.put("providers.agenda.nap_from", v) }
                 SetText { anchors.verticalCenter: parent.verticalCenter; px: 12.5; text: "至" }
-                SetStepper { fieldWidth: 56; from: 0; to: 1439; step: 15; wrap: true; format: sec.clock; value: sec.s.val("health.nap_to", 810); onMoved: v => sec.s.put("health.nap_to", v) }
+                SetStepper { fieldWidth: 56; from: 0; to: 1439; step: 15; wrap: true; format: sec.clock; value: sec.s.val("providers.agenda.nap_to", 810); onMoved: v => sec.s.put("providers.agenda.nap_to", v) }
             }
         }
         SetHint { text: "提醒时段和午休对喝水、久坐都生效；专注计时进行中不打扰，结束后再提醒。" }

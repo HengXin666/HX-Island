@@ -28,6 +28,8 @@ Item {
         anchors.verticalCenter: texts.verticalCenter
         checked: row.checked
         enabled: row.enabled
+        name: row.title
+        hint: row.description
         onToggled: v => row.toggled(v)
     }
 }

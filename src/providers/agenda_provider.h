@@ -97,6 +97,11 @@ private:
     agenda::Focus m_focus;
     agenda::Water m_water;
     qint64 m_waterRangAt = -1;
+    bool m_sitEnabled = false; // providers.agenda.sit_enabled / sit_min (久坐提醒)
+    int m_sitMin = 60;
+    qint64 m_sitRangAt = -1;
+    int m_napFrom = -1; // providers.agenda.nap_quiet + nap_from / nap_to (午休不提醒, minutes of the day); -1 off
+    int m_napTo = -1;
 };
 
 } // namespace island

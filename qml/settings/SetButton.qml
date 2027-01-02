@@ -13,6 +13,14 @@ Rectangle {
     property real minWidth: 0
     property real fixedHeight: 28
     signal clicked()
+    activeFocusOnTab: enabled
+    Accessible.role: Accessible.Button
+    Accessible.name: b.text
+    Accessible.onPressAction: if (b.enabled) b.clicked()
+    Keys.onSpacePressed: if (b.enabled) b.clicked()
+    Keys.onReturnPressed: if (b.enabled) b.clicked()
+    border.width: activeFocus ? 2 : 0 // keyboard focus ring
+    border.color: SetPal.accent
     implicitWidth: Math.max(minWidth, label.implicitWidth + 24)
     implicitHeight: fixedHeight
     radius: 7

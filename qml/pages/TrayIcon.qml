@@ -1,7 +1,8 @@
 // TrayIcon: one tray item in the drawer: its icon (image://tray, or a brand mark / glyph in fixtures; an item with
 // no icon that draws gets its name's initial in a circle), dimmed while Passive, an accent dot while NeedsAttention,
 // a soft white disc under the pointer, and its name (and the app it belongs to) in a plain-text tooltip on hover (an
-// app's tooltip markup is never rendered) and as its accessible name. Emits clicks in global pixels.
+// app's tooltip markup is never rendered) and as its accessible name, and the name itself in a small line under the
+// icon so an initial-only item still says which app it is (#119 item 11). Emits clicks in global pixels.
 //   TrayIcon { onActivated: (x, y) => tray.activate(key, x, y) }   (delegate of a TrayModel)
 import QtQuick
 import HxUi
@@ -34,14 +35,15 @@ Item {
     }
 
     Rectangle {
-        anchors.centerIn: parent
+        anchors.centerIn: glyph
         width: 38; height: 38; radius: 19
         color: Qt.rgba(1, 1, 1, tap.pressed ? 0.2 : 0.12)
         visible: root.hovered || tap.pressed
     }
     Item {
         id: glyph
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 8
         width: 22; height: 22
         opacity: root.passive ? 0.45 : 1
         Image {
@@ -85,11 +87,23 @@ Item {
     }
     Rectangle {
         visible: root.attention
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: glyph.bottom
-        anchors.topMargin: 5
-        width: 4; height: 4; radius: 2
+        anchors.left: glyph.right
+        anchors.bottom: glyph.top
+        anchors.margins: -3
+        width: 6; height: 6; radius: 3
         color: Theme.brand
+    }
+    Text { // the item's name: an initial or a generic glyph alone does not say which app it is
+        objectName: "trayLabel"
+        anchors.top: glyph.bottom
+        anchors.topMargin: 6
+        x: 2; width: parent.width - 4
+        horizontalAlignment: Text.AlignHCenter
+        text: root.name !== "" ? root.name : root.title
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        color: Qt.rgba(1, 1, 1, root.passive ? 0.4 : 0.66)
+        font.pixelSize: 11
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     Tooltip {

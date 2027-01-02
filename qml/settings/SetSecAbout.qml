@@ -15,7 +15,7 @@ SetSection {
                 spacing: 8
                 SetText { anchors.verticalCenter: parent.verticalCenter; px: 13; text: "版本 " + (sec.s.controller.version || "—") }
                 Item { width: 4; height: 1 }
-                SetButton { anchors.verticalCenter: parent.verticalCenter; flat: true; px: 12; ink: SetPal.weak; text: "自动更新"; onClicked: Qt.openUrlExternally("https://github.com/HengXin666/HX-Island/releases") }
+                SetButton { anchors.verticalCenter: parent.verticalCenter; flat: true; px: 12; ink: SetPal.weak; text: "发布页"; onClicked: Qt.openUrlExternally("https://github.com/HengXin666/HX-Island/releases") }
                 SetButton { anchors.verticalCenter: parent.verticalCenter; flat: true; px: 12; ink: SetPal.weak; text: "检查更新"; onClicked: Qt.openUrlExternally("https://github.com/HengXin666/HX-Island/releases/latest") }
             }
         }

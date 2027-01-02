@@ -193,6 +193,32 @@ private slots:
         QVERIFY(s.dueAt(*s.find("water")) <= m_now);
     }
 
+    // #119: 久坐提醒 (off by default) rings every sit_min; 午休不提醒 moves water and 久坐 past the nap
+    void sitReminderAndNapQuiet() {
+        {
+            auto p = make();
+            QVERIFY(!p->engine()->scheduler().find("sit"));
+        }
+        m_now = ms(4, 11, 30);
+        auto p = make({{"sit_enabled", true}, {"sit_min", 60}, {"water_enabled", true}, {"water_interval_min", 40}});
+        const auto &s = p->engine()->scheduler();
+        QCOMPARE(s.dueAt(*s.find("sit")), ms(4, 13, 30));   // 12:30 is inside 12:00–13:30
+        QCOMPARE(s.dueAt(*s.find("water")), ms(4, 13, 30)); // 12:10 too
+        auto loud = make({{"sit_enabled", true}, {"sit_min", 60}, {"nap_quiet", false}});
+        const auto &l = loud->engine()->scheduler();
+        QCOMPARE(l.dueAt(*l.find("sit")), ms(4, 12, 30));
+        m_now = ms(4, 14);
+        auto early = make({{"sit_enabled", true}, {"sit_min", 30}});
+        const auto &e = early->engine()->scheduler();
+        QCOMPARE(e.dueAt(*e.find("sit")), ms(4, 14, 30));
+        early->activate("agenda/today", "focus-start"); // a focus block is not interrupted: after its 25 min
+        QCOMPARE(e.dueAt(*e.find("sit")), ms(4, 14, 30));
+        m_now = ms(4, 14, 20);
+        early->activate("agenda/today", "focus-stop");
+        early->activate("agenda/today", "focus-start");
+        QCOMPARE(e.dueAt(*e.find("sit")), ms(4, 14, 45));
+    }
+
     void stateSurvivesARestart() {
         {
             auto p = make();

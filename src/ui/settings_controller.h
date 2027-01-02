@@ -45,6 +45,10 @@ class SettingsController : public QObject {
     // [{ name, admin1, country, lat, lon, label }]
     Q_PROPERTY(QVariantList cityResults READ cityResults NOTIFY searchChanged)
     Q_PROPERTY(QString searchError READ searchError NOTIFY searchChanged)
+    // 消息提醒 › QQ 与其他应用: the notify provider as it really is: "serving" (接管中: the island is the notification
+    // server), "mirror" (镜像中: reading the owner's traffic), "none" (on but neither), "off" (provider off), "" unknown
+    // (no live hub: fixtures, tests)
+    Q_PROPERTY(QString notifyState READ notifyState NOTIFY notifyStateChanged)
 public:
     explicit SettingsController(const QString &configPath, QObject *parent = nullptr);
 
@@ -59,6 +63,19 @@ public:
     bool searching() const { return m_searchReply != nullptr; }
     QVariantList cityResults() const { return m_results; }
     QString searchError() const { return m_searchError; }
+    QString notifyState() const { return m_notifyState; }
+    // main: how to read the live state; call refreshNotifyState() when it may have changed
+    void setNotifyProbe(std::function<QString()> probe) {
+        m_notifyProbe = std::move(probe);
+        refreshNotifyState();
+    }
+    void refreshNotifyState() {
+        const QString s = m_notifyProbe ? m_notifyProbe() : QString();
+        if (s != m_notifyState) {
+            m_notifyState = s;
+            emit notifyStateChanged();
+        }
+    }
 
     // the effective value (defaults with the file over them), e.g. "providers.weather.city", "general.hover_switch"
     Q_INVOKABLE QVariant value(const QString &path) const;
@@ -95,6 +112,7 @@ signals:
     void changed();
     void searchChanged();
     void pageRequested(const QString &key);
+    void notifyStateChanged();
 
 private:
     bool writeValue(const QString &path, const QVariant &value);
@@ -111,6 +129,8 @@ private:
     QPointer<QNetworkReply> m_searchReply;
     QVariantList m_results;
     QString m_searchError;
+    std::function<QString()> m_notifyProbe;
+    QString m_notifyState;
 };
 
 } // namespace island

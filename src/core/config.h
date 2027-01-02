@@ -25,6 +25,8 @@ struct Config {
     QJsonObject general;
     // settings 外观: shape notch (刘海, default, hangs from the screen's top edge) | capsule (胶囊, floats below it)
     QJsonObject appearance;
+    // settings 位置: display "" (the focused window's screen, default) | "primary" (always the primary screen)
+    QJsonObject position;
 
     bool enabled(const QString &id) const;
     QJsonObject section(const QString &id) const;

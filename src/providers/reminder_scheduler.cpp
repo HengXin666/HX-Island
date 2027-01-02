@@ -100,6 +100,19 @@ qint64 fitWindow(qint64 ms, int from, int to) {
     return QDateTime(day, QTime(from / 60, from % 60)).toMSecsSinceEpoch();
 }
 
+qint64 skipQuiet(qint64 ms, int from, int to) {
+    if (from < 0 || to < 0 || from == to)
+        return ms;
+    const QDateTime t = QDateTime::fromMSecsSinceEpoch(ms);
+    const int m = t.time().hour() * 60 + t.time().minute();
+    const bool inside = from < to ? (m >= from && m < to) : (m >= from || m < to);
+    if (!inside)
+        return ms;
+    // inside: the span ends later today, or (wrapped, before midnight) tomorrow
+    const QDate day = from > to && m >= from ? t.date().addDays(1) : t.date();
+    return QDateTime(day, QTime(to / 60, to % 60)).toMSecsSinceEpoch();
+}
+
 qint64 ReminderScheduler::dueAt(const Reminder &r) const {
     if (!r.enabled || m_open.contains(r.id))
         return -1;
@@ -108,7 +121,9 @@ qint64 ReminderScheduler::dueAt(const Reminder &r) const {
     if (r.at >= 0)
         return r.lastFiredAt >= r.at ? -1 : r.at;
     const qint64 last = r.lastFiredAt >= 0 ? r.lastFiredAt : r.createdAt;
-    return fitWindow(qMax(last + qint64(r.intervalMinutes) * 60'000, r.notBefore), r.windowFrom, r.windowTo);
+    const qint64 due = fitWindow(qMax(last + qint64(r.intervalMinutes) * 60'000, r.notBefore), r.windowFrom, r.windowTo);
+    // a quiet span (午休) pushes it to the span's end, which may be outside the window again
+    return fitWindow(skipQuiet(due, r.quietFrom, r.quietTo), r.windowFrom, r.windowTo);
 }
 
 qint64 ReminderScheduler::nextWake() const {

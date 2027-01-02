@@ -192,6 +192,13 @@ private slots:
         QCOMPARE(island::fitWindow(at(1, 0), 22 * 60, 2 * 60), at(1, 0));
         QCOMPARE(island::fitWindow(at(3, 0), 22 * 60, 2 * 60), at(22, 0));
         QCOMPARE(island::fitWindow(at(3, 0), -1, -1), at(3, 0));
+        // 午休不提醒 (#119): a quiet span pushes to its end
+        QCOMPARE(island::skipQuiet(at(12, 10), 12 * 60, 13 * 60 + 30), at(13, 30));
+        QCOMPARE(island::skipQuiet(at(11, 59), 12 * 60, 13 * 60 + 30), at(11, 59));
+        QCOMPARE(island::skipQuiet(at(13, 30), 12 * 60, 13 * 60 + 30), at(13, 30));
+        QCOMPARE(island::skipQuiet(at(23, 0), 22 * 60, 6 * 60), at(6, 0, 1)); // across midnight
+        QCOMPARE(island::skipQuiet(at(5, 0), 22 * 60, 6 * 60), at(6, 0));
+        QCOMPARE(island::skipQuiet(at(12, 10), -1, -1), at(12, 10));
 
         ReminderScheduler s;
         Reminder r = water(at(21, 50), 40);

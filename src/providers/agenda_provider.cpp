@@ -25,9 +25,11 @@ const QString kTodo = QStringLiteral("todo:");
 const QString kEvent = QStringLiteral("event:");
 const QString kFocus = QStringLiteral("focus:");
 const QString kWater = QStringLiteral("water");
-// agenda.json: the focus session and the day's water, {"version": kStateVersion, ...}
+const QString kSit = QStringLiteral("sit");
+// agenda.json: the focus session, the day's water and when 久坐 last rang, {"version": kStateVersion, ...}
 constexpr int kStateVersion = 1;
-const QStringList kStateKeys{QStringLiteral("focus"), QStringLiteral("water"), QStringLiteral("waterRangAt")};
+const QStringList kStateKeys{QStringLiteral("focus"), QStringLiteral("water"), QStringLiteral("waterRangAt"),
+                             QStringLiteral("sitRangAt")};
 
 QByteArray readAll(const QString &path) {
     QFile f(path);
@@ -69,6 +71,14 @@ AgendaProvider::AgendaProvider(const Config &cfg, QObject *parent, Clock clock)
     m_water.intervalMin = qBound(1, cfg.integer(me, QStringLiteral("water_interval_min"), 40), 600);
     m_water.fromMin = minutesOf(cfg.string(me, QStringLiteral("water_from"), QStringLiteral("09:00")), 9 * 60);
     m_water.toMin = minutesOf(cfg.string(me, QStringLiteral("water_to"), QStringLiteral("22:00")), 22 * 60);
+    // settings 专注与健康: 久坐提醒 (off by default: it never rang before #119 wired it) and 午休不提醒, which, like the
+    // 提醒时段 above, holds for both water and 久坐
+    m_sitEnabled = cfg.boolean(me, QStringLiteral("sit_enabled"), false);
+    m_sitMin = qBound(5, cfg.integer(me, QStringLiteral("sit_min"), 60), 600);
+    if (cfg.boolean(me, QStringLiteral("nap_quiet"), true)) {
+        m_napFrom = qBound(0, cfg.integer(me, QStringLiteral("nap_from"), 12 * 60), 1439);
+        m_napTo = qBound(0, cfg.integer(me, QStringLiteral("nap_to"), 13 * 60 + 30), 1439);
+    }
     m_startedAt = now();
 
     m_engine.setClock(m_clock);
@@ -166,12 +176,14 @@ void AgendaProvider::readState() {
     m_focus = Focus::fromJson(o.value(QLatin1String("focus")).toObject(), m_focus.workMin, m_focus.breakMin);
     m_water.readState(o.value(QLatin1String("water")).toObject());
     m_waterRangAt = o.value(QLatin1String("waterRangAt")).toInteger(-1);
+    m_sitRangAt = o.value(QLatin1String("sitRangAt")).toInteger(-1);
 }
 
 void AgendaProvider::writeState() const {
     const QJsonObject o{{QStringLiteral("focus"), m_focus.toJson()},
                         {QStringLiteral("water"), m_water.stateJson()},
-                        {QStringLiteral("waterRangAt"), m_waterRangAt}};
+                        {QStringLiteral("waterRangAt"), m_waterRangAt},
+                        {QStringLiteral("sitRangAt"), m_sitRangAt}};
     island::writeState(m_stateFile, kStateVersion, kStateKeys, o, "agenda");
 }
 
@@ -282,6 +294,27 @@ void AgendaProvider::rearm() {
         r.notBefore = cup >= 0 ? cup + qint64(m_water.intervalMin) * 60'000 : 0;
         if (m_water.count(today) >= m_water.goal)
             r.notBefore = QDateTime(today.addDays(1), QTime(m_water.fromMin / 60, m_water.fromMin % 60)).toMSecsSinceEpoch();
+        r.quietFrom = m_napFrom;
+        r.quietTo = m_napTo;
+        // a focus block in progress is not interrupted: after it ends
+        if (m_focus.running() && m_focus.phase == Focus::Phase::Work)
+            r.notBefore = qMax(r.notBefore, m_focus.endsAt);
+        list.append(r);
+    }
+    if (m_sitEnabled) { // 久坐提醒: every sit_min inside the water's 提醒时段, counted again from each ring
+        Reminder r = base(kSit);
+        r.title = QStringLiteral("起来活动一下");
+        r.body = QStringLiteral("已经坐了 %1 分钟").arg(m_sitMin);
+        r.label = QStringLiteral("久坐");
+        r.doneLabel = QStringLiteral("起身了");
+        r.intervalMinutes = m_sitMin;
+        r.windowFrom = m_water.fromMin;
+        r.windowTo = m_water.toMin;
+        r.quietFrom = m_napFrom;
+        r.quietTo = m_napTo;
+        r.lastFiredAt = m_sitRangAt;
+        if (m_focus.running() && m_focus.phase == Focus::Phase::Work)
+            r.notBefore = m_focus.endsAt;
         list.append(r);
     }
     // a card already up, or snoozed, stays until it is answered, even when what made it is gone (a once todo that
@@ -344,6 +377,9 @@ void AgendaProvider::onFired(const Reminder &r) {
         armRing();
     } else if (r.id == kWater) {
         m_waterRangAt = r.lastFiredAt;
+        writeState();
+    } else if (r.id == kSit) {
+        m_sitRangAt = r.lastFiredAt;
         writeState();
     }
     rearmLater();

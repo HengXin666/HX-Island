@@ -40,6 +40,8 @@ class ProviderHub : public QAbstractListModel {
     // config.json general (settings 通用 / 页面管理): the resident bar reads resident_order, show_clock, show_battery,
     // show_weather, show_quota, show_performance, show_wireless, pet
     Q_PROPERTY(QVariantMap general READ general WRITE setGeneral NOTIFY generalChanged)
+    // config.json position (settings 位置): display "" = the focused window's screen (default) | "primary"
+    Q_PROPERTY(QVariantMap position READ position WRITE setPosition NOTIFY positionChanged)
 public:
     enum Role {
         IdRole = Qt::UserRole + 1,
@@ -107,6 +109,8 @@ public:
     void setIslandShape(const QString &shape);
     QVariantMap general() const { return m_general; }
     void setGeneral(const QVariantMap &general);
+    QVariantMap position() const { return m_position; }
+    void setPosition(const QVariantMap &position);
 
     // a card id the hub does not hold yet goes to the provider named before its first '/' (a drop on an empty shelf).
     // An action "settings:<section>" goes to no provider: the hub emits settingsRequested(section)
@@ -131,6 +135,7 @@ signals:
     void pagesOrderChanged();
     void islandShapeChanged();
     void generalChanged();
+    void positionChanged();
     void interrupt(const QVariantMap &card);
     // a card's action asked for the settings window at that section (the weather card's 去设置: "weather")
     void settingsRequested(const QString &section);
@@ -163,6 +168,7 @@ private:
     QStringList m_pagesOrder;
     QString m_islandShape = QStringLiteral("notch");
     QVariantMap m_general;
+    QVariantMap m_position;
 };
 
 } // namespace island
