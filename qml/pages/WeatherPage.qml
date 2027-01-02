@@ -113,7 +113,7 @@ Item {
         anchors.fill: parent
         T { bx: 209.5; by: 104; al: Text.AlignHCenter; text: root.detail.failed ? "天气暂时取不到" : "还没有天气数据"
             font.pixelSize: 13; font.weight: Font.DemiBold }
-        T { bx: 209.5; by: 124; al: Text.AlignHCenter; maxW: 320; text: "选择定位方式并应用位置后，这里会显示当前天气。"
+        T { bx: 209.5; by: 124; al: Text.AlignHCenter; maxW: 320; text: root.detail.unset && root.card && root.card.subtitle ? root.card.subtitle : "选择定位方式并应用位置后，这里会显示当前天气。"
             color: root.dzGRAY; font.pixelSize: Math.round(10.5) }
     }
 

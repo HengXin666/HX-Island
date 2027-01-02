@@ -65,12 +65,13 @@ QJsonObject defaultSections() {
                                        {QStringLiteral("nap_quiet"), true},
                                        {QStringLiteral("nap_from"), 12 * 60},
                                        {QStringLiteral("nap_to"), 13 * 60 + 30}})},
-        // where: lat / lon (written with city by the settings window's search) > city geocoded by Open-Meteo
-        // (中文可) > the IP's place only when ip_locate is true (off: behind a proxy it is the exit's city). None of
-        // them: no request at all, the card says 未设置城市. units: celsius | fahrenheit. pill: icon + temperature
-        // beside the clock of the idle pill
+        // where (#152): the selected city (city + lat / lon; geocoded by Open-Meteo when only the name is there), else
+        // the first of cities ([{name, label, lat, lon}], the settings window's list). Any city: never located. No
+        // city: the desktop's location (xdg portal, never the IP) only when auto_locate is on, else no request at
+        // all. units: celsius | fahrenheit. pill: icon + temperature beside the clock of the idle pill
         {QStringLiteral("weather"), on({{QStringLiteral("city"), QString()},
-                                        {QStringLiteral("ip_locate"), false},
+                                        {QStringLiteral("cities"), QJsonArray{}},
+                                        {QStringLiteral("auto_locate"), false},
                                         {QStringLiteral("units"), QStringLiteral("celsius")},
                                         {QStringLiteral("pill"), false},
                                         {QStringLiteral("min_gap_ms"), 15 * 60 * 1000},
@@ -231,6 +232,56 @@ bool Config::writeRaw(const QJsonObject &root, const QString &path) {
     f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
     return f.commit();
+}
+
+bool Config::migrateWeather(QJsonObject &root) {
+    QJsonObject providers = root.value(QLatin1String("providers")).toObject();
+    if (!providers.value(QLatin1String("weather")).isObject())
+        return false;
+    QJsonObject w = providers.value(QLatin1String("weather")).toObject();
+    const QJsonObject before = w;
+    w.remove(QLatin1String("ip_locate"));
+    w.remove(QLatin1String("ip_urls"));
+    QJsonArray cities;
+    for (const auto &v : w.value(QLatin1String("cities")).toArray())
+        if (v.isObject() && !v.toObject().value(QLatin1String("name")).toString().trimmed().isEmpty())
+            cities.append(v);
+    const QString city = w.value(QLatin1String("city")).toString().trimmed();
+    if (!city.isEmpty()) {
+        const QJsonValue lat = w.value(QLatin1String("lat")), lon = w.value(QLatin1String("lon"));
+        bool listed = false;
+        for (const auto &v : cities) {
+            const QJsonObject c = v.toObject();
+            if (lat.isDouble() && c.value(QLatin1String("lat")).isDouble())
+                listed = listed || (qAbs(c.value(QLatin1String("lat")).toDouble() - lat.toDouble()) < 0.001 &&
+                                    qAbs(c.value(QLatin1String("lon")).toDouble() - lon.toDouble()) < 0.001);
+            else
+                listed = listed || c.value(QLatin1String("name")).toString() == city;
+        }
+        if (!listed) {
+            QJsonObject c{{QStringLiteral("name"), city}, {QStringLiteral("label"), QString()}};
+            if (lat.isDouble() && lon.isDouble()) {
+                c.insert(QStringLiteral("lat"), lat);
+                c.insert(QStringLiteral("lon"), lon);
+            }
+            cities.prepend(c);
+        }
+    }
+    if (w.contains(QLatin1String("cities")) || !cities.isEmpty())
+        w.insert(QStringLiteral("cities"), cities);
+    if (w == before)
+        return false;
+    providers.insert(QStringLiteral("weather"), w);
+    root.insert(QStringLiteral("providers"), providers);
+    return true;
+}
+
+void Config::migrateFile(const QString &path) {
+    if (!QFile::exists(path))
+        return;
+    QJsonObject root = readRaw(path);
+    if (migrateWeather(root) && writeRaw(root, path))
+        qInfo("[config] weather: moved to city / cities / auto_locate (#152)");
 }
 
 QJsonValue Config::valueAt(const QJsonObject &root, const QString &dotted) {

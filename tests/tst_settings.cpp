@@ -1,7 +1,10 @@
 // The settings window's controller: key writes land in config.json with everything else kept, the city search
 // against a loopback geocoding API, the pick stored as city + lat / lon, the page list and its order
+#include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -9,6 +12,7 @@
 #include <QTest>
 
 #include "core/config.h"
+#include "providers/weather_provider.h"
 #include "ui/settings_controller.h"
 
 using namespace island;
@@ -66,16 +70,16 @@ private slots:
         SettingsController c(p);
         QCOMPARE(c.value("providers.weather.rain_lead_min").toInt(), 30);
         QCOMPARE(c.value("providers.weather.rain_threshold").toInt(), 50); // default shows through
-        QCOMPARE(c.value("providers.weather.ip_locate").toBool(), false);
+        QCOMPARE(c.value("providers.weather.auto_locate").toBool(), false);
         const int rev = c.revision();
-        QVERIFY(c.setValue("providers.weather.ip_locate", true));
+        QVERIFY(c.setValue("providers.weather.auto_locate", true));
         QVERIFY(c.revision() > rev);
         QVERIFY(c.setValue("providers.aiquota.alert_pct", 70));
         QVERIFY(c.setValue("general.hover_switch", true));
         const QJsonObject raw = Config::readRaw(p);
         QCOMPARE(raw["hand"].toString(), QStringLiteral("edit"));
         QCOMPARE(raw["providers"][QStringLiteral("weather")][QStringLiteral("rain_lead_min")].toInt(), 30);
-        QVERIFY(raw["providers"][QStringLiteral("weather")][QStringLiteral("ip_locate")].toBool());
+        QVERIFY(raw["providers"][QStringLiteral("weather")][QStringLiteral("auto_locate")].toBool());
         QCOMPARE(raw["providers"][QStringLiteral("aiquota")][QStringLiteral("alert_pct")].toInt(), 70);
         QVERIFY(Config::load(p).hoverSwitch());
         // null removes the key: the default applies again
@@ -113,6 +117,73 @@ private slots:
         QCOMPARE(c.value("providers.weather.city").toString(), QStringLiteral("杭州"));
         QCOMPARE(c.value("providers.weather.rain_lead_min").toInt(), Config::defaults().integer("weather", "rain_lead_min", -1));
         QVERIFY(c.saveError().isEmpty());
+    }
+
+    void aCityListFromQmlIsKept() {
+        // 添加城市 hands a JS array of JS objects over (a QJSValue): it used to land as "cities": null (#152)
+        const QString p = m_dir.filePath("qml-cities.json");
+        SettingsController c(p);
+        QJSEngine js;
+        const QJSValue list = js.evaluate(QStringLiteral(
+            "[{name: '宁波', label: '浙江省 · 中国', lat: 29.8683, lon: 121.544}, {name: '杭州', lat: 30.2937, lon: 120.1614}]"));
+        QVERIFY(list.isArray());
+        QVERIFY(c.setValue("providers.weather.cities", QVariant::fromValue(list)));
+        QVERIFY(c.setValues({{"providers.weather.city", QStringLiteral("杭州")}, {"providers.weather.lat", 30.2937},
+                             {"providers.weather.lon", 120.1614},
+                             {"providers.weather.auto_locate", QVariant::fromValue(js.toScriptValue(false))}}));
+        const QJsonObject w = Config::readRaw(p)["providers"][QStringLiteral("weather")].toObject();
+        QVERIFY2(w["cities"].isArray(), QJsonDocument(w).toJson().constData());
+        QCOMPARE(w["cities"].toArray().size(), 2);
+        QCOMPARE(w["cities"][0][QStringLiteral("name")].toString(), QStringLiteral("宁波"));
+        QCOMPARE(w["cities"][0][QStringLiteral("lat")].toDouble(), 29.8683);
+        QCOMPARE(w["auto_locate"], QJsonValue(false));
+        QCOMPARE(c.value("providers.weather.cities").toList().size(), 2);
+    }
+
+    void aSettingsWriteReloadsTheProvider() {
+        // the window writes config.json, the watcher picks it up, the weather provider rebuilt from it uses the city
+        const QString p = m_dir.filePath("live.json");
+        QVERIFY(Config::writeRaw(QJsonObject{{"providers", QJsonObject{{"weather", QJsonObject{{"auto_locate", true}}}}}}, p));
+        ConfigWatcher watcher(Config::load(p), p);
+        QSignalSpy spy(&watcher, &ConfigWatcher::changed);
+        {
+            WeatherProvider before(watcher.current());
+            QVERIFY(before.autoLocating());
+        }
+        SettingsController c(p);
+        QJSEngine js;
+        QVERIFY(c.setValues({{"providers.weather.cities",
+                              QVariant::fromValue(js.evaluate(QStringLiteral("[{name: '宁波', lat: 29.8683, lon: 121.544}]")))},
+                             {"providers.weather.city", QStringLiteral("宁波")}, {"providers.weather.lat", 29.8683},
+                             {"providers.weather.lon", 121.544}, {"providers.weather.auto_locate", false}}));
+        QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 3000);
+        const Config next = spy[0][0].value<Config>();
+        QCOMPARE(next.string("weather", "city"), QStringLiteral("宁波"));
+        WeatherProvider after(next);
+        int asked = 0;
+        after.setLocator([&asked](auto done) { ++asked; done(std::nullopt); });
+        QVERIFY(!after.unset());
+        QVERIFY(!after.autoLocating());
+        // the city only in the list (nothing selected) is still a city: never located
+        QVERIFY(c.setValues({{"providers.weather.city", QVariant()}, {"providers.weather.lat", QVariant()},
+                             {"providers.weather.lon", QVariant()}, {"providers.weather.auto_locate", true}}));
+        QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 2, 3000);
+        WeatherProvider listed(spy[1][0].value<Config>());
+        QVERIFY(!listed.unset());
+        QVERIFY(!listed.autoLocating());
+        QCOMPARE(asked, 0);
+    }
+
+    void citySearchGoesDirect() {
+        // the window's own geocoding search never goes through the proxy either
+        FakeGeocode geo;
+        SettingsController c(m_dir.filePath("direct.json"));
+        QVERIFY(c.setValue("providers.weather.geocode_url", geo.url()));
+        c.searchCity(QStringLiteral("杭州"));
+        QTRY_VERIFY(!c.searching());
+        auto *nam = c.findChild<QNetworkAccessManager *>();
+        QVERIFY(nam);
+        QCOMPARE(nam->proxy().type(), QNetworkProxy::NoProxy);
     }
 
     void citySearchAndPick() {

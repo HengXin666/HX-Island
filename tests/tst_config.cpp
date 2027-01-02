@@ -94,6 +94,31 @@ private slots:
         QVERIFY(!(Config::fromJson(R"({"appearance": {"shape": "capsule"}})") == Config::defaults()));
     }
 
+    void weatherMigration() {
+        // what the old settings window left (#152): a lost list, IP locating on, no city -> the list fixed, IP gone,
+        // nothing turned on in its place
+        QJsonObject root = QJsonDocument::fromJson("{\"hand\": 1, \"providers\": {\"weather\": {\"cities\": null, \"city\": \"\", \"ip_locate\": true, \"ip_urls\": [\"https://ipwho.is/\"], \"units\": \"celsius\"}}}").object();
+        QVERIFY(Config::migrateWeather(root));
+        QJsonObject w = root["providers"][QStringLiteral("weather")].toObject();
+        QVERIFY(!w.contains("ip_locate") && !w.contains("ip_urls") && !w.contains("auto_locate"));
+        QCOMPARE(w["cities"], QJsonValue(QJsonArray{}));
+        QCOMPARE(root["hand"].toInt(), 1);
+        QVERIFY(!Config::migrateWeather(root)); // once only
+        // a selected city that is not in the list joins it (first), with its coordinates
+        root = QJsonDocument::fromJson("{\"providers\": {\"weather\": {\"city\": \"宁波\", \"lat\": 29.87, \"lon\": 121.55, \"cities\": [{\"name\": \"杭州\", \"lat\": 30.29, \"lon\": 120.16}]}}}").object();
+        QVERIFY(Config::migrateWeather(root));
+        w = root["providers"][QStringLiteral("weather")].toObject();
+        QCOMPARE(w["cities"].toArray().size(), 2);
+        QCOMPARE(w["cities"][0][QStringLiteral("name")].toString(), QStringLiteral("宁波"));
+        QCOMPARE(w["cities"][0][QStringLiteral("lat")].toDouble(), 29.87);
+        QCOMPARE(w["city"].toString(), QStringLiteral("宁波"));
+        // already right: untouched, and the file is not rewritten
+        QVERIFY(!Config::migrateWeather(root));
+        const QString p = write("migrate.json", "{\"providers\": {\"weather\": {\"cities\": null, \"ip_locate\": true}}}");
+        Config::migrateFile(p);
+        QCOMPARE(Config::readRaw(p)["providers"][QStringLiteral("weather")].toObject(), QJsonObject({{"cities", QJsonArray{}}}));
+    }
+
     void watcherReloadsOnlyOnRealChanges() {
         const QString p = write("watch.json", R"({"providers": {"weather": {"city": "a"}}})");
         ConfigWatcher w(Config::load(p), p);
