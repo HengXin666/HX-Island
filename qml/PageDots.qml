@@ -40,6 +40,9 @@ Item {
     function spring(v, k, zeta) { return { pos: v, vel: 0, target: v, k: k, c: A.damping(k, zeta) } }
     function snap(s, v) { s.pos = v; s.target = v; s.vel = 0; return s }
     property var dock: spring(0, D.DOCK_K, D.DOCK_ZETA)
+    // the fisheye's centre follows the pointer on the same spring, so the magnification glides at the display's
+    // refresh rate (FrameAnimation) instead of jumping with each pointer event
+    property var focusX: spring(-1, D.DOCK_K, D.DOCK_ZETA)
     property int tick: 0 // bumped every frame the springs move: the bindings below re-read them
     property real last: 0
     function retarget() {
@@ -64,7 +67,7 @@ Item {
     readonly property bool hovered: hover.hovered || shotCursorX >= 0
     onHoveredChanged: {
         retarget()
-        if (!hovered) { dwellTimer.stop(); root.st = ({ pending: null, since: 0, selX: null, selY: null }) }
+        if (!hovered) { snap(focusX, -1); dwellTimer.stop(); root.st = ({ pending: null, since: 0, selX: null, selY: null }) }
     }
     Component.onCompleted: retarget()
     FrameAnimation {
@@ -78,6 +81,8 @@ Item {
                 if (A.settled(s.pos, s.vel, s.target, 16)) root.snap(s, s.target); else moving = true
             }
             A.step(root.dock, dt)
+            A.step(root.focusX, dt)
+            if (A.settled(root.focusX.pos, root.focusX.vel, root.focusX.target, 24)) root.snap(root.focusX, root.focusX.target); else moving = true
             if (A.settled(root.dock.pos, root.dock.vel, root.dock.target, 1)) root.snap(root.dock, root.dock.target); else moving = true
             root.tick++
             if (!moving) running = false
@@ -90,7 +95,16 @@ Item {
     readonly property real e: { tick; return Math.max(0, Math.min(1.08, dock.pos)) } // 0 dots … 1 dock (a little overshoot)
     property real pointerX: -1
     readonly property real cursorX: shotCursorX >= 0 ? shotCursorX : pointerX
-    readonly property var dockL: D.dockLayout(count, width, hovered && cursorX >= 0 ? cursorX : null)
+    onCursorXChanged: {
+        if (cursorX < 0) return
+        if (focusX.pos < 0 || reduced) snap(focusX, cursorX) // entering: the fisheye starts under the pointer
+        else focusX.target = cursorX
+        frames.running = true
+    }
+    readonly property real fx: { tick; return focusX.pos }
+    readonly property var dockL: D.dockLayout(count, width, hovered && cursorX >= 0 && fx >= 0 ? fx : null)
+    // HiDPI: a resting icon's centre sits on a device pixel (the owner's scales 1.5 / 1.7)
+    function px(v) { const r = Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1; return Math.round(v * r) / r }
     readonly property int under: hovered && cursorX >= 0 ? D.dockHitAt(dockL, cursorX) : -1 // as drawn, magnified
 
     // what the pointer may touch: the dot row (岛仔's 12 px tall hit band), grown to the dock while open
@@ -177,24 +191,30 @@ Item {
                     color: Qt.rgba(1, 1, 1, D.DOT_HOVER_A / 255)
                 }
             }
-            Rectangle { // the shown page in the dock: a soft block behind its icon (daozai src/app.rs:6296 21×18 r5)
-                visible: cell.current && root.e > 0.01
+            // 岛仔's hover tween (egui animate_bool, 0.1 s), at the display's refresh rate
+            property real hoverT: under && !current ? 1 : 0
+            Behavior on hoverT { enabled: !root.reduced; NumberAnimation { duration: 100 } }
+            Rectangle { // the block behind an icon (daozai src/app.rs:6296 21×18 r5): the shown page's in 岛仔's GRAY
+                // α .30, a hovered one's white α hover·25 (daozai src/app.rs:6277-6283)
+                visible: (cell.current || cell.hoverT > 0.01) && root.e > 0.01
                 opacity: Math.min(1, root.e)
                 width: 21 * cell.k; height: 18 * cell.k; radius: 5 * cell.k
-                x: cell.centre - width / 2; y: cell.iconY - height / 2
-                color: Qt.rgba(1, 1, 1, 0.16)
+                x: root.px(cell.centre) - width / 2; y: root.px(cell.iconY) - height / 2
+                color: cell.current ? Qt.rgba(D.DOCK_GRAY[0] / 255, D.DOCK_GRAY[1] / 255, D.DOCK_GRAY[2] / 255, 0.30)
+                                    : Qt.rgba(1, 1, 1, cell.hoverT * 25 / 255)
             }
-            PageGlyph { // drawn at the fisheye peak size and scaled down, so the magnified icon stays sharp
+            PageGlyph { // a vector Shape (qml/PageGlyph.qml): the fisheye scale stays sharp at any size
                 id: glyph
-                readonly property real peak: D.DOCK_ICON * (1 + D.DOCK_A)
                 visible: root.e > 0.01
                 opacity: Math.min(1, root.e * 1.5)
                 icon: cell.face.icon
-                size: peak
-                color: cell.current || cell.under ? "#ffffff" : "#aeaeae" // daozai src/app.rs:6291 gray 174 → white
-                scale: (D.DOCK_ICON / peak) * cell.k * Math.min(1, root.e)
-                x: cell.centre - width / 2
-                y: cell.iconY - height / 2 // grows upwards, its foot on the plate
+                size: D.DOCK_ICON
+                // daozai src/app.rs:6275-6283: the shown page mix(GRAY, white, .45), the rest gray 174 → white on hover
+                color: cell.current ? Qt.rgba(D.DOCK_INK_ON[0] / 255, D.DOCK_INK_ON[1] / 255, D.DOCK_INK_ON[2] / 255, 1)
+                                    : Qt.rgba((174 + 81 * cell.hoverT) / 255, (174 + 81 * cell.hoverT) / 255, (174 + 81 * cell.hoverT) / 255, 1)
+                scale: cell.k * Math.min(1, root.e)
+                x: root.px(cell.centre) - width / 2
+                y: root.px(cell.iconY) - height / 2 // grows upwards, its foot on the plate
             }
             Rectangle { // the name of the page under the cursor, above its icon
                 visible: cell.under && root.e > 0.3 && cell.face.name !== ""
