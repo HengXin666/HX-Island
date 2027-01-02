@@ -270,6 +270,31 @@ private slots:
         QCOMPARE(got[0], (OsdEvent{OsdKind::Bluetooth, -1, false, "WH-1000XM4", "audio-headset"}));
     }
 
+    // 电脑电量 (general.show_battery): UPower's display device as the standing battery card, none on a desktop
+    void batteryLevelCard() {
+        UPowerWatch u(QDBusConnection(QStringLiteral("none")));
+        QSignalSpy level(&u, &UPowerWatch::level);
+        u.takeDisplay({{"Percentage", 76.4}, {"IsPresent", true}});
+        u.takeDaemon({{"OnBattery", false}});
+        QCOMPARE(level.count(), 2);
+        QCOMPARE(level.last().at(0).toInt(), 76);
+        QVERIFY(level.last().at(1).toBool()); // on mains: charging
+        u.takeDisplay({{"Percentage", 76.2}}); // same percent: nothing
+        QCOMPARE(level.count(), 2);
+        auto cfg = Config::fromJson(R"({})");
+        OsdProvider p(cfg, nullptr, false);
+        p.setBattery(76, true);
+        QCOMPARE(p.cards().size(), 1);
+        QCOMPARE(p.cards()[0].id, QStringLiteral("battery"));
+        QCOMPARE(p.cards()[0].kind, QStringLiteral("battery"));
+        QCOMPARE(p.cards()[0].progress, 0.76);
+        p.show({OsdKind::Volume, 40, false, "扬声器", {}}); // a notice beside it
+        QCOMPARE(p.cards().size(), 2);
+        p.setBattery(-1, false); // a desktop
+        QCOMPARE(p.cards().size(), 1);
+        QCOMPARE(p.cards()[0].kind, QStringLiteral("osd"));
+    }
+
     void cardComesAndGoesByItself() {
         auto cfg = Config::fromJson(R"({"providers":{"osd":{"linger_ms":200}}})");
         OsdProvider p(cfg, nullptr, false);

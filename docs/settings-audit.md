@@ -22,7 +22,7 @@ through the controller). Generated with the test rows from one table; keep them 
 | 11 | 页面管理 | 页面开关 (×13) | ToggleSwitch | `pages.enabled.weather` | hub.pagesEnabled → PageRegistry / IslandSurface pager | page leaves the pager and the settings sidebar |
 | 12 | 页面管理 | 页面顺序 ↑↓ | IconButton list | `pages.order` | hub.pagesOrder → island.js pagePos | pager order |
 | 13 | 页面管理 | 置物架页 | ToggleSwitch | `pages.enabled.shelf` | Config::enabled(shelf/clip) → createHub/applyConfig; IslandSurface shelfOn (drop zone) | off (default): no page, no drop zone, shelf + clip providers not running |
-| 14 | 页面管理 | 收起时显示 · 时间 | ToggleSwitch | `general.show_clock` | hub.general → IslandSurface showItem → ResidentBar | item leaves the idle strip |
+| 14 | 页面管理 | 收起时显示 · 时间 | ToggleSwitch | `general.show_clock` | hub.general → IslandSurface showItem → ResidentBar; the level from the osd provider's standing `battery` card (UPower DisplayDevice, none on a desktop) | item leaves the idle strip |
 | 15 | 页面管理 | 收起时显示 · 电脑电量 | ToggleSwitch | `general.show_battery` | hub.general → IslandSurface showItem → ResidentBar | item leaves the idle strip |
 | 16 | 页面管理 | 收起时显示 · 天气 | ToggleSwitch | `general.show_weather` | hub.general → IslandSurface showItem → ResidentBar | item leaves the idle strip |
 | 17 | 页面管理 | 收起时显示 · AI 额度 | ToggleSwitch | `general.show_quota` | hub.general → IslandSurface showItem → ResidentBar | item leaves the idle strip |

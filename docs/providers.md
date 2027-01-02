@@ -170,6 +170,7 @@
 - 亮度: `org.kde.ScreenBrightness` 的 `BrightnessChanged(s 屏, i 值, s, s)`; 屏的 `Label` 与 `MaxBrightness` 第一次用到时 GetAll 一次, `BrightnessRangeChanged` 更新上限
 - 大写 / 数字锁定: `/dev/input/event*` 里有 Caps / Num 灯的设备 (要在 input 组; 不是就记一行日志, 这一种不出). 打开后立刻 `EVIOCSMASK` 只留 EV_LED 和 EV_SYN, 按键事件根本到不了岛 (没有掩码的内核就不读). KWin 给每个键盘写同一个灯, 按全局状态去重. `/dev/input` 目录变了 (插键盘) 800 ms 后单次重扫
 - 输入法: fcitx5 的 `org.fcitx.Fcitx.InputContext1.CurrentIM(s 名字, s 唯一名, s 语言)` 只发给焦点 APP, 所以单独一条会话总线连接 `BecomeMonitor` 只看这一个信号. fcitx 在换焦点时也会报那个窗口自己的输入法: 焦点变化 (KWin 脚本 `SetFrontApps`) 前后 400 ms 内的不出; 所以切换后约 0.4 s 才出卡. 走 Wayland text-input 而不是 D-Bus 的 APP 里切换, 总线上没有这个信号, 看不到
+- 电量: UPower DisplayDevice `Percentage` 与 `OnBattery` 常驻为卡片 `battery` (kind battery, progress 0–1, detail.charging; 没有电池就没有这张卡), 只给常驻栏的「电脑电量」(general.show_battery), 不进任何页面也不落到药丸上
 - 电源: UPower `OnBattery` 变了出「已接通电源 / 正在使用电池」+ 电量; DisplayDevice `WarningLevel` 从低于 3 升到 3 (低) 及以上且在用电池时出「电量低」(urgency 2, 警告色)
 - 蓝牙: BlueZ `Device1.Connected` 变了出「<名字> 已连接 / 已断开」; 连上 4 s 内 `Battery1` 才到的, 把电量补进同一张卡; 连着时电量从 20% 以上掉到以下出「<名字> 电量低」. 启动时已连着的不出
 - 关掉某一种: `providers.osd` 里 `volume` `brightness` `locks` `input_method` `power` `bluetooth` 写 false, 那个源根本不启动; `linger_ms` 改停留时长; `pactl` 改 pactl 的路径

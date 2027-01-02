@@ -223,7 +223,7 @@ Rectangle {
         { row: "11", name: "page-off", scene: "media", state: "expanded", h: 330, set: { "pages.enabled": { "music": false } } },
         { row: "12", name: "page-order", scene: "weather", state: "expanded", page: "weather/now", h: 380, set: { "pages.order": ["weather", "music"] } },
         { row: "14", name: "show-clock", scene: "idle", state: "idle", h: 130, set: { "general.show_clock": false } },
-        { row: "15", name: "show-battery", scene: "idle", state: "idle", h: 130, set: { "general.show_battery": false } },
+        { row: "15", name: "show-battery", scene: "idle-battery", state: "idle", h: 130, set: { "general.show_battery": false } },
         { row: "16", name: "show-weather", scene: "weather", state: "idle", h: 130, set: { "general.show_weather": false } },
         { row: "17", name: "show-quota", scene: "quota", state: "idle", h: 130, set: { "general.show_quota": false } },
         { row: "20", name: "resident-order", scene: "weather", state: "idle", h: 130, set: { "general.resident_order": ["weather", "clock", "battery"] } },

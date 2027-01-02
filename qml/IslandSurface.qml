@@ -115,7 +115,8 @@ Item {
         return a
     }
     // a desktop notification (notify/banner) is a state of the island, not a page or an activity
-    readonly property var cards: allCards.filter(c => c.kind !== "banner")
+    // the battery (osd provider, UPower) is the resident bar's 电脑电量 only: no page, no pill
+    readonly property var cards: allCards.filter(c => c.kind !== "banner" && c.kind !== "battery")
     // 提醒总开关 (notify.enabled, settings 消息提醒): off, no banner drops down; the 消息 page still lists them
     readonly property var bannerCard: pref("notify.enabled", true) ? (allCards.find(c => c.kind === "banner") || null) : null
     readonly property var compactKinds: hub && hub.compact !== undefined ? hub.compact : Island.compactDefault
@@ -131,7 +132,10 @@ Item {
     // re-evaluated when a card's kind, activity or urgency changes, not only when rows come and go
     // every 岛仔 page in its order (island.js pagerEntries): cards plus card-less pages, so each page shows its empty state
     // PageRegistry (page_registry.h, a context property): pages with nothing to show leave the pager
-    readonly property var visiblePages: typeof PageRegistry !== "undefined" && PageRegistry ? PageRegistry.visiblePages : null
+    readonly property var registryPages: typeof PageRegistry !== "undefined" && PageRegistry ? PageRegistry.visiblePages : null
+    // a shot's pages.enabled override (parity P11) drops those pages too; live, PageRegistry already reads pages.enabled
+    readonly property var visiblePages: registryPages && overrides["pages.enabled"]
+                                        ? registryPages.filter(k => overrides["pages.enabled"][k] !== false) : registryPages
     readonly property var pagesEnabled: ov("pages.enabled", hub && hub.pagesEnabled ? hub.pagesEnabled : null)
     readonly property var pagesOrder: ov("pages.order", hub && hub.pagesOrder ? hub.pagesOrder : null)
     readonly property var pagerInput: Island.pagerEntries(cards, compactKinds, frontApps, pagesEnabled, pagesOrder, visiblePages)
@@ -149,7 +153,7 @@ Item {
     readonly property list<string> pageIds: pager.order
     readonly property var pinned: tray ? tray.pinned : []
     // resident bar items from our cards (daozai src/bar_layout.rs:22): battery from the stat/OSD card, else hidden
-    readonly property var batteryCard: cards.find(c => c && (c.provider === "battery" || c.id === "battery") && c.progress >= 0) || null
+    readonly property var batteryCard: allCards.find(c => c && (c.provider === "battery" || c.id === "battery") && c.progress >= 0) || null
     readonly property var quotaCards: cards.filter(c => c && Island.template(c) === "quota" && c.progress >= 0)
     readonly property var musicCard: cards.find(c => c && Island.template(c) === "media") || null
     // the resident bar's settings (config general, settings 页面管理): an item is on unless its switch is false
@@ -227,7 +231,8 @@ Item {
     }
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
-    readonly property string shown: forcedState !== "" ? forcedState : focusCard ? "focus"
+    // a shot forcing the banner with the banners off (notify.enabled, parity P24) shows what the user sees: the idle island
+    readonly property string shown: forcedState === "banner" && !bannerCard ? "idle" : forcedState !== "" ? forcedState : focusCard ? "focus"
                                   : mode === "expanded" ? "expanded" : dropping ? "drop"
                                   : bannerCard ? "banner" : main ? "compact" : hinting ? "hint" : "idle"
     readonly property bool open: shown === "expanded" || shown === "focus"

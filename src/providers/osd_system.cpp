@@ -67,6 +67,7 @@ void UPowerWatch::takeDaemon(const QVariantMap &p) {
     if (on == m_onBattery)
         return;
     m_onBattery = on;
+    sendLevel();
     if (known)
         emit event({OsdKind::Power, m_percent, !on, {}, {}});
 }
@@ -76,6 +77,7 @@ void UPowerWatch::takeDisplay(const QVariantMap &p) {
         m_percent = -1; // a desktop: no battery to speak of
     else if (p.contains(QStringLiteral("Percentage")))
         m_percent = qRound(p.value(QStringLiteral("Percentage")).toDouble());
+    sendLevel();
     const auto it = p.find(QStringLiteral("WarningLevel"));
     if (it == p.end())
         return;
@@ -84,6 +86,15 @@ void UPowerWatch::takeDisplay(const QVariantMap &p) {
     m_warning = w;
     if (rose && m_onBattery == 1)
         emit event({OsdKind::LowBattery, m_percent, false, {}, {}});
+}
+
+void UPowerWatch::sendLevel() {
+    const bool charging = m_percent >= 0 && m_onBattery == 0;
+    if (m_percent == m_levelSent && charging == m_chargingSent)
+        return;
+    m_levelSent = m_percent;
+    m_chargingSent = charging;
+    emit level(m_percent, charging);
 }
 
 // ---- BlueZ -----------------------------------------------------------------------------------------------------
