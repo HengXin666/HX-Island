@@ -68,12 +68,12 @@ Item {
                     Rectangle {
                         objectName: "messengerDot"
                         visible: !!cell.modelData.unread
-                        x: 30 - 2.6; y: cell.height / 2 - 9 - 2.6; width: 5.2; height: 5.2; radius: 2.6
+                        x: 30 - 2.6; y: cell.height / 2 - 9 - 2.6; width: 5.2; height: 5.2; radius: 2.6; antialiasing: true
                         color: Qt.rgba(1, 72 / 255, 72 / 255, 1)
                     }
                     Rectangle {
                         visible: cell.tagged
-                        x: 30 - 6; y: cell.height / 2 + 8.5 - 6; width: 12; height: 12; radius: 6
+                        x: 30 - 6; y: cell.height / 2 + 8.5 - 6; width: 12; height: 12; radius: 6; antialiasing: true
                         color: Qt.rgba(238 / 255, 238 / 255, 238 / 255, 1)
                         Text {
                             anchors.centerIn: parent

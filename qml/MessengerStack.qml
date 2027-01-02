@@ -31,7 +31,7 @@ Item {
             required property int index
             readonly property real x0: 16 + 22 * index
             MessengerIcon { app: slot.modelData; cx: slot.x0; cy: 14; k: slot.modelData === "qq" ? 0.92 : 0.85 }
-            Rectangle { x: slot.x0 + 8 - 2.6; y: 14 - 7 - 2.6; width: 5.2; height: 5.2; radius: 2.6; color: Qt.rgba(1, 59 / 255, 48 / 255, 1) }
+            Rectangle { x: slot.x0 + 8 - 2.6; y: 14 - 7 - 2.6; width: 5.2; height: 5.2; radius: 2.6; antialiasing: true; color: Qt.rgba(1, 59 / 255, 48 / 255, 1) }
         }
     }
     MouseArea {
