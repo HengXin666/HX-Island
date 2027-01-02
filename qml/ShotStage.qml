@@ -185,6 +185,7 @@ Rectangle {
         { scene: "osd-battery-zero", state: "compact", h: 130, name: "osd-battery-zero" },
         { scene: "osd-num-off", state: "compact", h: 130, name: "osd-num-off" },
         { scene: "tabs", state: "expanded", page: "top/top", h: 300, name: "tabs-top" },
+        { scene: "hxapps", state: "expanded", page: "pxy/proxy", h: 400, name: "expanded-hxapps-6" }, // 640 wide, six apps
         { scene: "perf-full", state: "expanded", page: "top/full", h: 330, name: "expanded-perf-full" },
         { scene: "perf-full", state: "expanded", page: "net/busy", h: 300, name: "expanded-net-busy" },
         { scene: "perf-full", state: "expanded", page: "pxy/proxy-long", h: 330, name: "expanded-proxy-long" },
