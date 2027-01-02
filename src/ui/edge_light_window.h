@@ -1,9 +1,14 @@
-// EdgeLightWindow: one strip of the music ambient light (#v1) along an edge of a screen, as a wlr-layer-shell surface
-// on the Top layer, anchored to that edge and both its corners, `thickness` px deep, reaching the true screen edge
-// (exclusive zone -1), taking no keyboard and no pointer (an empty input region: clicks go through to what is under
-// it). Wayland with layer-shell only: anywhere else it never shows. `shown` maps and unmaps it; the layer-shell role is
-// set up before the first map. QML: HxIsland.Ambient / EdgeLightWindow, content as children.
-//   EdgeLightWindow { edge: "bottom"; thickness: 64; screenName: Screen.name; shown: playing; AmbientLight { ... } }
+// EdgeLightWindow: one surface of the music ambient light (#v1, #173) on a screen, as a wlr-layer-shell surface on the
+// Top layer reaching the true screen edges (exclusive zone -1), taking no keyboard and no pointer (an empty input
+// region: clicks go through to what is under it). Wayland with layer-shell only: anywhere else it never shows.
+//   edge "top" | "bottom" | "left" | "right": a strip anchored to that edge and both its corners, `thickness` px deep
+//   edge "lower": the lower half of the screen (屏幕下半边), anchored bottom / left / right
+//   edge "full":  the whole screen (全屏), anchored on all four sides
+// `shown` maps and unmaps it; the layer-shell role is set up before the first map. Whatever order QML sets edge,
+// screenName and shown in, the surface maps once all three are there (#173: a `shown` that arrived before the screen
+// used to be dropped, and nothing ever showed). QML: HxIsland.Ambient / EdgeLightWindow, content as children; the
+// window redraws on the compositor's frame callbacks, i.e. at the display's refresh rate.
+//   EdgeLightWindow { edge: "full"; screenName: Screen.name; shown: playing; AmbientViz { ... } }
 #pragma once
 
 #include <QPointer>
@@ -32,6 +37,9 @@ public:
     bool shown() const { return m_shown; }
     void setShown(bool on);
     static bool supported();
+    // the surface's size on a screen of `screen` logical px for this edge (0 on an axis: stretched between anchors is
+    // the layer-shell meaning; here the real size is returned for both axes)
+    static QSize surfaceSize(const QString &edge, const QSize &screen, int thickness);
 
 signals:
     void edgeChanged();
@@ -42,6 +50,7 @@ signals:
 private:
     void place();
     void sync();
+    void remap();
 
     QString m_edge = QStringLiteral("bottom");
     int m_thickness = 64;

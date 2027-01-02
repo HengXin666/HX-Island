@@ -195,7 +195,10 @@ island_test(tst_osd)
 island_test(tst_wireless)
 
 # 音乐氛围光 (#v1): the ambient light captures sound only while a song plays and the effect is on
-island_test(tst_ambient_light)
+# and (#173) every bar kicks on the beat, 200 % / sensitivity scale it, each placement's layer-shell surface size
+island_test(tst_ambient_light ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/edge_light_window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/layer_shell.cpp)
+target_include_directories(tst_ambient_light PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_ambient_light PRIVATE Qt6::Quick)
 target_compile_definitions(tst_ambient_light PRIVATE ISLAND_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../qml")
 

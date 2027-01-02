@@ -21,6 +21,10 @@
 #include "ui/ambient_fx.h"
 #include "ui/audio_route.h"
 
+namespace hxui {
+class AudioAnalyzer;
+}
+
 namespace island {
 
 class AudioLevels : public QObject {
@@ -37,6 +41,11 @@ class AudioLevels : public QObject {
     Q_PROPERTY(int beats READ beats NOTIFY beat)
     Q_PROPERTY(qreal pulse READ pulse NOTIFY frameChanged) // 0..1: the last beat's strength, falling off (Spectrum::kPulseMs)
     Q_PROPERTY(bool capturing READ capturing NOTIFY capturingChanged)
+    // HX-UI-Qt's HxAudioAnalyzer fed with the same captured output (#173): the ambient light's HX-UI-Qt styles
+    // (CircularSpectrum, SpectrumBars, BeatPulse, HarmonicWaves, Oscilloscope) bind to it as their `analyzer`, so
+    // they move exactly as they do in HX-UI-Qt (64 bands with peaks, kick / beatPulse, waveform). It is active only
+    // while the capture stream exists: paused or hidden, it analyses and publishes nothing
+    Q_PROPERTY(QObject *analyzer READ analyzer CONSTANT)
 public:
     explicit AudioLevels(QObject *parent = nullptr);
     ~AudioLevels() override;
@@ -51,6 +60,7 @@ public:
     int beats() const { return m_beats; }
     qreal pulse() const { return m_pulse; }
     bool capturing() const { return m_stream != nullptr; }
+    QObject *analyzer() const;
     int viewers() const { return int(m_viewers.size()); }
 
     // a viewer (the bars of a playing song on screen) wants levels, or no longer does. source: the song's card id;
@@ -84,6 +94,7 @@ private:
     bool deliverFine(const QList<qreal> &fine, qreal pulse, bool hit); // true when fine or pulse moved
 
     QHash<QObject *, QString> m_viewers; // viewer -> its song's card id
+    hxui::AudioAnalyzer *m_analyzer = nullptr; // owned (child); fed from the PipeWire thread (its SPSC ring)
     PlayerHint m_player;
     QTimer m_stopTimer;
     std::unique_ptr<Stream> m_stream;

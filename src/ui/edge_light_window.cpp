@@ -19,16 +19,31 @@ bool EdgeLightWindow::supported() {
     return layerShellAvailable();
 }
 
+QSize EdgeLightWindow::surfaceSize(const QString &edge, const QSize &screen, int thickness) {
+    if (edge == QLatin1String("full"))
+        return screen;
+    if (edge == QLatin1String("lower"))
+        return QSize(screen.width(), screen.height() - screen.height() / 2);
+    if (edge == QLatin1String("left") || edge == QLatin1String("right"))
+        return QSize(thickness, screen.height());
+    return QSize(screen.width(), thickness);
+}
+
+// the anchors of a mapped surface do not move: map it again with the new ones. Unmapped, place on the next map; and
+// always sync, so a `shown` set before the screen or edge arrived still maps once they do
+void EdgeLightWindow::remap() {
+    if (isVisible())
+        hide();
+    m_placed = false;
+    sync();
+}
+
 void EdgeLightWindow::setEdge(const QString &edge) {
     if (edge == m_edge)
         return;
     m_edge = edge;
     emit edgeChanged();
-    if (isVisible()) { // the anchors of a mapped surface do not move: map it again
-        hide();
-        m_placed = false;
-        sync();
-    }
+    remap();
 }
 
 void EdgeLightWindow::setThickness(int px) {
@@ -37,11 +52,7 @@ void EdgeLightWindow::setThickness(int px) {
         return;
     m_thickness = px;
     emit thicknessChanged();
-    if (isVisible()) {
-        hide();
-        m_placed = false;
-        sync();
-    }
+    remap();
 }
 
 void EdgeLightWindow::setScreenName(const QString &name) {
@@ -51,13 +62,13 @@ void EdgeLightWindow::setScreenName(const QString &name) {
             screen = s;
     if (screen == m_screen)
         return;
+    if (m_screen)
+        disconnect(m_screen, nullptr, this, nullptr);
     m_screen = screen;
+    if (m_screen) // a new resolution or scale: the surface is sized from the screen, place it again
+        connect(m_screen, &QScreen::geometryChanged, this, [this] { remap(); });
     emit targetScreenChanged();
-    if (isVisible()) {
-        hide();
-        m_placed = false;
-        sync();
-    }
+    remap();
 }
 
 void EdgeLightWindow::setShown(bool on) {
@@ -83,9 +94,9 @@ void EdgeLightWindow::sync() {
 void EdgeLightWindow::place() {
 #ifdef HAS_LAYERSHELL
     using Ls = LayerShellQt::Window;
-    const bool across = m_edge == QLatin1String("top") || m_edge == QLatin1String("bottom");
     const QRect g = m_screen->geometry();
-    const QSize size = across ? QSize(g.width(), m_thickness) : QSize(m_thickness, g.height());
+    const QSize size = surfaceSize(m_edge, g.size(), m_thickness);
+    setFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus | Qt::WindowTransparentForInput);
     setScreen(m_screen);
     resize(size);
     auto *ls = Ls::get(this);
@@ -101,7 +112,9 @@ void EdgeLightWindow::place() {
     ls->setCloseOnDismissed(false);
     ls->setExclusiveZone(-1); // the real screen edge, over panels' reserved space
     Ls::Anchors a;
-    if (m_edge == QLatin1String("top"))
+    if (m_edge == QLatin1String("full"))
+        a = Ls::Anchors(Ls::AnchorTop | Ls::AnchorBottom | Ls::AnchorLeft | Ls::AnchorRight);
+    else if (m_edge == QLatin1String("top"))
         a = Ls::Anchors(Ls::AnchorTop | Ls::AnchorLeft | Ls::AnchorRight);
     else if (m_edge == QLatin1String("left"))
         a = Ls::Anchors(Ls::AnchorLeft | Ls::AnchorTop | Ls::AnchorBottom);
@@ -112,7 +125,10 @@ void EdgeLightWindow::place() {
     ls->setAnchors(a);
     ls->setMargins(QMargins());
 #if HX_LAYERSHELL_VERSION >= 604
-    ls->setDesiredSize(across ? QSize(0, m_thickness) : QSize(m_thickness, 0)); // 0: stretched between the anchors
+    // 0: stretched between the anchors
+    const bool across = m_edge == QLatin1String("top") || m_edge == QLatin1String("bottom") || m_edge == QLatin1String("lower");
+    const bool full = m_edge == QLatin1String("full");
+    ls->setDesiredSize(full ? QSize(0, 0) : across ? QSize(0, size.height()) : QSize(size.width(), 0));
 #endif
     m_placed = true;
 #endif

@@ -10,6 +10,10 @@
 // loudness, bass and the beat), ripple 节拍涟漪 (a ring runs outward on each beat, as far as the beat is strong),
 // bars 频谱线 (the 32 bands along the track, bass in the middle), ribbon 流光 (palette colours flowing along the
 // track, faster when loud), sparkle 星光粒子 (sparks leave the track on highs and beats).
+// Data (#173): with an HX-UI-Qt HxAudioAnalyzer (`analyzer`, or the audio's own `analyzer`: AudioLevels feeds one
+// from the same capture) the bands, beat pulse and beats are HX-UI-Qt's (64 bands, its attack / release and kick
+// detection), so every style moves like HX-UI-Qt's visualisers; without one, AudioLevels' own `fine` / `pulse`.
+// `intensity` runs to 2 (200 %: longer bars, further rings), `sensitivity` 0.5..2 scales what was measured.
 // Idle costs nothing: it asks AudioLevels for sound only while `on` and a song plays and its window is shown; with no
 // sound it draws nothing, runs no animation and its repeaters are empty.
 //   AmbientLight { audio: audioLevels; card: playingSong; style: "ripple"; track: "island"; islandBox: ... }
@@ -24,7 +28,9 @@ Item {
     property var card: null            // the playing song, or null
     property bool on: true
     property string style: "ring"      // ring | halo | ripple | bars | ribbon | sparkle
-    property real intensity: 0.7       // 0..1
+    property real intensity: 0.7       // 0.1..2
+    property real sensitivity: 1       // 0.5..2: scales the measured bands and beat
+    property QtObject analyzer: null   // an HxAudioAnalyzer; falls back to audio.analyzer
     property var colors: ["#ffffff", "#ffffff", "#ffffff"]
     property string track: "island"    // island | line
     property rect islandBox: Qt.rect(0, 0, 0, 0)
@@ -36,16 +42,28 @@ Item {
     property real phaseOffset: 0
     property real phaseSpan: 1
     property real reach: track === "island" ? 15 : 56 // daozai src/message_light.rs:24 REACH
-    property int samples: style === "ring" ? 64 : track === "island" ? 72 : 48
+    // a straight track gets a bar about every 14 px (a 2560 px edge: 160 bars), so bars are bars, not 4 px dots
+    property int samples: track === "line" ? Math.max(48, Math.min(160, Math.round(Math.hypot(lineTo.x - lineFrom.x, lineTo.y - lineFrom.y) / 14)))
+                        : style === "ring" ? 64 : 72
 
     readonly property bool wanted: on && !!card && !!audio && (!Window.window || Window.window.visible)
     readonly property bool live: wanted && !!audio.available && !!audio.audible
-    readonly property var fine: live && audio.fine ? audio.fine : []
-    readonly property real level: live ? audio.level : 0
-    readonly property real bass: live ? audio.bass : 0
-    readonly property int beats: live ? audio.beats : 0
-    readonly property real pulse: live ? audio.pulse || 0 : 0 // the last beat: jumps on it, then falls off
-    readonly property real k: Math.max(0.05, Math.min(1, intensity))
+    readonly property QtObject an: analyzer ? analyzer : audio && audio.analyzer ? audio.analyzer : null
+    readonly property real sens: Math.max(0.5, Math.min(2, sensitivity))
+    readonly property var fine: !live ? [] : an ? an.bands : audio.fine ? audio.fine : []
+    readonly property real level: !live ? 0 : Math.min(1, (an ? an.rms * 2 : audio.level) * sens)
+    readonly property real bass: !live ? 0 : Math.min(1, (an ? an.bass : audio.bass) * sens)
+    property int anBeats: 0 // HX-UI-Qt's kicks (HxAudioAnalyzer.beat), counted like AudioLevels.beats
+    property real anStrength: 1
+    Connections {
+        target: root.live ? root.an : null
+        ignoreUnknownSignals: true
+        function onBeat(strength) { root.anStrength = strength; root.anBeats++ }
+    }
+    readonly property int beats: !live ? 0 : an ? anBeats : audio.beats
+    // the last beat: jumps on it, then falls off
+    readonly property real pulse: !live ? 0 : Math.min(1, (an ? an.beatPulse : audio.pulse || 0) * sens)
+    readonly property real k: Math.max(0.05, Math.min(2, intensity))
     readonly property real high: {
         const f = fine, n = f.length
         let s = 0
@@ -135,7 +153,7 @@ Item {
     // the band a point shows: bass in the middle of the track, highs at its ends
     function bandAt(u) {
         const n = fine.length
-        return n ? fine[Math.min(n - 1, Math.floor(Math.abs(2 * u - 1) * n))] || 0 : 0
+        return n ? Math.min(1.3, (fine[Math.min(n - 1, Math.floor(Math.abs(2 * u - 1) * n))] || 0) * sens) : 0
     }
 
     // ---- halo 柔光呼吸: 岛仔's glow profile (message_light.rs GLOW) as stacked strokes, breathing with the sound ----
@@ -165,7 +183,7 @@ Item {
         if (!live)
             return
         if (style === "ripple" || style === "ring") {
-            rippleStrength = Math.max(0.35, pulse)
+            rippleStrength = Math.max(0.35, an ? Math.min(1, anStrength * sens) : pulse)
             rippleNext++ // ring (rippleNext - 1) % 4 runs
         } else if (style === "sparkle") {
             sparks.burst(Math.round(6 + 14 * pulse))
@@ -212,22 +230,26 @@ Item {
 
     // ---- bars 频谱线 / ring 圆环频谱: one bar per point, its band's level, standing out of the track. The ring's bars
     // are mirrored (bass in the middle, highs at both ends), coloured by band, and kick up with the beat ----
+    // every bar kicks on the beat (#173: the flash used to fade out towards the highs, and the straight-track bars
+    // ignored the beat altogether)
+    readonly property real barStep: points.length > 1 ? trackLength / (points.length - 1) : 4
     Repeater {
+        objectName: "bars"
         model: (root.style === "bars" || root.style === "ring") && root.live ? root.points.length : 0
         Rectangle {
             required property int index
             readonly property var p: root.points[index] || ({ x: 0, y: 0, nx: 0, ny: 1, u: 0 })
             readonly property real side: Math.abs(2 * p.u - 1) // 0 in the middle (bass) .. 1 at the ends (air)
             readonly property bool ring: root.style === "ring"
-            readonly property real v: root.bandAt(p.u) * (ring ? 0.75 + 0.5 * root.pulse * (1 - side) : 1)
-            width: root.track === "island" ? (ring ? 2.4 : 2) : 4
+            readonly property real v: root.bandAt(p.u) * (0.75 + 0.55 * root.pulse)
+            width: root.track === "island" ? (ring ? 2.4 : 2) : Math.max(3, Math.min(10, root.barStep * 0.55))
             height: (ring ? 2 : 1.5) + Math.min(1.3, v) * root.reach * (0.6 + root.k)
             radius: width / 2
             x: p.x - width / 2
             y: p.y
             transformOrigin: Item.Top
             rotation: Math.atan2(p.ny, p.nx) * 180 / Math.PI - 90
-            opacity: ring ? 0.55 + 0.45 * Math.min(1, v) : 0.9 // an opacity change keeps the bar's colour (material)
+            opacity: Math.min(1, (ring ? 0.55 : 0.6) + 0.45 * Math.min(1, v) + 0.3 * root.pulse) // keeps the colour (material)
             color: root.tint(root.phaseOffset + (ring ? side * 0.66 : p.u) * root.phaseSpan, 1)
             antialiasing: true
         }
