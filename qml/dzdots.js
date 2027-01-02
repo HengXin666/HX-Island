@@ -22,6 +22,8 @@ var DOCK_A = 0.9           // fisheye peak: the icon under the cursor is 1.9×
 var DOCK_SIGMA = 30        // fisheye width in px: scale = 1 + A·exp(-(dx/σ)²)
 var DOCK_K = 380           // the open/close spring, the dots' own
 var DOCK_ZETA = 0.86
+var DOCK_GRAY = [178, 178, 186]   // daozai src/theme.rs:27 GRAY: the shown page's block (α .30, src/app.rs:6279)
+var DOCK_INK_ON = [213, 213, 217] // mix(GRAY, WHITE, 0.45): the shown page's icon (daozai src/app.rs:6279)
 
 // the springs themselves are 岛仔's Spring from qml/dzanim.js (step / settled / damping, daozai src/anim.rs): a dot
 // is { pos, vel, target, k: DOT_K, c: damping(DOT_K, DOT_ZETA) }
