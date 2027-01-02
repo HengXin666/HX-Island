@@ -192,7 +192,7 @@ qdbus6 org.kde.plasmashell /PlasmaShell evaluateScript "$(cat plasmoid/tools/che
 | `[island] pinnedPage` | | 固定的那一页, 由界面里的图钉写入 |
 | `[panel] thickness` | `50` | 顶部面板的厚度 |
 | `[theme] mode` / `accent` | `dark` / `#ff88ff` | `dark`, `light`, `system`; 强调色 |
-| `[render] loop` / `backend` / `releaseAfterMs` | `basic` / `software` / `1500` | 渲染循环, 后端, 收起后多久丢掉场景图缓存 |
+| `[render] loop` / `backend` / `releaseAfterMs` / `frameLog` | `basic` / `software` / `30000` / `false` | 渲染循环, 后端, 收起后多久丢掉场景图缓存, 每帧打一行 `[frame]` (同 `HX_ISLAND_FRAMELOG=1`) |
 | `[tray] enabled` / `pinned` | `true` / | 在岛的托盘页托管 StatusNotifierItem; `pinned` 是空闲时黑丸里最多 3 个托盘项的 Id (`hx-island tray --list`) |
 
 </details>

@@ -145,6 +145,27 @@ function body(x, y, w, h, p, feather, pill) {
     return flush(pts, y)
 }
 
+// How many fills shadow() returns at most for this feather: DzOutline keeps that many layers from the start, so
+// opening does not create them on its first frames (#133)
+function shadowCount(steps, pill, feather) {
+    if (pill)
+        return 4
+    var grows = [10, 6.5, 3.5, 1.5], n = 0
+    for (var l = 0; l < grows.length; ++l)
+        n += Math.max(1, Math.min(steps || 4, Math.round(grows[l] * 0.9 / (feather || 1))))
+    return n
+}
+
+// The hole of each shadow fill: the body's outline one physical px inside its antialiased edge. Everything inside
+// is covered by the opaque body, so the nested fills are drawn as bands around it and the software rasteriser fills
+// only the fade, not the whole island 39 times a frame (#133). The pill's few fills stay solid (null)
+function shadowHole(x, y, w, h, p, feather, pill) {
+    if (pill)
+        return null
+    var half = (feather || 1) * 0.5
+    return flush(grown(outline(sections(x, y, x + w, y + h, p.flare, p.flareH, p.radius)), -half, y), y)
+}
+
 // the top edge is the screen's edge and is never feathered: carry both ends one px past it, so an antialiased fill
 // does not grey the first pixel row
 function flush(pts, y0) {

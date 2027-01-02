@@ -22,7 +22,7 @@ public:
         QString component;  // IslandSurface (module IslandUi)
         LayerSpec layer;    // layer.size = the full size
         QSize smallSize;    // empty: always full size
-        int releaseAfterMs = 1500;
+        int releaseAfterMs = 30000;
     };
     SurfaceWindow(QQmlEngine *engine, QScreen *screen, Spec spec, const QVariantMap &props);
     bool ok() const { return rootObject() != nullptr; }
