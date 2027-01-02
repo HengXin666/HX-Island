@@ -116,16 +116,16 @@
 - 匹配: 所有 `Notify` 调用; 通知服务主人 (`GetNameOwner org.freedesktop.Notifications`, 之后 NameOwnerChanged 时重建监视连接) 发出的方法回复 (拿到它给的 id) 和 `NotificationClosed`, `ActionInvoked` 信号
 - 应用: `desktop-entry` 提示, 没有时按发送者进程 (`GetConnectionUnixProcessID`, 与 Plasma 同一做法) 找 desktop entry; 名字取 `x-kde-display-appname` > desktop entry 的 Name > app_name; 图标取 desktop entry 的 Icon (`app:<名字>` 或文件路径) > app_icon; `transient` 的通知 (音量之类) 和 `ignore` 里的应用不算
 - 已读: 用户在 Plasma 里关掉或点了它 (NotificationClosed 原因 2, ActionInvoked), 应用自己撤回 (原因 3, QQ 看过会话就撤), 或在岛上点了那个应用 / 全部已读; 只是弹窗超时 (原因 1) 仍算未读. 每个应用最多记 99 条
-- 卡片 `notify/inbox` (kind notify, urgency 1): 最新那个应用的图标和名字, value 是总未读, `items` 是每个应用 `{app, name, icon, unread, rows}`, rows 是最近 3 条 `{id, summary, body, at}`; body 默认为空 (`show_body: true` 才给), 验证码在 summary / body 里一律打码 (`4****0`); `detail.bodyHidden` 为真时页头写「正文已隐藏」
+- 卡片 `notify/inbox` (kind notify, urgency 1): 最新那个应用的图标和名字, value 是总未读, `items` 是每个应用 `{app, name, icon, unread, rows}`, rows 是最近 3 条 `{id, summary, body, at}`; body 默认为空 (`show_body: true` 才给), 验证码在 summary / body 里一律打码 (`••••••`, 同岛仔; 验证码高亮关掉也照样打码); `detail.bodyHidden` 为真时页头写「正文已隐藏」
 - 点一个应用: 它最新一条带 `default` 动作的通知走 Plasma 的 `org.kde.NotificationManager.InvokeAction(id, "default")` (应用自己打开对应会话); 没有这个动作或不是 Plasma 时按 desktop entry 启动 (`kioclient exec` / `gio launch` / `gtk-launch`, 单实例应用会把已有窗口叫出来); 之后这个应用记为已读. Wayland 下应用拿不到激活令牌时 KWin 可能只让任务栏闪一下
 - 验证码: summary + body 里离关键字 (验证码 校验码 动态码 确认码 code OTP passcode PIN ...) 40 个字以内的 4 到 8 位数字, 或带数字的大写字母数字串; 价格, 日期里的年份, 时间, 手机号不算. 出 `notify/otp` (kind otp, urgency 2, value 是完整的码), 动作 `copy` (复制) 和 `dismiss`; `otp_hide_s` 秒 (默认 60, 可设 30 / 300) 后自己消失, `detail.hideSec` 带上这个秒数, 页面从 updatedAt 倒数「N 秒后隐藏」 (只在页面在屏上时每秒走一次). 复制: 岛进程里用 QClipboard (点击刚发生, Wayland 允许设剪贴板), 带 `x-kde-passwordManagerHint: secret` 不进 Klipper 历史; 没有 GUI 时走 Klipper `setClipboardContents`
-- 横幅 `notify/banner` (kind banner, 不是页面也不是收起的活动, 是岛的一个状态): 每条通知都从刘海往下长出来 (同一条轮廓和肩膀, 岛仔 notice 宽 334, 展开后 419), 显示应用图标和名字, summary, **完整正文** (`detail.rich`: `safeRichText` 把标记转成安全的 StyledText, 只留 b i u br 和 http/https/mailto 链接, 其余标签丢掉只留文字, script/style 连内容一起丢, 裸链接自动可点; 验证码照样打码), 图片 (`image-data` 转成 256 px 以内的 PNG data URL, 或 `image-path`), 以及通知自带的动作 (`act:<key>`, 有 `default` 时多一个「打开」)
+- 横幅 `notify/banner` (kind banner, 不是页面也不是收起的活动, 是岛的一个状态): 每条通知都从刘海往下长出来 (同一条轮廓和肩膀, 岛仔 notice 宽 334, 展开后 419), 显示应用图标和名字, summary, **完整正文** (`detail.rich`: `safeRichText` 把标记转成安全的 StyledText, 只留 b i u br 和 http/https/mailto 链接, 其余标签丢掉只留文字, script/style 连内容一起丢, 裸链接自动可点; 验证码照样打码), 图片 (`image-data` 转成 256 px 以内的 PNG data URL, 或 `image-path`), 以及通知自带的动作 (`act:<key>`, 有 `default` 时多一个「打开」)。`show_body` 关 (默认, 同岛仔 notification_preview) 时横幅只有应用图标和名字加「有新消息」: 没有 summary (发送人), 没有正文, 没有图片 (`detail.bodyHidden` 为真)
 - 横幅时长: 应用给了 expire_timeout 就用它; 0 或紧急 (urgency 2) 一直留着直到点掉; 否则 `banner_s` (默认 6 秒) 加每字 60 ms, 最多 20 秒. 指针停在上面或点开时暂停倒计时, 页面倒数到 0 发 `expire:<id>`. 点横幅展开全文 (超过 260 px 在里面滚动)
 - 动作回到应用: 镜像模式 (Plasma 是通知服务) 走 `org.kde.NotificationManager.InvokeAction(id, key)`, Plasma 再发 ActionInvoked 给应用; 接管模式由岛自己发 `ActionInvoked` 和 `NotificationClosed(id, 2)`. 「关闭」只在岛上收起 (镜像模式下不去关 Plasma 的弹窗)
 - 勿扰: Plasma 的 `Inhibited` 属性 (只读, 听 PropertiesChanged) 或 `dnd: true` 时只有紧急通知出横幅, 其余只进消息页. 新通知直接顶掉旧横幅 (旧的在消息页里), 紧急横幅在前时新的排队, 数量显示为 +N
 - 接管系统通知 (`takeover: true`, 默认关): 只在 `org.freedesktop.Notifications` 没人占时 (DontQueue, DontAllowReplacement) 注册成通知服务, 不排队不抢; Plasma 在跑时岛仍是镜像, 两边都会弹. 要只看岛上的, 先在 Plasma 里关掉通知弹窗 (或不让它占这个名字), 岛不改 Plasma 的任何设置. 岛退出时放掉名字
 - 消息页: 仍按应用分组列未读, 动作 `dismiss:<id>` 关掉一条, `clear` 全部已读; `show_body` 打开时行里带 `rich`
-- 收起的岛: 验证码排在授权之后 (`key` 图标, 「验证码 4****0」), 未读排在最后 (应用图标, 应用名, 未读数); 验证码卡即使那个应用在前台也弹出
+- 收起的岛: 验证码排在授权之后 (`key` 图标, 「验证码 ••••••」), 未读排在最后 (应用图标, 应用名, 未读数); 验证码卡即使那个应用在前台也弹出
 
 ## shelf
 

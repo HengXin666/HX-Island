@@ -138,10 +138,9 @@ function liveLabel(c) {
     }
 }
 
-// "482910" -> "4****0": a verification code wherever it is only previewed (= notify_parse maskOtp)
+// "482910" -> "••••••": a verification code wherever it is only previewed (= notify_parse maskOtp, 岛仔 mail_privacy mask)
 function maskOtp(code) {
-    const s = String(code || "")
-    return s.length <= 2 ? "*".repeat(s.length) : s[0] + "*".repeat(s.length - 2) + s[s.length - 1]
+    return "\u2022".repeat(6)
 }
 
 // the system notice to show in the pill right now (the osd provider keeps one card, gone after a moment), or null
@@ -246,7 +245,7 @@ const daozaiPages = [
     { key: "health", icon: "dz:health",      name: "健康",     file: "HealthPage.qml",     kinds: ["reminder", "health"] },
     { key: "shelf", icon: "dz:shelf",       name: "置物架",   file: "ShelfPage.qml",      kinds: ["shelf", "clip"] },
     { key: "tasks", icon: "dz:tasks",       name: "待办",     file: "TodoPage.qml",       kinds: ["todo"] },
-    { key: "mail", icon: "dz:mail",        name: "邮箱",     file: "MailPage.qml",       kinds: ["notify", "otp", "mail"] },
+    { key: "mail", icon: "dz:mail",        name: "通知",     file: "MailPage.qml",       kinds: ["notify", "otp", "mail"] },
     { key: "quota", icon: "dz:quota",       name: "AI 额度",  file: "QuotaPage.qml",      kinds: ["quota"] },
     { key: "calendar", icon: "dz:calendar",    name: "日程",     file: "AgendaPage.qml",     kinds: ["agenda"] },
     { key: "weather", icon: "dz:weather",     name: "天气",     file: "WeatherPage.qml",    kinds: ["weather"] },

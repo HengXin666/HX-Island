@@ -130,7 +130,7 @@ const QList<DaozaiPage> &daozaiPages() {
         {QStringLiteral("health"), QStringLiteral("健康")},
         {QStringLiteral("shelf"), QStringLiteral("置物架"), false}, // off until turned on (设置 › 页面管理)
         {QStringLiteral("tasks"), QStringLiteral("待办")},
-        {QStringLiteral("mail"), QStringLiteral("邮箱")},
+        {QStringLiteral("mail"), QStringLiteral("通知")},
         {QStringLiteral("quota"), QStringLiteral("AI 额度")},
         {QStringLiteral("calendar"), QStringLiteral("日程")},
         {QStringLiteral("weather"), QStringLiteral("天气")},

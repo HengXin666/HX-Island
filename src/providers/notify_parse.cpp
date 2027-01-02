@@ -158,14 +158,16 @@ int bannerTimeout(int expireTimeout, int urgency, int lingerMs, qsizetype textLe
     return int(std::min<qint64>(20'000, lingerMs + 60 * qint64(textLength)));
 }
 
-Card bannerCard(const Banner &b, int queued) {
+Card bannerCard(const Banner &b, int queued, bool showBody) {
     Card c;
     c.id = QStringLiteral("notify/banner");
     c.provider = QStringLiteral("notify");
     c.kind = QStringLiteral("banner");
     c.title = b.notice.appName;
-    c.subtitle = b.notice.summary;
-    c.value = b.notice.body;
+    // 显示通知正文 off (the default, as 岛仔's notification_preview, extras.rs:765-770 where the alert's title is the app):
+    // the banner says which app has something, not who sent it or what it says — no summary, no body, no picture
+    c.subtitle = showBody ? b.notice.summary : QString();
+    c.value = showBody ? b.notice.body : bodyHiddenText();
     c.icon = b.notice.icon;
     c.app = b.notice.desktopEntry;
     c.urgency = 1; // never the reminder surface (urgency 3) or a pill activity: the banner is its own state
@@ -174,8 +176,9 @@ Card bannerCard(const Banner &b, int queued) {
     for (const auto &[key, label] : b.actions)
         c.actions.append(Action{QStringLiteral("act:") + key, label, {}, QStringLiteral("plain")});
     c.detail = {{QStringLiteral("id"), qlonglong(b.notice.id)},
-                {QStringLiteral("rich"), b.rich},
-                {QStringLiteral("image"), b.image},
+                {QStringLiteral("rich"), showBody ? b.rich : QString()},
+                {QStringLiteral("bodyHidden"), !showBody},
+                {QStringLiteral("image"), showBody ? b.image : QString()},
                 {QStringLiteral("timeoutMs"), b.timeoutMs},
                 {QStringLiteral("critical"), b.urgency >= 2},
                 {QStringLiteral("hasDefault"), b.hasDefault},
@@ -224,11 +227,11 @@ std::optional<Otp> findOtp(const QString &summary, const QString &body) {
     return Otp{best->code};
 }
 
-QString maskOtp(const QString &code) {
-    if (code.size() <= 2)
-        return QString(code.size(), u'*');
-    return code.left(1) + QString(code.size() - 2, u'*') + code.right(1);
+QString maskOtp(const QString &) {
+    return QString(6, QChar(0x2022)); // daozai mail_privacy.rs mask(): six bullets, not even the code's length shows
 }
+
+QString bodyHiddenText() { return QStringLiteral("有新消息"); }
 
 QString maskIn(const QString &text, const QString &code) {
     if (code.isEmpty())

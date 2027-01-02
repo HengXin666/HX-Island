@@ -19,7 +19,7 @@ Page {
         { key: "health", name: "健康", text: "喝水与久坐提醒", icon: "heart" },
         { key: "shelf", name: "置物架", text: "拖到岛上的文件与剪贴板记录", icon: "package" },
         { key: "tasks", name: "待办", text: "任务清单与到期提醒", icon: "list" },
-        { key: "mail", name: "邮箱", text: "通知与验证码", icon: "inbox" },
+        { key: "mail", name: "通知", text: "通知与验证码", icon: "inbox" },
         { key: "quota", name: "AI 额度", text: "Agent 剩余额度", icon: "gauge" },
         { key: "calendar", name: "日程", text: "月历与会议提醒", icon: "calendar" },
         { key: "weather", name: "天气", text: "当地天气与七日预报", icon: "cloud-sun" },
