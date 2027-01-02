@@ -1,8 +1,10 @@
 // messengers: which processes are a WeChat / QQ instance and how they are numbered (岛仔 src/messenger identity:
 // start order, no rebind when another instance quits, a reused pid is a new instance), the fixture the UI is built
 // against, and the live provider against a private dbus-daemon: a fake StatusNotifierWatcher + item owned by this
-// process (so GetConnectionUnixProcessID names it) and a fake notification server. Skips the bus part when
-// dbus-daemon is not installed
+// process (so GetConnectionUnixProcessID names it) and a fake notification server (with Plasma's
+// org.kde.NotificationManager.InvokeAction). Every other app that notifies or asks for attention is a rail entry too
+// (#54 Round 2): one per app, newest first, the system's notifiers excluded. Skips the bus part when dbus-daemon is
+// not installed
 #include <QDBusAbstractAdaptor>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -88,6 +90,17 @@ public slots:
 signals:
     void NewIcon();
     void NewStatus(const QString &status);
+};
+
+// Plasma's server also takes InvokeAction(id, key) (the island's notify provider uses it in mirror mode)
+class ManagerAdaptor : public QDBusAbstractAdaptor {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.NotificationManager")
+public:
+    explicit ManagerAdaptor(QObject *parent) : QDBusAbstractAdaptor(parent) {}
+    QList<QPair<uint, QString>> invoked;
+public slots:
+    void InvokeAction(uint id, const QString &key) { invoked.append({id, key}); }
 };
 
 class NotifyAdaptor : public QDBusAbstractAdaptor {
@@ -193,7 +206,10 @@ private slots:
     void fixtureServesTwoWeChatsAndAQq() {
         std::unique_ptr<MessengersProvider> p(MessengersProvider::fromFixture(":/hx-island/messengers.json"));
         QVERIFY(p->fake());
-        QCOMPARE(p->instances().size(), 3);
+        QCOMPARE(p->instances().size(), 4);
+        QCOMPARE(at(*p, 3).value("app").toString(), QString("org.telegram.desktop")); // another message source
+        QCOMPARE(at(*p, 3).value("icon").toUrl(), QUrl("image://appicon/org.telegram.desktop"));
+        QCOMPARE(at(*p, 3).value("id").toString(), QString("app:org.telegram.desktop"));
         QCOMPARE(at(*p, 0).value("app").toString(), QString("wechat"));
         QCOMPARE(at(*p, 1).value("app").toString(), QString("wechat"));
         QCOMPARE(at(*p, 1).value("index").toInt(), 2);
@@ -211,7 +227,16 @@ private slots:
         p->simulateArrival(at(*p, 2).value("id").toString());
         QCOMPARE(arrived.size(), 1);
         QCOMPARE(arrived.at(0).at(1).toString(), QString("qq"));
-        QVERIFY(at(*p, 2).value("unread").toBool());
+        QVERIFY(at(*p, 0).value("unread").toBool()); // newest first: the QQ that just got a message
+        QCOMPARE(at(*p, 0).value("app").toString(), QString("qq"));
+        p->simulateArrival("app:org.telegram.desktop");
+        QCOMPARE(at(*p, 0).value("app").toString(), QString("org.telegram.desktop"));
+        QCOMPARE(arrived.last().at(1).toString(), QString("org.telegram.desktop"));
+        QCOMPARE(at(*p, 1).value("app").toString(), QString("qq"));
+        // excluded in settings: gone from the rail
+        p->setExclude({"ORG.TELEGRAM.DESKTOP"});
+        QCOMPARE(p->instances().size(), 3);
+        QCOMPARE(at(*p, 0).value("app").toString(), QString("qq"));
     }
 
     void createHonoursTheFakeEnvironment() {
@@ -219,7 +244,8 @@ private slots:
         std::unique_ptr<MessengersProvider> p(MessengersProvider::create({}));
         qunsetenv("HX_ISLAND_FAKE_MESSENGERS");
         QVERIFY(p->fake());
-        QCOMPARE(p->instances().size(), 3);
+        QCOMPARE(p->instances().size(), 4);
+        QVERIFY(p->exclude().contains("org.kde.powerdevil")); // the system's notifiers by default
     }
 
     void liveTrayItemAndNotifications() {
@@ -311,6 +337,152 @@ private slots:
         QCOMPARE(p.instances().size(), 2);
         p.activate(mine);
         QTRY_COMPARE(done.last().at(1).toString(), QString("refused"));
+
+        daemon.kill();
+        daemon.waitForFinished(2000);
+    }
+
+    // every other app: a notification (by its desktop-entry, or its app_name) makes its entry with a count, newest
+    // first; a system notifier is left out; a click runs the notification's default action through the server; a
+    // tray item of another app that says NeedsAttention is an entry too, raised by its Activate
+    void otherAppsAreMessageSources() {
+        const QString exe = QStandardPaths::findExecutable("dbus-daemon");
+        if (exe.isEmpty())
+            QSKIP("no dbus-daemon");
+        QProcess daemon;
+        daemon.start(exe, {"--session", "--nofork", "--print-address"});
+        QVERIFY(daemon.waitForReadyRead(5000));
+        const QByteArray address = daemon.readLine().trimmed();
+        const auto conn = [&](const char *name) { return QDBusConnection::connectToBus(QString::fromUtf8(address), QStringLiteral("other-") + QString::fromLatin1(name)); };
+
+        QDBusConnection watcherBus = conn("watcher");
+        QObject watcherObject;
+        auto *watcher = new WatcherAdaptor(&watcherObject);
+        QVERIFY(watcherBus.registerObject("/StatusNotifierWatcher", &watcherObject, QDBusConnection::ExportAdaptors));
+        QVERIFY(watcherBus.registerService("org.kde.StatusNotifierWatcher"));
+        QDBusConnection serverBus = conn("server");
+        QObject serverObject;
+        auto *server = new NotifyAdaptor(&serverObject);
+        auto *manager = new ManagerAdaptor(&serverObject);
+        QVERIFY(serverBus.registerObject("/org/freedesktop/Notifications", &serverObject, QDBusConnection::ExportAdaptors));
+        QVERIFY(serverBus.registerService("org.freedesktop.Notifications"));
+
+        // this process posts: no WeChat / QQ runs
+        const qint64 me = QCoreApplication::applicationPid();
+        // and a second Telegram (another -workdir: its own main process 7002, a helper 7003 under it)
+        const QString tgExe = "/usr/bin/telegram-desktop";
+        const msg::ProcTable t = table({proc(me, 1, 500, "tst_messengers"), proc(7002, 1, 900, "telegram-deskto", tgExe),
+                                        proc(7003, 7002, 950, "telegram-deskto", tgExe)});
+        MessengersProvider p(conn("island"), address);
+        p.setProcSource([t] { return t; });
+        p.start();
+        QCOMPARE(p.instances().size(), 0);
+        QTRY_VERIFY(p.monitoring());
+        QSignalSpy arrived(&p, &MessengersProvider::arrived);
+        QSignalSpy done(&p, &MessengersProvider::activated);
+
+        QDBusConnection appBus = conn("app");
+        const auto notify = [&](const QString &appName, const QVariantMap &hints, const QStringList &actions = {}) {
+            QDBusMessage m = QDBusMessage::createMethodCall("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                                                            "org.freedesktop.Notifications", "Notify");
+            m << appName << 0u << QString() << QString("someone") << QString("a body") << actions << hints << -1;
+            const QDBusReply<uint> r = appBus.call(m, QDBus::BlockWithGui);
+            return r.isValid() ? r.value() : 0u;
+        };
+        const uint tg = notify("Telegram Desktop", {{"desktop-entry", "org.telegram.desktop"}}, {"default", "查看"});
+        QVERIFY(tg);
+        QTRY_COMPARE(p.instances().size(), 1);
+        QCOMPARE(at(p, 0).value("id").toString(), QString("app:org.telegram.desktop"));
+        QCOMPARE(at(p, 0).value("app").toString(), QString("org.telegram.desktop"));
+        QCOMPARE(at(p, 0).value("index").toInt(), 1);
+        QCOMPARE(at(p, 0).value("icon").toUrl(), QUrl("image://appicon/org.telegram.desktop"));
+        QTRY_COMPARE(at(p, 0).value("count").toInt(), 1);
+        QCOMPARE(arrived.size(), 1);
+        QCOMPARE(arrived.at(0).at(1).toString(), QString("org.telegram.desktop"));
+        notify("Telegram Desktop", {{"desktop-entry", "org.telegram.desktop.desktop"}}); // the same app
+        QTRY_COMPARE(at(p, 0).value("count").toInt(), 2);
+        QCOMPARE(p.instances().size(), 1);
+
+        // by app_name only (no desktop-entry), then newest first
+        notify("discord", {});
+        QTRY_COMPARE(p.instances().size(), 2);
+        QCOMPARE(at(p, 0).value("app").toString(), QString("discord"));
+        QCOMPARE(at(p, 1).value("app").toString(), QString("org.telegram.desktop"));
+
+        // the system's own notifiers: no entry, no light
+        const int lights = int(arrived.size());
+        notify("Power Management", {{"desktop-entry", "org.kde.powerdevil"}});
+        notify("Discover", {{"desktop-entry", "org.kde.discover.notifier"}});
+        notify("HX-Island", {});
+        QTest::qWait(300);
+        QCOMPARE(p.instances().size(), 2);
+        QCOMPARE(int(arrived.size()), lights);
+
+        // the user dismisses discord's: read; its poster (this process) runs, so the entry stays
+        emit server->NotificationClosed(notify("discord", {}), 2);
+        QTest::qWait(100);
+
+        // a click on Telegram: its newest notification's default action through the server
+        p.activate("app:org.telegram.desktop");
+        QTRY_COMPARE(done.size(), 1);
+        QCOMPARE(done.at(0).at(1).toString(), QString("action"));
+        QCOMPARE(manager->invoked.size(), 1);
+        QCOMPARE(manager->invoked.at(0).first, tg);
+        QCOMPARE(manager->invoked.at(0).second, QString("default"));
+        QCOMPARE(at(p, 1).value("unread").toBool(), false);
+        QCOMPARE(at(p, 1).value("count").toInt(), 0);
+
+        // another app's tray item asks for attention: an entry (newest first), raised by Activate
+        QObject itemObject;
+        auto *item = new ItemAdaptor(&itemObject);
+        item->idValue = "org.kde.kdeconnect.daemon";
+        QVERIFY(appBus.registerObject("/StatusNotifierItem", &itemObject, QDBusConnection::ExportAdaptors));
+        watcher->add(appBus.baseService() + "/StatusNotifierItem");
+        QTest::qWait(300);
+        QCOMPARE(p.instances().size(), 2); // Active: not a message
+        item->setStatus("NeedsAttention");
+        QTRY_COMPARE(p.instances().size(), 3);
+        QCOMPARE(at(p, 0).value("id").toString(), QString("app:org.kde.kdeconnect.daemon"));
+        QVERIFY(at(p, 0).value("unread").toBool());
+        QCOMPARE(at(p, 0).value("count").toInt(), -1);
+        QCOMPARE(arrived.last().at(1).toString(), QString("org.kde.kdeconnect.daemon"));
+        item->blink(); // other apps' icon changes are no message
+        p.activate("app:org.kde.kdeconnect.daemon");
+        QTRY_COMPARE(item->activations, 1);
+        QTRY_COMPARE(done.last().at(1).toString(), QString("sni"));
+        QVERIFY(!at(p, 0).value("unread").toBool());
+
+        // excluded later (the settings list): gone from the rail, anyUnread ignores it
+        notify("discord", {});
+        QTRY_VERIFY(p.anyUnread());
+        p.setExclude({"discord"});
+        QVERIFY(!p.anyUnread());
+        for (const QVariant &v : p.instances())
+            QVERIFY(v.toMap().value("app").toString() != "discord");
+
+        // two instances of one app, told apart by their main process: one entry each, numbered in start order
+        const int before = int(p.instances().size());
+        notify("Telegram Desktop", {{"desktop-entry", "org.telegram.desktop"}, {"sender-pid", qint64(7002)}});
+        QTRY_COMPARE(int(p.instances().size()), before + 1);
+        QCOMPARE(at(p, 0).value("id").toString(), QString("app:org.telegram.desktop#7002"));
+        QCOMPARE(at(p, 0).value("app").toString(), QString("org.telegram.desktop"));
+        QCOMPARE(at(p, 0).value("count").toInt(), 1);
+        notify("Telegram Desktop", {{"desktop-entry", "org.telegram.desktop"}, {"sender-pid", qint64(7003)}}); // its helper
+        QTRY_COMPARE(at(p, 0).value("count").toInt(), 2);
+        QCOMPARE(int(p.instances().size()), before + 1);
+        int indexOfFirst = 0, indexOfSecond = 0;
+        for (const QVariant &v : p.instances()) {
+            const QVariantMap m = v.toMap();
+            if (m.value("id") == "app:org.telegram.desktop")
+                indexOfFirst = m.value("index").toInt();
+            if (m.value("id") == "app:org.telegram.desktop#7002")
+                indexOfSecond = m.value("index").toInt();
+        }
+        QCOMPARE(indexOfFirst, 1); // this process started before 7002
+        QCOMPARE(indexOfSecond, 2);
+        notify("Telegram Desktop", {{"desktop-entry", "org.telegram.desktop"}}); // the first one again
+        QTRY_COMPARE(at(p, 0).value("id").toString(), QString("app:org.telegram.desktop"));
+        QCOMPARE(int(p.instances().size()), before + 1);
 
         daemon.kill();
         daemon.waitForFinished(2000);

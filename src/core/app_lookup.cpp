@@ -54,7 +54,7 @@ DesktopEntry parseDesktopEntry(const QString &file, const QByteArray &text, cons
     return e;
 }
 
-AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys, const QString &prefix) {
+DesktopEntry entryFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys, const QString &prefix) {
     for (const QString &key : keys) {
         if (key.isEmpty())
             continue;
@@ -65,7 +65,7 @@ AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &ke
                                e.wmClass.compare(key, Qt::CaseInsensitive) == 0 ||
                                e.name.compare(key, Qt::CaseInsensitive) == 0;
             if (match && !e.name.isEmpty())
-                return {e.name, e.icon, {}};
+                return e;
         }
     }
     if (prefix.size() >= 4) {
@@ -78,9 +78,16 @@ AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &ke
             only = &e;
         }
         if (only)
-            return {only->name, only->icon, {}};
+            return *only;
     }
     return {};
+}
+
+AppInfo appFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys, const QString &prefix) {
+    const DesktopEntry e = entryFromEntries(entries, keys, prefix);
+    if (e.file.isEmpty() && e.name.isEmpty())
+        return {};
+    return {e.name, e.icon, {}};
 }
 
 QString appImageName(const QString &path) {
@@ -128,9 +135,10 @@ const QList<DesktopEntry> &installedEntries() {
 
 } // namespace
 
-AppInfo appForProcess(qint64 pid, const QString &itemId) {
+namespace {
+// the lookup keys of a process (its AppImage, exe, comm, the item's Id), its program name and AppImage prefix
+QStringList processKeys(qint64 pid, const QString &itemId, QString &program, QString &prefix) {
     QStringList keys;
-    QString program, prefix;
     if (pid > 0) {
         const QString exePath = QFile::symLinkTarget(QStringLiteral("/proc/%1/exe").arg(pid));
         const QString exe = QFileInfo(exePath).fileName();
@@ -162,9 +170,24 @@ AppInfo appForProcess(qint64 pid, const QString &itemId) {
             program = exe;
     }
     keys << itemId;
+    return keys;
+}
+} // namespace
+
+AppInfo appForProcess(qint64 pid, const QString &itemId) {
+    QString program, prefix;
+    const QStringList keys = processKeys(pid, itemId, program, prefix);
     AppInfo a = appFromEntries(installedEntries(), keys, prefix);
     a.program = program;
     return a;
 }
+
+DesktopEntry entryForProcess(qint64 pid, const QString &itemId) {
+    QString program, prefix;
+    const QStringList keys = processKeys(pid, itemId, program, prefix);
+    return entryFromEntries(installedEntries(), keys, prefix);
+}
+
+DesktopEntry entryForKeys(const QStringList &keys) { return entryFromEntries(installedEntries(), keys); }
 
 } // namespace island

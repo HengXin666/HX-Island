@@ -64,12 +64,27 @@ Item {
                         opacity: area.containsMouse ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 120 } }
                     }
-                    MessengerIcon { app: cell.modelData.app; cx: 20; cy: cell.height / 2; k: cell.modelData.app === "qq" ? 1.12 : 1 }
-                    Rectangle {
+                    MessengerIcon { app: cell.modelData.app; icon: cell.modelData.icon ?? ""; cx: 20; cy: cell.height / 2; k: cell.modelData.app === "qq" ? 1.12 : 1 }
+                    Rectangle { // unread: 岛仔's red dot; with a known count (notifications) a red pill with the number
                         objectName: "messengerDot"
+                        readonly property int n: cell.modelData.count ?? -1
+                        readonly property bool counted: n > 0
                         visible: !!cell.modelData.unread
-                        x: 30 - 2.6; y: cell.height / 2 - 9 - 2.6; width: 5.2; height: 5.2; radius: 2.6; antialiasing: true
+                        x: counted ? 30 - width / 2 : 30 - 2.6
+                        y: counted ? cell.height / 2 - 9 - 6 : cell.height / 2 - 9 - 2.6
+                        width: counted ? Math.max(12, countText.implicitWidth + 6) : 5.2
+                        height: counted ? 12 : 5.2
+                        radius: height / 2; antialiasing: true
                         color: Qt.rgba(1, 72 / 255, 72 / 255, 1)
+                        Text {
+                            id: countText
+                            objectName: "messengerCount"
+                            visible: parent.counted
+                            anchors.centerIn: parent
+                            text: parent.n > 99 ? "99+" : parent.n
+                            color: "white"
+                            font.family: Dz.kFONT; font.pointSize: 8.5 * 0.75; font.weight: Font.Bold
+                        }
                     }
                     Rectangle {
                         visible: cell.tagged

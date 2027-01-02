@@ -46,6 +46,10 @@ struct Config {
     static QString defaultPath();
     static Config defaults();
     static QStringList defaultCompact();
+    // 消息与提示 › 不显示在消息栏的应用 (messenger.exclude): the system's own notifiers (power, network, updates, devices,
+    // KDE / Plasma itself) that are no message source; an app is matched by its desktop entry id or app_name,
+    // case-insensitively. The settings window shows this list until the user edits it
+    static QStringList defaultMessengerExclude();
     // Missing or broken file gives defaults; keys present in the file override the defaults one level deep
     static Config load(const QString &path = defaultPath());
     static Config fromJson(const QByteArray &json);

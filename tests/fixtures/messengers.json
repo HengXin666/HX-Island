@@ -2,6 +2,7 @@
     "instances": [
         { "app": "wechat", "pid": 4101, "start": 1000, "unread": true, "count": 3 },
         { "app": "wechat", "pid": 4377, "start": 2000, "unread": true, "count": -1 },
-        { "app": "qq", "pid": 5120, "start": 3000, "unread": false, "count": 0 }
+        { "app": "qq", "pid": 5120, "start": 3000, "unread": false, "count": 0 },
+        { "app": "org.telegram.desktop", "pid": 6230, "start": 4000, "unread": false, "count": 0, "icon": "org.telegram.desktop" }
     ]
 }

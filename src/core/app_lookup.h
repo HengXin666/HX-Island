@@ -39,6 +39,11 @@ QString appImageMountName(const QString &exePath);
 // comm, the item's Id; then the lookup over the installed entries (read once). program is the AppImage's name for
 // an AppImage, else the exe's, set whenever the process could be read
 AppInfo appForProcess(qint64 pid, const QString &itemId);
+// the desktop entry itself (its file id names the app: "org.telegram.desktop"), by the same keys and rules as
+// appFromEntries / appForProcess; an empty file when none
+DesktopEntry entryFromEntries(const QList<DesktopEntry> &entries, const QStringList &keys, const QString &prefix = {});
+DesktopEntry entryForProcess(qint64 pid, const QString &itemId);
+DesktopEntry entryForKeys(const QStringList &keys); // over the installed entries
 // one .desktop file's [Desktop Entry], Name in `locale` ("zh_CN") when it has one
 DesktopEntry parseDesktopEntry(const QString &file, const QByteArray &text, const QString &locale);
 

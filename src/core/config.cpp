@@ -176,6 +176,34 @@ QString Config::defaultPath() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/hx-island/config.json");
 }
 
+QStringList Config::defaultMessengerExclude() {
+    return {
+        // power, battery, brightness
+        QStringLiteral("org.kde.powerdevil"), QStringLiteral("powerdevil"), QStringLiteral("Power Management"),
+        QStringLiteral("gnome-power-panel"), QStringLiteral("upower"),
+        // network, VPN, Bluetooth
+        QStringLiteral("org.kde.plasma-nm"), QStringLiteral("networkmanagement"), QStringLiteral("NetworkManager"),
+        QStringLiteral("nm-applet"), QStringLiteral("org.kde.bluedevilwizard"), QStringLiteral("bluedevil"),
+        // updates, packages
+        QStringLiteral("org.kde.discover"), QStringLiteral("org.kde.discover.notifier"), QStringLiteral("discover"),
+        QStringLiteral("DiscoverNotifier"), QStringLiteral("packagekitd"), QStringLiteral("PackageKit"),
+        QStringLiteral("update-notifier"), QStringLiteral("pamac"), QStringLiteral("pamac-tray"),
+        // KDE / Plasma itself: shell, KWin, daemons, devices, screens, screenshots, printing, crash reports, wallet, portal
+        QStringLiteral("org.kde.plasmashell"), QStringLiteral("plasmashell"), QStringLiteral("plasma_workspace"),
+        QStringLiteral("Plasma Workspace"), QStringLiteral("org.kde.kwin"), QStringLiteral("kwin"),
+        QStringLiteral("org.kde.kded6"), QStringLiteral("kded6"), QStringLiteral("kded"), QStringLiteral("ksmserver"),
+        QStringLiteral("org.kde.kscreen"), QStringLiteral("kscreen"), QStringLiteral("freespacenotifier"),
+        QStringLiteral("org.kde.plasma.devicenotifier"), QStringLiteral("device_notifier"), QStringLiteral("kaccess"),
+        QStringLiteral("org.kde.spectacle"), QStringLiteral("spectacle"), QStringLiteral("org.kde.kmix"),
+        QStringLiteral("printmanager"), QStringLiteral("org.kde.drkonqi"), QStringLiteral("drkonqi"),
+        QStringLiteral("org.kde.kwalletd6"), QStringLiteral("kwalletd6"), QStringLiteral("kwalletd5"),
+        QStringLiteral("org.freedesktop.impl.portal.desktop.kde"), QStringLiteral("xdg-desktop-portal-kde"),
+        QStringLiteral("org.kde.polkit-kde-authentication-agent-1"),
+        // this island
+        QStringLiteral("hx-island"), QStringLiteral("HX-Island"),
+    };
+}
+
 QStringList Config::defaultCompact() {
     // Apple's priority: an approval waiting on the user, the live recording, a reminder firing, what is playing,
     // a running job, then unread notifications; a verification code right after the approval; quota: an AI quota

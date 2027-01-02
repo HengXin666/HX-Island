@@ -372,8 +372,9 @@ Item {
     // default "ring" (圆环频谱) and the other styles are AmbientLight around the outline, or AmbientEdges on the
     // screen's edges / bottom
     property QtObject prefs: null
-    // 消息 (WeChat / QQ): the `messengers` provider (src/providers/messengers_provider.h, docs/messengers.md), null in an
-    // ISLAND_FAKE_HUB build. Logos are 岛仔's bundled assets (MessengerIcon), never instance.icon (image://appicon)
+    // 消息: the `messengers` provider (src/providers/messengers_provider.h, docs/messengers.md), every message source,
+    // null in an ISLAND_FAKE_HUB build. WeChat / QQ logos are 岛仔's bundled assets (MessengerIcon), other apps their
+    // instance.icon (image://appicon)
     property QtObject messengers: null
     readonly property var msgInstances: messengers && messengers.instances ? messengers.instances : []
     // raise exactly that instance's window (the provider refuses with two or more accounts and no tray icon)
@@ -383,6 +384,14 @@ Item {
     }
     readonly property bool msgRailOn: pref("messenger.rail", true)        // 消息与提示 › 展开后显示账号栏
     readonly property bool msgLightOn: pref("messenger.edge_light", true) // 消息与提示 › 来消息时岛边亮起
+    // 消息与提示 › 不显示在消息栏的应用: the provider leaves these out (its own default list without a settings window)
+    readonly property var msgExclude: pref("messenger.exclude", null)
+    Binding {
+        target: root.messengers
+        property: "exclude"
+        value: root.msgExclude
+        when: root.messengers !== null && Array.isArray(root.msgExclude)
+    }
     // the collapsed unread logos join the resident bar's body on its right (daozai bar_parts: body = panel ∪ badge)
     readonly property bool msgStackShown: (shown === "idle" || barMorph) && pinned.length === 0 && !hiddenIdle
     readonly property real msgStackW: msgStackShown ? msgStack.implicitWidth : 0
