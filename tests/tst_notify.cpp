@@ -246,12 +246,15 @@ private slots:
         b.notice.body = QStringLiteral("晚上回家吃饭吗");
         b.rich = QStringLiteral("晚上回家<b>吃饭</b>吗");
         const auto hidden = island::bannerCard(b, 0, false);
-        QCOMPARE(hidden.subtitle, QString("妈妈"));
-        QCOMPARE(hidden.value, island::bodyHiddenText());
+        QCOMPARE(hidden.title, QString("WECHAT"));
+        QVERIFY(hidden.subtitle.isEmpty()); // not even who sent it
+        QCOMPARE(hidden.value, QString("有新消息"));
+        QVERIFY(hidden.detail.value("image").toString().isEmpty());
         QVERIFY(hidden.detail.value("rich").toString().isEmpty());
         QVERIFY(hidden.detail.value("bodyHidden").toBool());
         QVERIFY(!hidden.value.contains("吃饭"));
         const auto shown = island::bannerCard(b, 2, true);
+        QCOMPARE(shown.subtitle, QString("妈妈"));
         QCOMPARE(shown.value, QString("晚上回家吃饭吗"));
         QCOMPARE(shown.detail.value("rich").toString(), QString("晚上回家<b>吃饭</b>吗"));
         QVERIFY(!shown.detail.value("bodyHidden").toBool());

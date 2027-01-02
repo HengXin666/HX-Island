@@ -259,8 +259,9 @@ private slots:
         QTRY_VERIFY(card(p, "notify/banner").has_value());
         const auto b = *card(p, "notify/banner");
         QVERIFY(!card(p, "notify/otp").has_value());
-        QCOMPARE(b.subtitle, QString("【腾讯云】验证码 ••••••"));
-        QCOMPARE(b.value, island::bodyHiddenText());
+        QCOMPARE(b.title, QString("微信"));
+        QVERIFY(b.subtitle.isEmpty()); // the sender line goes too; only 微信 · 有新消息
+        QCOMPARE(b.value, QString("有新消息"));
         QVERIFY(b.detail.value("rich").toString().isEmpty());
         QVERIFY(b.detail.value("bodyHidden").toBool());
         const auto rows = card(p, "notify/inbox")->items[0].toMap().value("rows").toList();

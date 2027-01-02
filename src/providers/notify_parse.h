@@ -100,8 +100,8 @@ struct Banner {
 int bannerTimeout(int expireTimeout, int urgency, int lingerMs, qsizetype textLength);
 // notify/banner (kind banner): title the app, subtitle the summary, value the plain body, icon the app's, urgency
 // 1 (critical is detail.critical, never the reminder surface); actions "act:<key>" with their labels; detail {id, rich, image, timeoutMs, critical,
-// hasDefault, queued, at, bodyHidden}. showBody false (providers.notify.show_body, default): value is bodyHiddenText(),
-// rich empty, bodyHidden true. Codes are already masked in the notice (maskIn)
+// hasDefault, queued, at, bodyHidden}. showBody false (providers.notify.show_body, default): only the app shows —
+// subtitle (the sender / summary) and image empty, value bodyHiddenText() ("有新消息"), rich empty, bodyHidden true. Codes are already masked in the notice (maskIn)
 Card bannerCard(const Banner &b, int queued, bool showBody);
 
 // The inbox card (notify/inbox, kind notify): the newest app's icon and name, the total unread as value, and per

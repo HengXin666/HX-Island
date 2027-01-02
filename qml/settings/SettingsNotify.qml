@@ -26,7 +26,7 @@ Page {
         }
         SettingRow {
             visible: pg.source
-            title: "显示通知正文"; text: "横幅和通知页显示正文；关闭时只显示标题，验证码始终打码"
+            title: "显示通知正文"; text: "关闭时横幅只写「应用名 · 有新消息」，不显示发送人和正文；验证码始终打码"
             ToggleSwitch { checked: pg.s.val("providers.notify.show_body", false); onToggled: pg.s.put("providers.notify.show_body", checked) }
         }
     }

@@ -164,8 +164,9 @@ Card bannerCard(const Banner &b, int queued, bool showBody) {
     c.provider = QStringLiteral("notify");
     c.kind = QStringLiteral("banner");
     c.title = b.notice.appName;
-    c.subtitle = b.notice.summary;
-    // 显示通知正文 off (the default, as 岛仔's notification_preview): the banner says a notification came, not what it says
+    // 显示通知正文 off (the default, as 岛仔's notification_preview, extras.rs:765-770 where the alert's title is the app):
+    // the banner says which app has something, not who sent it or what it says — no summary, no body, no picture
+    c.subtitle = showBody ? b.notice.summary : QString();
     c.value = showBody ? b.notice.body : bodyHiddenText();
     c.icon = b.notice.icon;
     c.app = b.notice.desktopEntry;
@@ -177,7 +178,7 @@ Card bannerCard(const Banner &b, int queued, bool showBody) {
     c.detail = {{QStringLiteral("id"), qlonglong(b.notice.id)},
                 {QStringLiteral("rich"), showBody ? b.rich : QString()},
                 {QStringLiteral("bodyHidden"), !showBody},
-                {QStringLiteral("image"), b.image},
+                {QStringLiteral("image"), showBody ? b.image : QString()},
                 {QStringLiteral("timeoutMs"), b.timeoutMs},
                 {QStringLiteral("critical"), b.urgency >= 2},
                 {QStringLiteral("hasDefault"), b.hasDefault},
@@ -230,7 +231,7 @@ QString maskOtp(const QString &) {
     return QString(6, QChar(0x2022)); // daozai mail_privacy.rs mask(): six bullets, not even the code's length shows
 }
 
-QString bodyHiddenText() { return QStringLiteral("内容已隐藏"); }
+QString bodyHiddenText() { return QStringLiteral("有新消息"); }
 
 QString maskIn(const QString &text, const QString &code) {
     if (code.isEmpty())
