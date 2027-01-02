@@ -1,6 +1,7 @@
 // 消息与提示: banners (notify.enabled → IslandSurface bannerCard; providers.notify.* → NotifyProvider), verification
 // codes (providers.notify.otp / otp_hide_s), the short status pills (providers.osd.* → OsdProvider), and 微信与 QQ
-// (messenger.rail / messenger.edge_light → IslandSurface prefs: the account rail, the edge light).
+// and 消息来源 (messenger.rail / messenger.edge_light / messenger.exclude → IslandSurface prefs: the rail, the edge
+// light, the apps the `messengers` provider leaves out).
 import QtQuick
 import HxUi
 
@@ -31,14 +32,25 @@ Page {
         }
     }
     SettingsGroup {
-        title: "微信与 QQ"
+        title: "消息来源"
         SettingRow {
-            title: "展开后显示账号栏"; text: "岛展开时在右侧列出每个微信 / QQ 账号，有未读的带红点，点图标直达对应窗口"
+            title: "展开后显示消息栏"; text: "岛展开时在右侧列出每个发通知的应用（微信 / QQ 每个账号各一个），有未读的带红点，新的在上，点图标直达对应窗口"
             ToggleSwitch { objectName: "messengerRailSwitch"; checked: pg.s.val("messenger.rail", true); onToggled: pg.s.put("messenger.rail", checked) }
         }
         SettingRow {
             title: "来消息时岛边亮起"; text: "新消息到达时沿岛的边缘亮一下（微信绿 / QQ 蓝），不读取联系人和聊天正文"
             ToggleSwitch { objectName: "messengerLightSwitch"; checked: pg.s.val("messenger.edge_light", true); onToggled: pg.s.put("messenger.edge_light", checked) }
+        }
+        SettingRow {
+            title: "不显示在消息栏的应用"; text: "桌面文件名或应用名（不分大小写）；默认是电源、网络、更新、KDE 系统通知这类系统提示"
+        }
+        SetListEditor {
+            objectName: "messengerExcludeEditor"
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.space4; Layout.rightMargin: Theme.space4; Layout.bottomMargin: Theme.space3
+            items: pg.s.val("messenger.exclude", [])
+            placeholder: "org.kde.discover.notifier"
+            onEdited: list => pg.s.put("messenger.exclude", list)
         }
     }
     SettingsGroup {

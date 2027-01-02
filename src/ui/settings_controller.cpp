@@ -33,12 +33,18 @@ QVariantMap provider(const char *id, const char *title, const char *text) {
             {QStringLiteral("text"), QString::fromUtf8(text)}};
 }
 
-QJsonObject effectiveOf(const Config &c) {
+QJsonObject effectiveOf(const Config &c, const QJsonObject &raw) {
+    // messenger.exclude comes with its default list (the settings window edits it in place); the other messenger.*
+    // keys are read as written
+    const QJsonValue exclude = Config::valueAt(raw, QStringLiteral("messenger.exclude"));
     return {{QStringLiteral("order"), QJsonArray::fromStringList(c.order)},
             {QStringLiteral("compact"), QJsonArray::fromStringList(c.compact)},
             {QStringLiteral("providers"), c.providers},
             {QStringLiteral("pages"), c.pages},
-            {QStringLiteral("general"), c.general}};
+            {QStringLiteral("general"), c.general},
+            {QStringLiteral("messenger"),
+             QJsonObject{{QStringLiteral("exclude"),
+                          exclude.isArray() ? exclude : QJsonArray::fromStringList(Config::defaultMessengerExclude())}}}};
 }
 
 // QML hands a JS array / object over as a QJSValue inside the QVariant, which QJsonValue::fromVariant turns into
@@ -122,7 +128,7 @@ QString SettingsController::version() const {
 
 void SettingsController::refresh() {
     m_raw = Config::readRaw(m_path);
-    m_effective = effectiveOf(Config::fromJson(QJsonDocument(m_raw).toJson()));
+    m_effective = effectiveOf(Config::fromJson(QJsonDocument(m_raw).toJson()), m_raw);
     ++m_revision;
     emit changed();
 }

@@ -16,10 +16,13 @@
 #include <algorithm>
 
 #include "../core/activation.h"
+#include "../core/app_lookup.h"
+#include "../core/config.h"
 #include "../core/provider.h"
 #include "../core/tray_dbus_types.h"
 #include "../core/tray_parse.h"
 #include "notify_monitor.h"
+#include "notify_provider.h"
 
 namespace island {
 
@@ -28,6 +31,7 @@ const QString kWatcher = QStringLiteral("org.kde.StatusNotifierWatcher");
 const QString kWatcherPath = QStringLiteral("/StatusNotifierWatcher");
 const QString kItemIface = QStringLiteral("org.kde.StatusNotifierItem");
 const QString kNotifications = QStringLiteral("org.freedesktop.Notifications");
+const QString kNotifyPath = QStringLiteral("/org/freedesktop/Notifications");
 constexpr int kBlinkWindowMs = 3000; // two New*Icon within this = the icon blinks
 constexpr int kBlinkQuietMs = 4000;  // blinking stopped after this long without one
 constexpr int kQuietAfterRaiseMs = 2500;
@@ -35,6 +39,14 @@ constexpr int kPollMs = 15000;       // /proc: a messenger started with no tray 
 constexpr int kMaxPendingPerInstance = 100;
 
 QString fixtureDefault() { return QStringLiteral(":/hx-island/messengers.json"); }
+QString otherId(const QString &key) { return QStringLiteral("app:") + key; }
+QUrl iconUrl(const QString &icon) { return QUrl(QStringLiteral("image://appicon/") + icon); }
+QString plainEntry(QString e) {
+    e = e.trimmed();
+    if (e.endsWith(QLatin1String(".desktop")))
+        e.chop(8);
+    return e;
+}
 } // namespace
 
 // One tray item's New* signals; icon changes are counted (blinking), the rest coalesce into one GetAll after 50 ms
@@ -62,12 +74,12 @@ private:
 };
 
 MessengersProvider::MessengersProvider(QObject *parent, bool fake)
-    : QObject(parent), bus_(QString()), fake_(fake) {
+    : QObject(parent), bus_(QString()), fake_(fake), exclude_(Config::defaultMessengerExclude()) {
     clock_.start();
 }
 
 MessengersProvider::MessengersProvider(const QDBusConnection &bus, const QByteArray &busAddress, QObject *parent)
-    : QObject(parent), bus_(bus), busAddress_(busAddress) {
+    : QObject(parent), bus_(bus), busAddress_(busAddress), exclude_(Config::defaultMessengerExclude()) {
     clock_.start();
     procSource_ = [] { return msg::readProcTable(); };
     poll_.setInterval(kPollMs);
@@ -90,13 +102,16 @@ MessengersProvider *MessengersProvider::fromFixture(const QString &file, QObject
     for (const QJsonValue &v : list) {
         const QJsonObject o = v.toObject();
         Instance in;
-        in.app = msg::appFromKey(o.value(QLatin1String("app")).toString());
-        if (in.app == msg::App::None)
+        in.key = o.value(QLatin1String("app")).toString();
+        if (in.key.isEmpty())
             continue;
+        in.app = msg::appFromKey(in.key);
         ++n;
         in.pid = o.value(QLatin1String("pid")).toInteger(1000 + n);
         in.start = quint64(o.value(QLatin1String("start")).toInteger(n * 1000));
-        in.id = msg::instanceId(in.app, in.pid, in.start);
+        in.id = in.app != msg::App::None ? msg::instanceId(in.app, in.pid, in.start) : otherId(in.key);
+        in.entry = in.app != msg::App::None ? QString() : in.key;
+        in.icon = o.value(QLatin1String("icon")).toString(in.key);
         in.fakeUnread = o.value(QLatin1String("unread")).toBool();
         in.fakeCount = o.value(QLatin1String("count")).toInt(in.fakeUnread ? -1 : 0);
         p->instances_.insert(in.id, in);
@@ -150,6 +165,8 @@ void MessengersProvider::rescan() {
             Instance in;
             in.id = id;
             in.app = app;
+            in.key = msg::appKey(app);
+            in.icon = in.key;
             in.pid = p.pid;
             in.start = p.start;
             in.exe = p.exe;
@@ -163,7 +180,7 @@ void MessengersProvider::rescan() {
             alive.insert(it->instance);
     }
     for (auto it = instances_.begin(); it != instances_.end();) {
-        if (alive.contains(it->id)) {
+        if (alive.contains(it->id) || it->app == msg::App::None) { // other apps: prune()
             ++it;
             continue;
         }
@@ -173,12 +190,119 @@ void MessengersProvider::rescan() {
             p = p->instance == gone ? pendingNotes_.erase(p) : std::next(p);
         it = instances_.erase(it);
     }
+    prune();
     publish();
 }
 
+void MessengersProvider::prune() {
+    for (auto it = instances_.begin(); it != instances_.end();) {
+        bool keep = it->app != msg::App::None || unread(*it);
+        if (!keep && it->pid > 0 && table_.contains(it->pid))
+            keep = it->start == 0 || table_.value(it->pid).start == it->start;
+        for (const Item &item : std::as_const(items_))
+            keep = keep || item.instance == it->id;
+        if (keep) {
+            ++it;
+            continue;
+        }
+        const QString gone = it->id;
+        for (auto p = pendingNotes_.begin(); p != pendingNotes_.end();)
+            p = p->instance == gone ? pendingNotes_.erase(p) : std::next(p);
+        it = instances_.erase(it);
+    }
+}
+
+bool MessengersProvider::excluded(const QStringList &names) const {
+    for (const QString &n : names)
+        if (!n.isEmpty() && exclude_.contains(n, Qt::CaseInsensitive))
+            return true;
+    return false;
+}
+
+void MessengersProvider::setExclude(const QStringList &names) {
+    QStringList clean;
+    for (const QString &n : names)
+        if (!n.trimmed().isEmpty())
+            clean.append(n.trimmed());
+    if (clean == exclude_)
+        return;
+    exclude_ = clean;
+    emit excludeChanged();
+    publish();
+}
+
+QString MessengersProvider::otherApp(const QString &entryHint, const QString &appName, qint64 pid) {
+    const QString hint = plainEntry(entryHint);
+    if (excluded(QStringList{hint, appName.trimmed()}))
+        return {};
+    DesktopEntry e;
+    if (!hint.isEmpty())
+        e = entryForKeys({hint});
+    if (e.file.isEmpty() && !appName.trimmed().isEmpty())
+        e = entryForKeys({appName.trimmed()});
+    if (e.file.isEmpty() && hint.isEmpty() && pid > 0 && !fake_)
+        e = entryForProcess(pid, {}); // no desktop-entry hint: the process that posted names the app
+    const QString key = !e.file.isEmpty() ? e.file : !hint.isEmpty() ? hint : appName.trimmed();
+    if (key.isEmpty() || excluded(QStringList{key, e.name}))
+        return {};
+    // which instance of the app: the poster's root process (its topmost ancestor running the same program). Two
+    // roots that both run (Telegram with two -workdir, two Firefox profiles started apart) are two entries: the
+    // first is app:<key>, the next app:<key>#<root pid>. An unknown root (sandboxed) is the app's first entry
+    const qint64 root = appRoot(pid);
+    const quint64 rootStart = root > 0 ? table_.value(root).start : 0;
+    const auto running = [this](const Instance &in) {
+        return in.pid > 0 && table_.contains(in.pid) && (in.start == 0 || table_.value(in.pid).start == in.start);
+    };
+    QString id;
+    const QString first = otherId(key);
+    if (root > 0) {
+        for (const Instance &in : std::as_const(instances_))
+            if (in.key == key && in.app == msg::App::None && in.pid == root && (in.start == 0 || in.start == rootStart))
+                id = in.id;
+        if (id.isEmpty()) {
+            const auto f = instances_.constFind(first);
+            id = f == instances_.constEnd() || !running(*f) ? first : first + QLatin1Char('#') + QString::number(root);
+        }
+    } else {
+        id = first;
+    }
+    auto it = instances_.find(id);
+    if (it == instances_.end()) {
+        Instance in;
+        in.id = id;
+        in.key = key;
+        in.entry = !e.file.isEmpty() ? e.file : hint;
+        in.icon = !e.icon.isEmpty() ? e.icon : key;
+        it = instances_.insert(id, in);
+        qInfo("[messengers] %s: a message source", qPrintable(id));
+    }
+    if (root > 0) { // the process that posted: the entry lasts while it runs
+        it->pid = root;
+        it->start = rootStart;
+    }
+    return id;
+}
+
+qint64 MessengersProvider::appRoot(qint64 pid) const {
+    if (pid <= 0 || !table_.contains(pid))
+        return 0;
+    const auto program = [](const msg::Proc &p) { return !p.exe.isEmpty() ? p.exe : p.comm; };
+    qint64 root = pid;
+    const QString mine = program(table_.value(pid));
+    for (int depth = 0; depth < 32; ++depth) {
+        const qint64 parent = table_.value(root).ppid;
+        if (parent <= 1 || !table_.contains(parent) || program(table_.value(parent)) != mine)
+            break;
+        root = parent;
+    }
+    return root;
+}
+
 bool MessengersProvider::itemAttention(const QString &id) const {
+    const auto in = instances_.constFind(id);
+    const bool messenger = in != instances_.constEnd() && in->app != msg::App::None;
     for (const Item &item : items_)
-        if (item.instance == id && (item.status == QLatin1String("NeedsAttention") || item.overlay))
+        if (item.instance == id && (item.status == QLatin1String("NeedsAttention") || (messenger && item.overlay)))
             return true;
     return false;
 }
@@ -198,7 +322,7 @@ bool MessengersProvider::unread(const Instance &in) const {
 
 bool MessengersProvider::anyUnread() const {
     for (const Instance &in : instances_)
-        if (unread(in))
+        if (unread(in) && !excluded(in))
             return true;
     return false;
 }
@@ -208,26 +332,34 @@ QVariantList MessengersProvider::instances() const { return published_; }
 void MessengersProvider::publish() {
     QList<const Instance *> order;
     for (const Instance &in : std::as_const(instances_))
-        order.append(&in);
-    // WeChat first, then QQ; each in start order (岛仔 Target.started)
-    std::sort(order.begin(), order.end(), [](const Instance *a, const Instance *b) {
-        if (a->app != b->app)
-            return a->app == msg::App::WeChat;
+        if (!excluded(in))
+            order.append(&in);
+    // WeChat first, then QQ, then the other apps; each in start order (岛仔 Target.started): the accounts' numbers
+    const auto rank = [](const Instance *i) { return i->app == msg::App::WeChat ? 0 : i->app == msg::App::Qq ? 1 : 2; };
+    std::sort(order.begin(), order.end(), [&rank](const Instance *a, const Instance *b) {
+        if (rank(a) != rank(b))
+            return rank(a) < rank(b);
+        if (a->key != b->key)
+            return a->key < b->key;
         return a->start != b->start ? a->start < b->start : a->pid < b->pid;
     });
+    QHash<const Instance *, int> number;
+    QHash<QString, int> perApp;
+    for (const Instance *in : std::as_const(order))
+        number.insert(in, ++perApp[in->key]);
+    // the rail: newest message first; never touched ones keep the order above
+    std::stable_sort(order.begin(), order.end(), [](const Instance *a, const Instance *b) { return a->lastAt > b->lastAt; });
     QVariantList list;
-    QHash<int, int> perApp;
     for (const Instance *in : std::as_const(order)) {
         const bool u = unread(*in);
         const int notes = int(in->notes.size()) + pendingFor(in->id);
         const int count = fake_ ? (u ? in->fakeCount : 0) : !u ? 0 : notes > 0 ? notes : -1;
-        const QString key = msg::appKey(in->app);
         list.append(QVariantMap{{QStringLiteral("id"), in->id},
-                                {QStringLiteral("app"), key},
-                                {QStringLiteral("index"), ++perApp[int(in->app)]},
+                                {QStringLiteral("app"), in->key},
+                                {QStringLiteral("index"), number.value(in)},
                                 {QStringLiteral("unread"), u},
                                 {QStringLiteral("count"), count},
-                                {QStringLiteral("icon"), QUrl(QStringLiteral("image://appicon/") + key)}});
+                                {QStringLiteral("icon"), iconUrl(in->icon.isEmpty() ? in->key : in->icon)}});
     }
     if (list == published_)
         return;
@@ -241,8 +373,10 @@ void MessengersProvider::track(const QString &id, const std::function<void()> &c
     change();
     const auto after = instances_.constFind(id);
     if (!before && after != instances_.constEnd() && unread(*after)) {
+        instances_[id].lastAt = clock_.elapsed();
         qInfo("[messengers] %s: unread", qPrintable(id));
-        emit arrived(id, msg::appKey(after->app));
+        if (!excluded(*after))
+            emit arrived(id, after->key);
     }
     publish();
 }
@@ -394,11 +528,21 @@ void MessengersProvider::onItemProps(const QString &address, const QVariantMap &
         if (it == items_.end())
             return;
     }
-    if (first && it->instance.isEmpty() && it->relay) {
-        // another app's item: stop following its signals (its owner never changes; it stays listed so a rescan can
-        // still match it should its process turn out to be a messenger's)
-        delete it->relay;
-        it->relay = nullptr;
+    if (it->instance.isEmpty() && app == msg::App::None) {
+        // another app's item: its entry when it asks for attention (or the app already posted a notification)
+        if (it->appKey.isEmpty() && !fake_) {
+            const DesktopEntry e = entryForProcess(it->pid, itemId);
+            it->appKey = !e.file.isEmpty() ? e.file : itemId;
+        }
+        const QString other = otherId(it->appKey);
+        if (!it->appKey.isEmpty() && (instances_.contains(other) || status == QLatin1String("NeedsAttention"))) {
+            const QString made = otherApp(it->appKey, {}, it->pid);
+            it = items_.find(address);
+            if (it == items_.end())
+                return;
+            if (!made.isEmpty())
+                it->instance = made;
+        }
     }
     const QString id = it->instance;
     if (first && !id.isEmpty())
@@ -431,15 +575,24 @@ void MessengersProvider::matchItem(Item &item) {
             Instance in;
             in.id = id;
             in.app = item.textApp;
+            in.key = msg::appKey(item.textApp);
+            in.icon = in.key;
             in.pid = item.pid;
             in.start = start;
             in.textOnly = true;
             instances_.insert(id, in);
         }
     }
+    if (id.isEmpty() && !item.appKey.isEmpty()) {
+        // another app's entry (its attention or its notifications): the one of the item's own process, else the first
+        const qint64 root = appRoot(item.pid);
+        for (const Instance &in : std::as_const(instances_))
+            if (root > 0 && in.app == msg::App::None && in.key == item.appKey && in.pid == root)
+                id = in.id;
+        if (id.isEmpty() && instances_.contains(otherId(item.appKey)))
+            id = otherId(item.appKey);
+    }
     item.instance = instances_.contains(id) ? id : QString();
-    if (!item.instance.isEmpty())
-        followItem(item); // matched after it was set aside
 }
 
 void MessengersProvider::iconChanged(const QString &address) {
@@ -449,8 +602,8 @@ void MessengersProvider::iconChanged(const QString &address) {
     const qint64 now = clock_.elapsed();
     track(id, [&] {
         auto in = instances_.find(id);
-        if (in == instances_.end() || now < in->quietUntil)
-            return;
+        if (in == instances_.end() || now < in->quietUntil || in->app == msg::App::None)
+            return; // other apps' icons change for anything (a speed, a state): only their attention counts
         in->iconChanges.append(now);
         while (!in->iconChanges.isEmpty() && now - in->iconChanges.first() > kBlinkWindowMs)
             in->iconChanges.removeFirst();
@@ -511,41 +664,52 @@ void MessengersProvider::startMonitor(const QString &owner) {
 }
 
 void MessengersProvider::onNotify(const NotifyCall &call) {
-    // which app: its desktop entry, else its app_name. Summary and body are never looked at
-    msg::App app = msg::appFromText(call.hints.value(QStringLiteral("desktop-entry")).toString());
-    if (app == msg::App::None)
-        app = msg::appFromText(call.appName);
-    if (app == msg::App::None)
-        return;
+    // which app: its desktop entry, else its app_name. Summary and body are never looked at, for any app
+    NoteFrom from;
+    from.entry = plainEntry(call.hints.value(QStringLiteral("desktop-entry")).toString());
+    from.appName = call.appName.trimmed();
+    from.app = msg::appFromText(from.entry);
+    if (from.app == msg::App::None)
+        from.app = msg::appFromText(from.appName);
+    if (excluded(QStringList{from.entry, from.appName}) || (from.app != msg::App::None && excluded(QStringList{msg::appKey(from.app)})))
+        return; // the system's own notifiers (messenger.exclude)
+    for (int i = 0; i + 1 < call.actions.size(); i += 2)
+        from.hasDefault = from.hasDefault || call.actions.at(i) == QLatin1String("default");
     const QString caller = call.sender;
     const quint32 serial = call.serial;
     const quint32 replaces = call.replacesId;
     const qint64 hintPid = call.hints.value(QStringLiteral("sender-pid")).toLongLong();
     if (hintPid > 0 || caller.isEmpty()) {
-        attributeNote(caller, serial, replaces, app, hintPid);
+        attributeNote(caller, serial, replaces, from, hintPid);
         return;
     }
     asking_.insert(caller + QLatin1Char('#') + QString::number(serial));
     auto *w = new QDBusPendingCallWatcher(bus_.interface()->asyncCall(QStringLiteral("GetConnectionUnixProcessID"), caller), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this, caller, serial, replaces, app](QDBusPendingCallWatcher *call) {
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, caller, serial, replaces, from](QDBusPendingCallWatcher *call) {
         call->deleteLater();
         const QDBusPendingReply<uint> reply = *call;
-        attributeNote(caller, serial, replaces, app, reply.isValid() ? qint64(reply.value()) : 0);
+        attributeNote(caller, serial, replaces, from, reply.isValid() ? qint64(reply.value()) : 0);
     });
 }
 
-void MessengersProvider::attributeNote(const QString &caller, quint32 serial, quint32 replaces, msg::App app, qint64 pid) {
+void MessengersProvider::attributeNote(const QString &caller, quint32 serial, quint32 replaces, const NoteFrom &from, qint64 pid) {
+    const msg::App app = from.app;
     const QString key = caller + QLatin1Char('#') + QString::number(serial);
     asking_.remove(key);
     const bool answered = earlyReplies_.contains(key);
     const quint32 early = earlyReplies_.take(key);
     qint64 main = msg::mainOf(pid, table_);
-    if (main == 0 && pid > 0) {
+    if ((main == 0 || app == msg::App::None) && pid > 0 && !table_.contains(pid))
         rescan();
+    if (main == 0 && pid > 0)
         main = msg::mainOf(pid, table_);
-    }
     QString id;
-    if (main && msg::programOf(table_.value(main)) == app) {
+    if (app == msg::App::None) {
+        // another app: one entry per app (browsers' web notifications under the browser)
+        id = otherApp(from.entry, from.appName, pid);
+        if (id.isEmpty())
+            return;
+    } else if (main && msg::programOf(table_.value(main)) == app) {
         const msg::Proc &p = table_[main];
         id = msg::instanceId(app, p.pid, p.start);
     } else {
@@ -565,14 +729,19 @@ void MessengersProvider::attributeNote(const QString &caller, quint32 serial, qu
         return;
     for (Instance &in : instances_)
         in.notes.remove(replaces); // a replaced notification is this one now
-    if (answered)
-        instances_[id].notes.insert(early);
-    else
-        pendingNotes_.insert(key, PendingNote{id, clock_.elapsed()});
+    Instance &in = instances_[id];
+    in.lastAt = clock_.elapsed();
+    if (answered) {
+        in.notes.insert(early);
+        if (from.hasDefault)
+            in.defaultNote = early;
+    } else {
+        pendingNotes_.insert(key, PendingNote{id, clock_.elapsed(), from.hasDefault});
+    }
     publish();
     // every new message is an arrival, also when the instance was unread already
     qInfo("[messengers] %s: notification", qPrintable(id));
-    emit arrived(id, msg::appKey(app));
+    emit arrived(id, in.key);
 }
 
 void MessengersProvider::onReplied(const QString &caller, quint32 serial, quint32 id) {
@@ -584,10 +753,14 @@ void MessengersProvider::onReplied(const QString &caller, quint32 serial, quint3
         return;
     }
     const QString instance = it->instance;
+    const bool hasDefault = it->hasDefault;
     pendingNotes_.erase(it);
     const auto in = instances_.find(instance);
-    if (in != instances_.end())
+    if (in != instances_.end()) {
         in->notes.insert(id);
+        if (hasDefault)
+            in->defaultNote = id;
+    }
     publish();
 }
 
@@ -595,8 +768,11 @@ void MessengersProvider::onClosed(quint32 id, quint32 reason) {
     // 2 dismissed by the user, 3 closed by the app (read there); 1 expired stays unread
     if (reason != 2 && reason != 3)
         return;
-    for (Instance &in : instances_)
+    for (Instance &in : instances_) {
         in.notes.remove(id);
+        if (in.defaultNote == id)
+            in.defaultNote = 0;
+    }
     publish();
 }
 
@@ -604,6 +780,7 @@ void MessengersProvider::onClosed(quint32 id, quint32 reason) {
 
 void MessengersProvider::clearUnread(Instance &in) {
     in.notes.clear();
+    in.defaultNote = 0;
     for (auto p = pendingNotes_.begin(); p != pendingNotes_.end();)
         p = p->instance == in.id ? pendingNotes_.erase(p) : std::next(p);
     in.blinking = false;
@@ -622,6 +799,7 @@ void MessengersProvider::activate(const QString &id) {
         emit activated(id, QStringLiteral("gone"));
         return;
     }
+    const quint32 note = it->defaultNote && it->notes.contains(it->defaultNote) ? it->defaultNote : 0;
     clearUnread(*it);
     publish();
     if (fake_) {
@@ -633,14 +811,14 @@ void MessengersProvider::activate(const QString &id) {
         if (item.instance == id)
             address = item.address;
     if (address.isEmpty()) {
-        launchFallback(id);
+        invokeDefault(id, note);
         return;
     }
-    raise(id, address);
+    raise(id, address, note);
 }
 
-void MessengersProvider::raise(const QString &id, const QString &address) {
-    requestActivationToken(this, [this, id, address](const QString &token) {
+void MessengersProvider::raise(const QString &id, const QString &address, quint32 note) {
+    requestActivationToken(this, [this, id, address, note](const QString &token) {
         const auto [service, path] = tray::splitAddress(address);
         if (!token.isEmpty()) {
             // KDE's SNI extension: the token the item raises its window with (no reply awaited)
@@ -652,11 +830,11 @@ void MessengersProvider::raise(const QString &id, const QString &address) {
         QDBusMessage m = QDBusMessage::createMethodCall(service, path, kItemIface, QStringLiteral("Activate"));
         m << 0 << 0;
         auto *w = new QDBusPendingCallWatcher(bus_.asyncCall(m, 3000), this);
-        connect(w, &QDBusPendingCallWatcher::finished, this, [this, id](QDBusPendingCallWatcher *w) {
+        connect(w, &QDBusPendingCallWatcher::finished, this, [this, id, note](QDBusPendingCallWatcher *w) {
             w->deleteLater();
             if (w->isError()) {
                 qInfo("[messengers] activate %s: tray item said %s", qPrintable(id), qPrintable(w->error().name()));
-                launchFallback(id);
+                invokeDefault(id, note);
                 return;
             }
             qInfo("[messengers] activate %s: tray item", qPrintable(id));
@@ -665,10 +843,49 @@ void MessengersProvider::raise(const QString &id, const QString &address) {
     });
 }
 
+void MessengersProvider::invokeDefault(const QString &id, quint32 note) {
+    if (!note) {
+        launchFallback(id);
+        return;
+    }
+    // the notification's default action through the server (Plasma's org.kde.NotificationManager), which tells the
+    // app (ActivationToken + ActionInvoked): the app opens exactly that chat / window
+    QDBusMessage m = QDBusMessage::createMethodCall(kNotifications, kNotifyPath, QStringLiteral("org.kde.NotificationManager"),
+                                                    QStringLiteral("InvokeAction"));
+    m << note << QStringLiteral("default");
+    m.setAutoStartService(false);
+    auto *w = new QDBusPendingCallWatcher(bus_.asyncCall(m, 3000), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, id](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        if (w->isError()) {
+            qInfo("[messengers] activate %s: the server said %s", qPrintable(id), qPrintable(w->error().name()));
+            launchFallback(id);
+            return;
+        }
+        qInfo("[messengers] activate %s: notification default action", qPrintable(id));
+        emit activated(id, QStringLiteral("action"));
+    });
+}
+
 void MessengersProvider::launchFallback(const QString &id) {
     const auto it = instances_.constFind(id);
     if (it == instances_.constEnd()) {
         emit activated(id, QStringLiteral("gone"));
+        return;
+    }
+    if (it->app == msg::App::None) {
+        // another app: its desktop entry, started with a token (a running single-instance app raises its window)
+        const QString command = desktopLaunchCommand(it->entry);
+        if (command.isEmpty()) {
+            qInfo("[messengers] activate %s: no desktop entry", qPrintable(id));
+            emit activated(id, QStringLiteral("refused"));
+            return;
+        }
+        requestActivationToken(this, [this, id, command](const QString &token) {
+            const bool ok = launchDetached(command, token);
+            qInfo("[messengers] activate %s: desktop entry (%s)", qPrintable(id), ok ? "ok" : "failed");
+            emit activated(id, ok ? QStringLiteral("launch") : QStringLiteral("refused"));
+        });
         return;
     }
     int same = 0;
@@ -697,8 +914,9 @@ void MessengersProvider::simulateArrival(const QString &id) {
         return;
     it->fakeUnread = true;
     it->fakeCount = it->fakeCount > 0 ? it->fakeCount + 1 : 1;
+    it->lastAt = clock_.elapsed() + 1;
     publish();
-    emit arrived(id, msg::appKey(it->app));
+    emit arrived(id, it->key);
 }
 
 } // namespace island

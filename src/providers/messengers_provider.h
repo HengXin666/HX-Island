@@ -1,19 +1,32 @@
-// MessengersProvider (QML context property `messengers`): every running WeChat (Linux native 4.x) and LinuxQQ
-// instance, whether it has unread messages, and a way to raise exactly that instance's window (docs/messengers.md,
-// the contract in #54's 消息 feature).
-//   instances  [{ id, app: "wechat"|"qq", index (1-based per app, start order), unread, count (-1 unknown), icon }]
+// MessengersProvider (QML context property `messengers`): every message source on the right rail (#54 Round 2) —
+// each running WeChat (Linux native 4.x) and LinuxQQ instance, and every other app that posts notifications or whose
+// tray item says NeedsAttention (Telegram, Discord, Thunderbird, browsers' web notifications under the browser,
+// KDE Connect, ...), one entry per app — whether it has unread messages, and a way to raise exactly its window
+// (docs/messengers.md).
+//   instances  [{ id, app, index (1-based per app, start order), unread, count (-1 unknown), icon }], newest
+//              first (the last message / attention), then WeChat, QQ, the rest in start order. app is "wechat" /
+//              "qq" or the other app's desktop entry id ("org.telegram.desktop"); icon is image://appicon/<its
+//              theme icon> (WeChat / QQ: image://appicon/wechat | qq, the UI draws the bundled art for those two)
+//   exclude    apps never listed (desktop entry id or app_name, case-insensitive): messenger.exclude, the system's
+//              notifiers by default (Config::defaultMessengerExclude)
 //   anyUnread  one of them has unread messages
 //   arrived(id, app)  a message came in (drives the edge light)
-//   activate(id)      raise that instance: its tray item's Activate, else (the app's only instance) its program
-//                     started again with an xdg-activation token; a gone id does nothing (never another instance)
+//   activate(id)      raise that entry's window: its tray item's Activate, else its newest notification's default
+//                     action (org.kde.NotificationManager.InvokeAction), else — WeChat / QQ: the app's only
+//                     instance — its program / desktop entry started with an xdg-activation token; a gone id does
+//                     nothing (never another instance)
+// Other apps' entries last while they have unread messages or the process that posted runs. An app with two
+// distinguishable instances (two main processes of one program both running, e.g. Telegram -workdir) gets one entry
+// each: app:<key>, then app:<key>#<root pid>, numbered in start order like WeChat's accounts.
 // Sources, all asynchronous on the session bus (the GUI thread never waits):
 //   instances   main processes from /proc (messengers_proc.h) + the StatusNotifierItems their processes own
 //   unread      an item's Status NeedsAttention / an overlay icon / its icon blinking (New*Icon twice within 3 s),
 //               or a notification from that instance (org.freedesktop.Notifications, seen by a read-only monitor)
 //               not yet closed by the user or the app; cleared when activate() raises it
-// Privacy: notification summaries and bodies are never kept or logged; nothing of WeChat's own data is read.
+// Privacy: notification summaries and bodies are never kept or logged, for any app; nothing of WeChat's own data is
+// read.
 // HX_ISLAND_FAKE_MESSENGERS=1 (or the island's --fixtures) serves tests/fixtures/messengers.json instead
-// (HX_ISLAND_FAKE_MESSENGERS_FILE overrides the file): 2 WeChat + 1 QQ, the first two unread.
+// (HX_ISLAND_FAKE_MESSENGERS_FILE overrides the file): 2 WeChat + 1 QQ (the first two unread) + Telegram.
 #pragma once
 
 #include <QDBusConnection>
@@ -42,6 +55,7 @@ class MessengersProvider : public QObject {
     Q_PROPERTY(QVariantList instances READ instances NOTIFY instancesChanged)
     Q_PROPERTY(bool anyUnread READ anyUnread NOTIFY instancesChanged)
     Q_PROPERTY(bool fake READ fake CONSTANT)
+    Q_PROPERTY(QStringList exclude READ exclude WRITE setExclude NOTIFY excludeChanged)
 public:
     using ProcSource = std::function<msg::ProcTable()>;
 
@@ -60,6 +74,8 @@ public:
     bool anyUnread() const;
     bool fake() const { return fake_; }
     bool monitoring() const; // the notification monitor is connected (tests)
+    QStringList exclude() const { return exclude_; }
+    void setExclude(const QStringList &names);
 
     Q_INVOKABLE void activate(const QString &id);
     // fixture mode only: a message arrives for id (UI tests, shots)
@@ -74,14 +90,20 @@ public slots:
 
 signals:
     void instancesChanged();
+    void excludeChanged();
     void arrived(const QString &id, const QString &app);
-    // activate(id) ended: how ("sni", "launch", "gone", "refused", "fake")
+    // activate(id) ended: how ("sni", "action", "launch", "gone", "refused", "fake")
     void activated(const QString &id, const QString &how);
 
 private:
     struct Instance {
         QString id;
-        msg::App app = msg::App::None;
+        msg::App app = msg::App::None; // None: another app (key is its desktop entry id)
+        QString key;                    // "wechat" | "qq" | the desktop entry id (the QML app)
+        QString entry;                  // the desktop file id it launches by, may be empty
+        QString icon;                   // theme icon name or path
+        qint64 lastAt = 0;              // the last message / attention (newest first)
+        quint32 defaultNote = 0;        // the newest open notification with a default action
         qint64 pid = 0;
         quint64 start = 0;
         QString exe;
@@ -100,6 +122,7 @@ private:
         qint64 pid = 0;
         QString instance;   // id, empty until matched
         msg::App textApp = msg::App::None; // its Id / Title name one of the apps
+        QString appKey;     // another app's: its desktop entry id (else its Id), once read
         QString status;
         bool overlay = false;
         bool read = false;  // GetAll answered once
@@ -108,6 +131,13 @@ private:
 
     MessengersProvider(QObject *parent, bool fake);
     bool unread(const Instance &in) const;
+    bool excluded(const QStringList &names) const;
+    bool excluded(const Instance &in) const { return excluded(QStringList{in.key, in.entry}); }
+    // another app's entry by its notification's desktop-entry / app_name or its process; "" when excluded / unknown
+    QString otherApp(const QString &entryHint, const QString &appName, qint64 pid);
+    // pid's topmost ancestor running the same program (the app instance that posted); 0 when pid is unknown
+    qint64 appRoot(qint64 pid) const;
+    void prune(); // other apps' entries with nothing unread whose process is gone
     void publish();
     // runs change, then says arrived(id) when the instance id turned unread
     void track(const QString &id, const std::function<void()> &change);
@@ -130,11 +160,13 @@ private:
     void askNotifyOwner();
     void startMonitor(const QString &owner);
     void onNotify(const NotifyCall &call);
+    struct NoteFrom { msg::App app = msg::App::None; QString entry; QString appName; bool hasDefault = false; };
     void onReplied(const QString &caller, quint32 serial, quint32 id);
     void onClosed(quint32 id, quint32 reason);
-    void attributeNote(const QString &caller, quint32 serial, quint32 replaces, msg::App app, qint64 pid);
+    void attributeNote(const QString &caller, quint32 serial, quint32 replaces, const NoteFrom &from, qint64 pid);
 
-    void raise(const QString &id, const QString &address);
+    void raise(const QString &id, const QString &address, quint32 note);
+    void invokeDefault(const QString &id, quint32 note);
     void launchFallback(const QString &id);
     void clearUnread(Instance &in);
 
@@ -150,7 +182,7 @@ private:
     QDBusServiceWatcher *owners_ = nullptr;
     QDBusServiceWatcher *notifyWatcher_ = nullptr;
     std::unique_ptr<NotifyMonitor> monitor_;
-    struct PendingNote { QString instance; qint64 at = 0; };
+    struct PendingNote { QString instance; qint64 at = 0; bool hasDefault = false; };
     QHash<QString, PendingNote> pendingNotes_; // "<caller>#<serial>" -> instance
     QSet<QString> asking_;                      // Notify calls whose sender's pid is being looked up
     QHash<QString, quint32> earlyReplies_;      // the server answered one of those before the lookup did
@@ -159,6 +191,7 @@ private:
     QElapsedTimer clock_;
     qint64 lastRescan_ = -100000;
     QVariantList published_;
+    QStringList exclude_;
 };
 
 } // namespace island

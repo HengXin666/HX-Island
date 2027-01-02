@@ -105,6 +105,7 @@ void addRows() {
     QTest::newRow("64 providers.weather.cities") << QStringLiteral("providers.weather.cities") << QJsonValue(QJsonValue::Undefined) << j("[[{\"name\": \"\\u676d\\u5dde\", \"lat\": 30.29, \"lon\": 120.16}]]") << QStringLiteral("provider:weather");
     QTest::newRow("65 messenger.rail") << QStringLiteral("messenger.rail") << j("[true]") << j("[false]") << QStringLiteral("prefs");
     QTest::newRow("66 messenger.edge_light") << QStringLiteral("messenger.edge_light") << j("[true]") << j("[false]") << QStringLiteral("prefs");
+    QTest::newRow("67 messenger.exclude") << QStringLiteral("messenger.exclude") << QJsonValue(QJsonValue::Undefined) << j("[[\"org.kde.powerdevil\", \"org.qbittorrent.qBittorrent\"]]") << QStringLiteral("prefs");
 }
 
 void seed(const QString &path) {
@@ -194,6 +195,21 @@ private slots:
         } else {
             QFAIL(qPrintable(QStringLiteral("unknown kind ") + kind));
         }
+    }
+
+    // 不显示在消息栏的应用 opens pre-filled with the system's notifiers; an edited list (also an empty one) is kept as is
+    void messengerExcludeDefault() {
+        const QString path = m_dir.filePath(QStringLiteral("exclude.json"));
+        seed(path);
+        SettingsController c(path);
+        const QStringList def = c.value(QStringLiteral("messenger.exclude")).toStringList();
+        QCOMPARE(def, Config::defaultMessengerExclude());
+        QVERIFY(def.contains(QStringLiteral("org.kde.powerdevil")));
+        QVERIFY(!def.contains(QStringLiteral("wechat")));
+        QVERIFY(c.setValue(QStringLiteral("messenger.exclude"), QVariantList{}));
+        QCOMPARE(c.value(QStringLiteral("messenger.exclude")).toList().size(), 0);
+        QVERIFY(c.setValue(QStringLiteral("messenger.rail"), false));
+        QCOMPARE(c.value(QStringLiteral("messenger.rail")), QVariant(false)); // the other messenger.* keys as written
     }
 
     // 置物架 is off until turned on: no shelf / clip provider, and turning it on (or off) makes (removes) them live
