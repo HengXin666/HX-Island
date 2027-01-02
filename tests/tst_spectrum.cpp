@@ -42,7 +42,7 @@ private slots:
         int frames = 0;
         const auto v = tone(hz, 0.5f, 48000);
         s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { last = f; ++frames; });
-        QCOMPARE(frames, 30); // one second at 30 frames a second
+        QCOMPARE(frames, 60); // one second at 60 frames a second
         QVERIFY(last.audible);
         QCOMPARE(loudest(last), band);
         QVERIFY(last.bands[band] > 0.7f);
@@ -76,37 +76,29 @@ private slots:
         s.push(zero.data(), zero.size(), [&](const Spectrum::Frame &f) { after.push_back(f); });
         QVERIFY(!s.audible());
         QVERIFY(!after.empty());
-        QVERIFY(after.size() < 60); // the release fades out in under two seconds, then nothing
+        QVERIFY(after.size() < 90); // the bars fall and the silence is confirmed in 1.5 s, then nothing
         QVERIFY(!after.back().audible);
         for (float b : after.back().bands)
             QCOMPARE(b, 0.f);
     }
 
-    // a beat switching on and off every 60 ms: the bars and the light follow its envelope, never a frame's jump
-    void beatIsSmoothed() {
+    // a hit jumps up within a frame (~10 ms attack) and falls back with gravity: slowly at first, then faster (#134)
+    void hitsJumpAndFallWithGravity() {
         Spectrum s(48000);
-        std::vector<float> v;
-        for (int burst = 0; burst < 30; ++burst) {
-            const auto on = tone(900.f, 0.6f, 2880);
-            v.insert(v.end(), on.begin(), on.end());
-            v.insert(v.end(), 2880, 0.f);
-        }
+        std::vector<float> v = tone(900.f, 0.6f, 4800);
+        v.insert(v.end(), 24000, 0.f);
         std::vector<Spectrum::Frame> frames;
         s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { frames.push_back(f); });
-        QVERIFY(frames.size() > 50);
-        float maxRise = 0.f, maxFall = 0.f, low = 1.f, high = 0.f;
-        for (std::size_t i = 1; i < frames.size(); ++i) {
-            const float d = frames[i].bands[2] - frames[i - 1].bands[2];
-            maxRise = std::max(maxRise, d);
-            maxFall = std::max(maxFall, -d);
-            if (i > frames.size() / 2) {
-                low = std::min(low, frames[i].level);
-                high = std::max(high, frames[i].level);
-            }
-        }
-        QVERIFY2(maxRise < 0.3f, qPrintable(QString::number(maxRise)));
-        QVERIFY2(maxFall < 0.1f, qPrintable(QString::number(maxFall)));
-        QVERIFY2(high - low < 0.25f, qPrintable(QString::number(high - low))); // the light breathes, it does not blink
+        QVERIFY(frames.size() > 20);
+        QVERIFY2(frames[1].bands[2] > 0.6f, qPrintable(QString::number(frames[1].bands[2])));
+        std::size_t top = 0;
+        for (std::size_t i = 0; i < frames.size(); ++i)
+            if (frames[i].bands[2] > frames[top].bands[2])
+                top = i;
+        QVERIFY(top + 12 < frames.size());
+        const float first = frames[top].bands[2] - frames[top + 3].bands[2];
+        const float later = frames[top + 8].bands[2] - frames[top + 11].bands[2];
+        QVERIFY2(later > first, qPrintable(QStringLiteral("%1 %2").arg(first).arg(later)));
     }
 
     // a kick (80 Hz, 100 ms on, 400 ms off) over two seconds: the low light flashes on each kick and goes dark
@@ -123,7 +115,7 @@ private slots:
         s.push(v.data(), v.size(), [&](const Spectrum::Frame &f) { frames.push_back(f); });
         QVERIFY(frames.size() > 40);
         float peak = 0.f, trough = 1.f, other = 0.f;
-        for (std::size_t i = 15; i < 45 && i < frames.size(); ++i) { // the second half second to the 1.5 s mark
+        for (std::size_t i = 30; i < 90 && i < frames.size(); ++i) { // the second half second to the 1.5 s mark
             peak = std::max(peak, frames[i].light[0]);
             trough = std::min(trough, frames[i].light[0]);
             other = std::max({other, frames[i].light[1], frames[i].light[2]});
@@ -241,17 +233,78 @@ private slots:
     }
 
     void beatDetectorHasRefractoryAndFloor() {
-        BeatDetector b(1000.f / 30.f);
+        BeatDetector b(1000.f / 60.f);
         int n = 0;
-        for (int i = 0; i < 30; ++i) // quiet bass: never
-            n += b.push(i % 2 ? 0.1f : 0.02f);
+        for (int i = 0; i < 60; ++i) // not loud enough: never
+            n += b.push(i % 2 ? 20.f : 0.f, false);
         QCOMPARE(n, 0);
         b.reset();
-        // a hit every frame for a second: at most one per refractory window
-        for (int i = 0; i < 30; ++i)
-            n += b.push(i % 2 ? 0.9f : 0.2f);
+        // an onset every other frame for a second: at most one per refractory window
+        for (int i = 0; i < 60; ++i)
+            n += b.push(i % 2 ? 20.f : 0.f, true);
         QVERIFY(n >= 1);
         QVERIFY(n <= int(1000.f / BeatDetector::kRefractoryMs) + 1);
+    }
+
+    // #134: a 120 BPM kick over a bass line that never stops and a pad, once loud (mastered) and once 24 dB quieter.
+    // Before, the loud one pinned the bass at the top (no beat, no swing) and the quiet one barely moved. Now each kick
+    // is a beat within 50 ms, and the bass and the pulse swing on every kick at both loudnesses.
+    void drumLoopBeatsOnTheKick_data() {
+        QTest::addColumn<float>("gain");
+        QTest::newRow("loud") << 1.f;
+        QTest::newRow("quiet") << 0.063f;
+    }
+    void drumLoopBeatsOnTheKick() {
+        QFETCH(float, gain);
+        const int rate = 48000, seconds = 8;
+        const float pi = std::numbers::pi_v<float>;
+        std::vector<float> song(rate * seconds);
+        std::vector<int> kicks;
+        for (int i = 0; i < int(song.size()); ++i) {
+            const float t = float(i) / float(rate);
+            song[i] = 0.3f * std::sin(2.f * pi * 55.f * t) + 0.05f * std::sin(2.f * pi * 440.f * t)
+                      + 0.04f * std::sin(2.f * pi * 660.f * t);
+        }
+        for (int at = rate / 4; at + rate / 3 < int(song.size()); at += rate / 2) {
+            kicks.push_back(at);
+            float phase = 0.f;
+            for (int i = 0; i < rate / 3; ++i) {
+                const float t = float(i) / float(rate);
+                phase += 2.f * pi * (50.f + 90.f * std::exp(-t * 30.f)) / float(rate);
+                song[at + i] += 0.8f * std::sin(phase) * std::exp(-t * 9.f);
+            }
+        }
+        for (float &x : song)
+            x = gain * std::tanh(1.2f * x);
+        Spectrum s(rate);
+        std::vector<std::pair<int, Spectrum::Frame>> frames;
+        for (std::size_t at = 0; at + 512 <= song.size(); at += 512) // PipeWire hands over 512 samples at a time
+            s.push(song.data() + at, 512, [&](const Spectrum::Frame &f) { frames.emplace_back(int(at + 512), f); });
+        int hits = 0, late = 0;
+        float bassSwing = 0.f, pulseSwing = 0.f;
+        const int window = rate * 12 / 100;
+        for (std::size_t k = 2; k < kicks.size(); ++k) { // after a second of warm-up
+            float lo = 1.f, hi = 0.f, plo = 1.f, phi = 0.f;
+            bool hit = false;
+            for (const auto &[at, f] : frames) {
+                if (at < kicks[k] || at >= kicks[k] + rate / 2)
+                    continue;
+                if (f.beat && at - kicks[k] < window && !hit) {
+                    hit = true;
+                    late = std::max(late, (at - kicks[k]) * 1000 / rate);
+                }
+                lo = std::min(lo, f.bass), hi = std::max(hi, f.bass);
+                plo = std::min(plo, f.pulse), phi = std::max(phi, f.pulse);
+            }
+            hits += hit;
+            bassSwing += (hi - lo) / float(kicks.size() - 2);
+            pulseSwing += (phi - plo) / float(kicks.size() - 2);
+        }
+        const int counted = int(kicks.size()) - 2;
+        QVERIFY2(hits >= counted - 1, qPrintable(QStringLiteral("%1 of %2").arg(hits).arg(counted)));
+        QVERIFY2(late <= 50, qPrintable(QString::number(late)));
+        QVERIFY2(bassSwing > 0.3f, qPrintable(QString::number(bassSwing)));
+        QVERIFY2(pulseSwing > 0.5f, qPrintable(QString::number(pulseSwing)));
     }
 };
 
