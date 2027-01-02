@@ -67,7 +67,8 @@ jobs:
         # plasma-desktoptheme ships the Plasma/Applet package structure kpackagetool6 installs with
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick kpackagetool6 plasma-desktoptheme
+          apt-get install -y --no-install-recommends qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick kpackagetool6 plasma-desktoptheme \
+            qml6-module-qtquick-shapes qml6-module-qtquick-controls qml6-module-qtquick-templates
 
       - name: Ranking tests
         env:
@@ -75,10 +76,11 @@ jobs:
         run: /usr/lib/qt6/bin/qmltestrunner -input plasmoid/tests
 
       - name: Island wheel tests
-        # the expanded island's wheel: lists scroll first, an edge turns a page after a pause (#132)
+        # the expanded island's wheel: lists scroll first, an edge turns a page after a pause (#132); the todo and wireless
+        # pages load with a stand-in HxUi
         env:
           QT_QPA_PLATFORM: offscreen
-        run: /usr/lib/qt6/bin/qmltestrunner -input tests/qml
+        run: /usr/lib/qt6/bin/qmltestrunner -import tests/qml/stubs -input tests/qml
 
       - name: Package installs
         run: |
