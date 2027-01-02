@@ -30,6 +30,8 @@ import "dzanim.js" as A
 import "dzbar.js" as DzBar
 import "dzclock.js" as Clock
 import "dzweather.js" as DzWeather
+import "dzshape.js" as DzShape
+import HxIsland.Dz
 
 Item {
     id: root
@@ -252,6 +254,8 @@ Item {
         : hiddenIdle ? Qt.rect(width / 2 - 80, 0, 160, 4) // the screen's top edge only: the panel stays clickable
         // from the screen's top edge down, so the pointer that opened it from the edge keeps it open
         : split ? Qt.rect(shell.x, 0, bubble.x + bubble.width - shell.x, shell.y + shell.height)
+        : msgAppear > 0.02 ? Qt.rect(Math.min(shell.x, msgRail.x), 0, Math.max(shell.x + shell.width, msgRail.x + msgRail.width) - Math.min(shell.x, msgRail.x),
+                                     Math.max(shell.y + Math.max(shell.height, open ? openPeakH : 0), msgRail.y + msgRail.height))
         : Qt.rect(shell.x, 0, shell.width, shell.y + Math.max(shell.height, open ? openPeakH : 0))
 
     implicitWidth: 700 // screen_manager.h kIslandWidth: the widest page (640) + room for the tray menu
@@ -350,7 +354,7 @@ Item {
     readonly property int compactW: notice ? osdPill.implicitWidth : Math.max(Dz.kBAR_W, Math.min(Dz.kLYRIC_BAR_W, 7 + lead.implicitWidth + 8 + label.naturalWidth
                                                            + (trail.implicitWidth > 0 ? 10 + trail.implicitWidth : 0) + 12))
     readonly property int hintW: hintRow.implicitWidth + 26
-    readonly property int idleW: pinned.length ? Math.max(Dz.kBAR_MIN_W, 40 + pinned.length * 26) : Math.ceil(residentBar.implicitWidth) // resident bar width, min 96 (daozai src/bar_layout.rs)
+    readonly property int idleW: pinned.length ? Math.max(Dz.kBAR_MIN_W, 40 + pinned.length * 26) : Math.ceil(residentBar.implicitWidth + msgStackW) // resident bar width, min 96 (daozai src/bar_layout.rs), + the unread logos
     readonly property int idleH: Dz.kBAR_H // daozai src/app.rs:58
     readonly property real openH: expandedLoader.item ? expandedLoader.item.implicitHeight : 200
     // HX_ISLAND_FRAMELOG: what the open shape heads for and why ([frame] lines show where it is)
@@ -368,6 +372,23 @@ Item {
     // default "ring" (圆环频谱) and the other styles are AmbientLight around the outline, or AmbientEdges on the
     // screen's edges / bottom
     property QtObject prefs: null
+    // 消息 (WeChat / QQ): the `messengers` provider (src/providers/messengers_provider.h, docs/messengers.md), null in an
+    // ISLAND_FAKE_HUB build. Logos are 岛仔's bundled assets (MessengerIcon), never instance.icon (image://appicon)
+    property QtObject messengers: null
+    readonly property var msgInstances: messengers && messengers.instances ? messengers.instances : []
+    // raise exactly that instance's window (the provider refuses with two or more accounts and no tray icon)
+    function activateMessenger(id) {
+        if (messengers)
+            messengers.activate(id)
+    }
+    readonly property bool msgRailOn: pref("messenger.rail", true)        // 消息与提示 › 展开后显示账号栏
+    readonly property bool msgLightOn: pref("messenger.edge_light", true) // 消息与提示 › 来消息时岛边亮起
+    // the collapsed unread logos join the resident bar's body on its right (daozai bar_parts: body = panel ∪ badge)
+    readonly property bool msgStackShown: (shown === "idle" || barMorph) && pinned.length === 0 && !hiddenIdle
+    readonly property real msgStackW: msgStackShown ? msgStack.implicitWidth : 0
+    // 岛仔's messenger_appear: the rail beside the open page fades in from .7 of the open progress
+    readonly property real msgAppear: (shown === "expanded" || closing) && msgRailOn && msgInstances.length > 0
+                                      ? A.smoothstep(0, 1, Math.max(0, Math.min(1, (shell.progress - 0.7) / 0.3))) : 0
     function pref(key, fallback) {
         if (!prefs)
             return fallback
@@ -454,6 +475,82 @@ Item {
         pill: root.capsule // 岛仔's 胶囊: off the top edge, round all round, no shoulders
         fill: root.bodyFill
         Behavior on fill { ColorAnimation { duration: Theme.durBase } }
+    }
+    // 岛仔's 消息「沿光」 (daozai src/message_light.rs): when a WeChat / QQ message arrives while the island is not open,
+    // two beams run from the bottom's middle along the outline to the screen's edge, in the app's colour. A mesh built
+    // on the render thread from the outline and the time (src/ui/message_light.cpp): no Canvas, no per-frame QML
+    readonly property var msgShapeParams: outline.params
+    readonly property real msgFeather: outline.feather
+    function pillOutline(x, y, w, h, radius) { // message_light.rs pill_outline: from the top's middle, clockwise
+        const r = Math.max(0, Math.min(radius, w / 2, h / 2))
+        const pts = [{ x: x + w / 2, y: y }]
+        const corners = [[x + w - r, y + r, -Math.PI / 2], [x + w - r, y + h - r, 0], [x + r, y + h - r, Math.PI / 2], [x + r, y + r, Math.PI]]
+        for (const c of corners)
+            for (let i = 0; i <= 12; ++i) {
+                const a = c[2] + Math.PI / 2 * i / 12
+                pts.push({ x: c[0] + Math.cos(a) * r, y: c[1] + Math.sin(a) * r })
+            }
+        pts.push({ x: x + w / 2, y: y })
+        return pts
+    }
+    MessageLight {
+        id: msgLight
+        objectName: "messageLight"
+        anchors.fill: parent
+        z: -0.4 // over the body (the core is drawn just inside the outline), under the content
+        visible: root.msgLightOn && shell.visible
+        property bool still: false // shots: one frozen frame (freezeAt)
+        outline: !(active || still) ? []
+                 : root.capsule ? root.pillOutline(shell.x, shell.y, shell.width, shell.height, root.msgShapeParams.radius)
+                 : DzShape.outline(DzShape.sections(shell.x, shell.y, shell.x + shell.width, shell.y + shell.height,
+                                                    root.msgShapeParams.flare, root.msgShapeParams.flareH, root.msgShapeParams.radius))
+        flareH: root.capsule ? 0 : root.msgShapeParams.flareH
+        fade: 1 - A.smoothstep(0, 0.4, Math.max(0, shell.progress)) // fades out as the island opens
+        feather: root.msgFeather
+        moving: !Theme.reducedMotion
+    }
+    Connections {
+        target: root.messengers
+        ignoreUnknownSignals: true
+        function onArrived(id, app) {
+            if (root.msgLightOn && !root.open && root.forcedState === "")
+                msgLight.play(app)
+        }
+    }
+    // the account rail beside the open island (daozai messenger_badge_rect): UNREAD_GAP 8 right of the open page (left
+    // when that would leave the surface), 8 down from the notch's top edge; its body is the island's, round all round
+    readonly property real msgRailX: {
+        const right = width / 2 + pageWS.pos / 2 + 8
+        return right + 40 <= width ? right : width / 2 - pageWS.pos / 2 - 8 - 40
+    }
+    DzOutline {
+        id: railBody
+        objectName: "messengerRailBody"
+        anchors.fill: parent
+        z: -0.5
+        visible: root.msgAppear > 0.02
+        opacity: root.msgAppear
+        shapeX: msgRail.x + msgRail.width * (1 - root.msgAppear) / 2
+        shapeY: msgRail.y + msgRail.height * (1 - root.msgAppear) / 2
+        shapeW: Math.max(1, msgRail.width * root.msgAppear)
+        shapeH: Math.max(1, msgRail.height * root.msgAppear)
+        restH: 0
+        pageH: shapeH
+        pill: true
+        fill: root.bodyFill
+    }
+    MessengerRail {
+        id: msgRail
+        objectName: "messengerRail"
+        visible: root.msgAppear > 0.02
+        x: root.msgRailX
+        y: shell.y + (root.capsule ? 0 : gap) // unread_top_inset: the notch only
+        width: fullW
+        height: fullH
+        instances: root.msgInstances
+        pageH: pageHS.pos + (root.capsule ? gap : 0)
+        appear: root.msgAppear
+        onActivate: id => root.activateMessenger(id)
     }
     // the shape's size on 岛仔's springs (daozai src/app.rs:1351-1354, 5419-5530): w/h open on OPEN_W/OPEN_H (x rate^2),
     // swell on SWELL_K while the pointer dwells, close on the critically damped CLOSE; page_height / page_width spring
@@ -542,6 +639,7 @@ Item {
             objectName: "residentBar"
             visible: (root.shown === "idle" || root.barMorph) && root.pinned.length === 0 && opacity > 0.001
             anchors.horizontalCenter: parent.horizontalCenter
+            anchors.horizontalCenterOffset: -root.msgStackW / 2 // the unread logos take the body's right end
             y: (root.idleH - height) / 2 // stays in the top band while the shape grows (岛仔 draws it at y 0..30)
             width: implicitWidth
             animate: visible && !root.hiddenIdle
@@ -563,6 +661,21 @@ Item {
             performance: root.showItem("show_performance") && root.pageOn("performance") && root.perfCard
                          ? { cpu: root.perfCard.detail.cpu, gpu: -1, mem: root.perfCard.detail.mem } : null
             wireless: root.showItem("show_wireless") && root.pageOn("wireless") ? root.wirelessDevices : []
+        }
+        MessengerStack { // idle: WeChat / QQ with unread messages, a red dot each (daozai draw_unread_stack)
+            id: msgStack
+            objectName: "messengerStack"
+            instances: root.msgInstances
+            visible: root.msgStackShown && implicitWidth > 0 && stackScale > 0.02
+            // messenger_stack_appear: shrinks into its top-left corner as the island opens
+            readonly property real stackScale: 1 - A.smoothstep(0.04, 0.30, Math.max(0, shell.progress))
+            x: residentBar.x + residentBar.width
+            y: residentBar.y
+            scale: stackScale
+            opacity: stackScale
+            transformOrigin: Item.TopLeft
+            onActivate: id => root.activateMessenger(id)
+            onReveal: root.expandTo("")
         }
         Row { // hint: what this is, when nothing is live
             id: hintRow

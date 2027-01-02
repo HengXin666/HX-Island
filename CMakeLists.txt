@@ -73,6 +73,7 @@ qt_add_executable(hx-island
     src/ui/edge_light_window.cpp src/ui/edge_light_window.h
     src/ui/surface_window.cpp src/ui/surface_window.h
     src/ui/dz_mesh.cpp src/ui/dz_mesh.h
+    src/ui/message_light.cpp src/ui/message_light.h
     src/ui/screen_manager.cpp src/ui/screen_manager.h
     src/ui/reminder_controller.cpp src/ui/reminder_controller.h
     src/ui/shooter.cpp src/ui/shooter.h
@@ -104,7 +105,8 @@ endforeach()
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/qml/Dz.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 # the resident bar's AI service logos and wireless device icons (岛仔's, see assets/ai-icons/LICENSE and
 # assets/device-icons/LICENSE.txt), loaded by ResidentBar as "assets/ai-icons/<provider>.png" / "assets/device-icons/<kind>.png" (岛仔's SVGs rendered at 48 px)
-file(GLOB ISLAND_RESIDENT_ICONS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} assets/ai-icons/*.png assets/device-icons/*.png)
+file(GLOB ISLAND_RESIDENT_ICONS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} assets/ai-icons/*.png assets/device-icons/*.png
+    assets/messengers/*.png) # WeChat / QQ (岛仔 src/messenger.rs, assets/messengers/LICENSE)
 list(SORT ISLAND_RESIDENT_ICONS)
 # the island's own mark (the blog mascot): face.png in the pill / tray toggle, hx-island.png the window icon
 set_source_files_properties(assets/face-128.png PROPERTIES QT_RESOURCE_ALIAS face.png)

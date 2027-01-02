@@ -1,5 +1,6 @@
 // 消息与提示: banners (notify.enabled → IslandSurface bannerCard; providers.notify.* → NotifyProvider), verification
-// codes (providers.notify.otp / otp_hide_s), and the short status pills (providers.osd.* → OsdProvider).
+// codes (providers.notify.otp / otp_hide_s), the short status pills (providers.osd.* → OsdProvider), and 微信与 QQ
+// (messenger.rail / messenger.edge_light → IslandSurface prefs: the account rail, the edge light).
 import QtQuick
 import HxUi
 
@@ -27,6 +28,17 @@ Page {
             visible: pg.source
             title: "显示通知正文"; text: "屏幕共享时建议关闭"
             ToggleSwitch { checked: pg.s.val("providers.notify.show_body", false); onToggled: pg.s.put("providers.notify.show_body", checked) }
+        }
+    }
+    SettingsGroup {
+        title: "微信与 QQ"
+        SettingRow {
+            title: "展开后显示账号栏"; text: "岛展开时在右侧列出每个微信 / QQ 账号，有未读的带红点，点图标直达对应窗口"
+            ToggleSwitch { objectName: "messengerRailSwitch"; checked: pg.s.val("messenger.rail", true); onToggled: pg.s.put("messenger.rail", checked) }
+        }
+        SettingRow {
+            title: "来消息时岛边亮起"; text: "新消息到达时沿岛的边缘亮一下（微信绿 / QQ 蓝），不读取联系人和聊天正文"
+            ToggleSwitch { objectName: "messengerLightSwitch"; checked: pg.s.val("messenger.edge_light", true); onToggled: pg.s.put("messenger.edge_light", checked) }
         }
     }
     SettingsGroup {

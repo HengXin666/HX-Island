@@ -1,0 +1,4 @@
+Messenger icons from 岛仔 Daozai (https://github.com/Renly1994/xiaotang-daozai): qq.png is its assets/qq-client.png;
+wechat.svg is its src/messenger.rs wechat_icon() drawn as SVG (wechat.png: the same at 96 px, loaded by the island).
+岛仔's own code and assets: MIT (Copyright (c) 2026 小唐的Token and Daozai contributors). Brand marks stay their
+owners' trademarks; no trademark rights are granted.

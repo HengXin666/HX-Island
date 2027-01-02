@@ -12,6 +12,7 @@ Rectangle {
     property QtObject tray: null
     property QtObject audio: null   // a still frame of a song (AudioLevels.showStill), so the light is in the shots
     property QtObject palette: null
+    property QtObject messengers: null // the provider; with --fixtures it serves tests/fixtures/messengers.json (fake)
     property var settings: ({})
     property int panel: 50
     property int gap: 6
@@ -60,6 +61,7 @@ Rectangle {
     }
     IslandSurface {
         id: island
+        messengers: stage.messengers
         anchors.horizontalCenter: parent.horizontalCenter
         y: stage.settings.inPanel === false ? stage.panel + stage.gap - pad : 0
         hub: stage.hub
@@ -138,6 +140,14 @@ Rectangle {
         { scene: "shelf", state: "expanded", page: "shelf/files", h: 400, name: "shelf-selected", select: 2 },
         { scene: "shelf", state: "expanded", page: "clip/history", h: 400, name: "expanded-clip" },
         { scene: "idle", state: "drop", h: 150, name: "drop-shelf" },
+        // 消息 (WeChat / QQ): the unread logos on the resident bar, the account rail beside the open island (WeChat ①
+        // ②, QQ), and two frames of the edge light (岛仔's product page: 收起时看红点，展开后选账号; 来消息了，岛边会亮起来)
+        { scene: "idle", state: "idle", h: 130, name: "idle-messengers", msg: ["wechat:1", "wechat:2", "qq:1"] },
+        { scene: "media", state: "expanded", h: 330, name: "expanded-messengers", msg: ["wechat:1", "wechat:2", "qq:1"] },
+        { scene: "media", state: "expanded", h: 330, name: "expanded-messengers-fixture", msg: ["wechat:1", "wechat:2"] },
+        { scene: "idle", state: "idle", h: 130, name: "message-light", msg: ["wechat:1"], msgLight: 0.45 },
+        { scene: "idle", state: "idle", h: 130, name: "message-light-late", msg: ["wechat:1"], msgLight: 0.85 },
+        { scene: "idle", state: "idle", h: 130, name: "message-light-qq", msg: ["qq:1"], msgLight: 0.45, msgApp: "qq" },
         { scene: "shelf-long", state: "expanded", page: "shelf/long", h: 320, name: "expanded-shelf-long" },
         { scene: "shelf-long", state: "expanded", page: "shelf/long", h: 320, name: "shelf-long-selected", select: 3 },
         { scene: "shelf-long", state: "expanded", page: "clip/long", h: 420, name: "expanded-clip-long" },
@@ -217,6 +227,13 @@ Rectangle {
         island.forcedState = shot.state
         island.forcedPage = shot.page || ""
         island.hintTime = shot.state === "hint" ? "00:32" : ""
+        if (shot.msg)
+            setUnread(shot.msg)
+        if (shot.msgLight !== undefined)
+            Qt.callLater(() => {
+                const light = findByName(island, "messageLight")
+                if (light) { light.still = true; light.freezeAt(shot.msgApp || "wechat", shot.msgLight) }
+            })
         height = shot.h
         if (shot.menu)
             Qt.callLater(() => openMenu(shot))
@@ -233,6 +250,20 @@ Rectangle {
             if (banner)
                 banner.full = !!shot.bannerFull
         })
+    }
+    // the 消息 shots' unread accounts ("wechat:1" = WeChat ①) on the fixture provider: simulateArrival / activate
+    // (the forced still state never plays the light from arrived)
+    function setUnread(keys) {
+        const m = stage.messengers
+        if (!m || !m.fake)
+            return
+        for (const i of m.instances) {
+            const want = keys.indexOf(i.app + ":" + i.index) >= 0
+            if (want && !i.unread)
+                m.simulateArrival(i.id)
+            else if (!want && i.unread)
+                m.activate(i.id)
+        }
     }
     // the tray icon under a pointer (its disc, the line under the grid, its tooltip after the delay)
     function hoverTray(key) {
@@ -282,6 +313,8 @@ Rectangle {
     }
     function finishShot(shot) {
         island.closeTrayMenu()
+        const light = findByName(island, "messageLight")
+        if (light) { light.still = false; light.stop() }
         const trayPage = findByName(island, "trayPage")
         if (trayPage)
             trayPage.shotHoverKey = ""

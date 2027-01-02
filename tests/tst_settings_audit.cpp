@@ -103,6 +103,8 @@ void addRows() {
     QTest::newRow("62 providers.weather.auto_locate") << QStringLiteral("providers.weather.auto_locate") << j("[false]") << j("[true]") << QStringLiteral("provider:weather");
     QTest::newRow("63 providers.weather.city") << QStringLiteral("providers.weather.city") << QJsonValue(QJsonValue::Undefined) << j("[\"\\u676d\\u5dde\"]") << QStringLiteral("provider:weather");
     QTest::newRow("64 providers.weather.cities") << QStringLiteral("providers.weather.cities") << QJsonValue(QJsonValue::Undefined) << j("[[{\"name\": \"\\u676d\\u5dde\", \"lat\": 30.29, \"lon\": 120.16}]]") << QStringLiteral("provider:weather");
+    QTest::newRow("65 messenger.rail") << QStringLiteral("messenger.rail") << j("[true]") << j("[false]") << QStringLiteral("prefs");
+    QTest::newRow("66 messenger.edge_light") << QStringLiteral("messenger.edge_light") << j("[true]") << j("[false]") << QStringLiteral("prefs");
 }
 
 void seed(const QString &path) {

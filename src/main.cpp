@@ -337,6 +337,10 @@ int main(int argc, char *argv[]) {
                       {QStringLiteral("audio"), QVariant::fromValue<QObject *>(audio)},
                       {QStringLiteral("tray"), QVariant::fromValue(tray)},
                       {QStringLiteral("settings"), settingsOf(cfg)}};
+    // 消息 (WeChat / QQ): the island reads the `messengers` provider (the fixture with --fixtures /
+    // HX_ISLAND_FAKE_MESSENGERS=1) as its own property; without islandcore it stays null and the 消息 UI hides
+    if (messengers)
+        props.insert(QStringLiteral("messengers"), QVariant::fromValue(messengers));
 
     if (opt.shooting()) {
         audio->showStill(0.55, 0.5, {0.75f, 0.45f, 0.35f}); // screenshots have no output to listen to: a mid-loud song
