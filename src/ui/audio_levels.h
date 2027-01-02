@@ -35,7 +35,7 @@ class AudioLevels : public QObject {
     // whether a capture stream exists at all (none while nothing asks: paused, hidden, effect off)
     Q_PROPERTY(QList<qreal> fine READ fine NOTIFY frameChanged)
     Q_PROPERTY(int beats READ beats NOTIFY beat)
-    Q_PROPERTY(qreal pulse READ pulse NOTIFY frameChanged) // 0..1: the last beat's strength, falling off in ~0.3 s
+    Q_PROPERTY(qreal pulse READ pulse NOTIFY frameChanged) // 0..1: the last beat's strength, falling off (Spectrum::kPulseMs)
     Q_PROPERTY(bool capturing READ capturing NOTIFY capturingChanged)
 public:
     explicit AudioLevels(QObject *parent = nullptr);

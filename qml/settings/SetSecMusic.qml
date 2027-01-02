@@ -34,7 +34,7 @@ SetSection {
         enabled: sec.on
         readonly property bool lit: sec.s.val("music.ambient.enabled", true)
         readonly property string place: sec.s.val("music.ambient.placement", "island")
-        readonly property string style: sec.s.val("music.ambient.style", "glow")
+        readonly property string style: sec.s.val("music.ambient.style", "ring")
         readonly property real strength: sec.s.val("music.ambient.intensity", 0.7)
         readonly property string colorSource: sec.s.val("music.ambient.color", "art")
         readonly property string custom: sec.s.val("music.ambient.custom_color", "#8b6cff")
@@ -87,7 +87,7 @@ SetSection {
             spacing: 8
             readonly property real tileW: (width - 16) / 3
             Repeater {
-                model: [{ v: "glow", name: "三色光晕" }, { v: "halo", name: "柔光呼吸" }, { v: "ripple", name: "节拍涟漪" },
+                model: [{ v: "ring", name: "圆环频谱" }, { v: "glow", name: "三色光晕" }, { v: "halo", name: "柔光呼吸" }, { v: "ripple", name: "节拍涟漪" },
                         { v: "bars", name: "频谱线" }, { v: "ribbon", name: "流光" }, { v: "sparkle", name: "星光粒子" }]
                 AmbientTile {
                     required property var modelData

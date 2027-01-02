@@ -150,7 +150,7 @@ private slots:
         bass.push(lo.data(), lo.size(), [&](const Spectrum::Frame &f) { b = f; });
         treble.push(hi.data(), hi.size(), [&](const Spectrum::Frame &f) { t = f; });
         QVERIFY(l.level > q.level + 0.3f);
-        QVERIFY(b.bass > 0.7f);
+        QVERIFY(b.bass > 0.35f);
         QVERIFY(t.bass < 0.1f);
     }
 
@@ -197,7 +197,7 @@ private slots:
                 expected = b;
         const int peak = int(std::max_element(last.fine.begin(), last.fine.end()) - last.fine.begin());
         QVERIFY2(std::abs(peak - expected) <= 1, qPrintable(QStringLiteral("peak %1 expected %2").arg(peak).arg(expected)));
-        QVERIFY(last.fine[peak] > 0.5f);
+        QVERIFY(last.fine[peak] > 0.35f); // a steady tone sits mid-way: the top is for hits
     }
 
     void silenceClearsFineBands() {

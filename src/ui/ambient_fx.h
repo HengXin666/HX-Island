@@ -1,7 +1,8 @@
 // Ambient light effects (音乐氛围光, #v1, #134): the analysis the styles need beyond the five song bars.
 // `logBandEdges` maps a 1024-point FFT onto kFineBands log-spaced bands (40 Hz .. 16 kHz, each at least one bin,
-// strictly increasing). `AutoGain` maps a band's dB onto 0..1 against that band's own recent peak, so a quiet song and
-// a loud mastered one both fill the range and a kick still stands out over a bass line that never stops. `Bar` is a
+// strictly increasing). `AutoGain` maps a band's dB onto 0..1 against that band's own running average: the average sits
+// at about half height, kHeadroomDb over it is full, so a quiet song and a loud mastered one both fill the range, a
+// steady pad or bass line sits mid-way and a kick still jumps to the top. `Bar` is a
 // value shown on screen: it jumps up in about kAttackMs and falls back with gravity, like a spectrum bar.
 // `BeatDetector` finds onsets in a spectral flux: over its own running mean by an adaptive margin (a multiple of its
 // spread, and a share of the strongest recent onset, so hats between kicks stay under it), on the first frame over it, at most one per kRefractoryMs. Pure maths, no Qt, no allocation per frame.
@@ -21,12 +22,13 @@ constexpr float kFineHiHz = 16000.f;
 std::vector<int> logBandEdges(int rate, int fftSize, int bands, float loHz, float hiHz);
 
 struct AutoGain {
-    static constexpr float kRangeDb = 24.f;  // 0 .. 1 spans this far under the band's peak
-    static constexpr float kReleaseS = 3.f;  // the peak forgets a loud passage over this long
+    static constexpr float kRangeDb = 24.f;    // 0 .. 1 spans this many dB
+    static constexpr float kHeadroomDb = 8.f;  // of which this much over the average
+    static constexpr float kAverageS = 1.5f;   // the average's time constant
     static constexpr float kSilentDb = -70.f;
-    float peak = -120.f;
-    // db: this frame's band level; lowest: the peak never sits below this (the loudest band's peak minus a margin,
-    // so a band with only noise stays dark); dt in seconds
+    float peak = -120.f; // the running average, in dB
+    // db: this frame's band level; lowest: the average never sits below this (the loudest band's average minus a
+    // margin, so a band with only noise stays dark); dt in seconds
     float push(float db, float lowest, float dt);
 };
 

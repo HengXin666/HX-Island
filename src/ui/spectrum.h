@@ -1,10 +1,10 @@
 // Spectrum: mono float samples in, the song's levels out at a fixed rate (60 a second), for the song bars and the
 // ambient light (#134). A 1024-point FFT (Hann window) of the newest samples every `hop` samples, power summed per band.
 // `bands` / `level` are absolute loudness (dB mapped to 0..1) for the song bars. `bass`, `fine` and `light` are each
-// band against its own recent peak (AutoGain), so a quiet song and a loud mastered one both move, and a kick still
+// band against its own running average (AutoGain), so a quiet song and a loud mastered one both move, and a kick still
 // stands out over a bass line that never stops. Every shown value jumps up in ~10 ms and falls back with gravity (Bar).
 // `beat` is an onset in the spectral flux (the dB rise per FFT bin, low end weighted over the full band) against an
-// adaptive threshold (BeatDetector); `pulse` jumps to the beat's strength on it and falls off in ~0.3 s, so every style
+// adaptive threshold (BeatDetector); `pulse` jumps to the beat's strength on it and falls off (kPulseMs), so every style
 // can hit on the drum. Silent (the raw sound under kQuietDb for kSilentFrames frames and every value fallen) stops the
 // output: the caller stops redrawing. No allocation after construction, no Qt: it runs on PipeWire's thread.
 //   Spectrum s(48000); s.push(samples, n, [](const Spectrum::Frame &f) { ... }); // f.fine, f.bass, f.pulse, f.beat
@@ -27,13 +27,13 @@ public:
     static constexpr int kFramesPerSecond = 60;
     static constexpr int kSilentFrames = 30; // 0.5 s
     static constexpr int kLights = 3;        // low (bass, low mid), mid, high (presence, air)
-    static constexpr float kPulseMs = 300.f; // how long a beat's pulse takes to fall off
+    static constexpr float kPulseMs = 180.f; // a beat's pulse falls off with this time constant
     struct Frame {
         std::array<float, kBands> bands{};
         float level = 0.f;
         float bass = 0.f;
         std::array<float, kLights> light{};
-        std::array<float, kFineBands> fine{}; // log bands 40 Hz .. 16 kHz, each against its own peak
+        std::array<float, kFineBands> fine{}; // log bands 40 Hz .. 16 kHz, each against its own average
         float pulse = 0.f;                    // 0..1: the last beat, falling off
         float flux = 0.f;                     // onset strength and the detector's threshold (HX_ISLAND_AUDIOLOG)
         float threshold = 0.f;

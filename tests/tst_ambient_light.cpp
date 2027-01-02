@@ -43,7 +43,7 @@ class TstAmbientLight : public QObject {
 private slots:
     void capturesOnlyWhilePlaying_data() {
         QTest::addColumn<QString>("style");
-        for (const char *s : {"halo", "ripple", "bars", "ribbon", "sparkle"})
+        for (const char *s : {"ring", "halo", "ripple", "bars", "ribbon", "sparkle"})
             QTest::newRow(s) << QString::fromLatin1(s);
     }
     void capturesOnlyWhilePlaying() {
