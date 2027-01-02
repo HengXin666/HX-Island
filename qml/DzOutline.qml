@@ -38,9 +38,13 @@ Item {
     }
     readonly property var bodyPoints: polyline(DzShape.body(shapeX, shapeY, shapeW, shapeH, params, feather, pill))
     readonly property var shadowLayers: shadow ? DzShape.shadow(shapeX, shapeY, shapeW, shapeH, params, progress, 24, pill, feather) : []
+    readonly property var shadowHole: shadowLayers.length > 0 ? DzShape.shadowHole(shapeX, shapeY, shapeW, shapeH, params, feather, pill) : null
+    readonly property var holePoints: shadowHole ? polyline(shadowHole) : []
 
-    Repeater { // the shadow's nested fills (one per physical pixel of each fade), outermost first
-        model: root.shadowLayers.length
+    // the shadow's nested fills (one per physical pixel of each fade), outermost first. The layers exist from the
+    // start (a fixed count), hidden while the island is at rest, so opening only changes their paths (#133)
+    Repeater {
+        model: root.shadow ? DzShape.shadowCount(24, root.pill, root.feather) : 0
         Shape {
             id: layer
             required property int index
@@ -52,8 +56,13 @@ Item {
             ShapePath {
                 strokeWidth: -1
                 strokeColor: "transparent"
+                fillRule: ShapePath.OddEvenFill
                 fillColor: layer.entry ? Qt.rgba(0, 0, 0, layer.entry.alpha) : "transparent"
-                PathPolyline { path: layer.entry ? root.polyline(layer.entry.points) : [] }
+                // a band from the fill's outline in to just inside the body (solid when there is no hole)
+                PathMultiline {
+                    paths: !layer.entry ? [] : root.holePoints.length > 0 ? [root.polyline(layer.entry.points), root.holePoints]
+                                                                         : [root.polyline(layer.entry.points)]
+                }
             }
         }
     }

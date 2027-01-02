@@ -68,6 +68,8 @@ using namespace island;
 void setupEnvironment(const IslandConfig &cfg, bool shooting) {
     if (qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") && cfg.renderBackend == QLatin1String("software"))
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    if (cfg.frameLog && qEnvironmentVariableIsEmpty("HX_ISLAND_FRAMELOG"))
+        qputenv("HX_ISLAND_FRAMELOG", "1"); // [render] frameLog: trace a session without editing the unit's env
     if (qEnvironmentVariableIsEmpty("QSG_RENDER_LOOP"))
         qputenv("QSG_RENDER_LOOP", shooting ? "basic" : cfg.renderLoop.toLatin1());
     // HX-UI-Qt imports QtQuick.Controls.Basic itself; Basic loads no style images or fonts

@@ -17,6 +17,7 @@ IslandConfig IslandConfig::load() {
     c.renderLoop = s.value(QStringLiteral("render/loop"), c.renderLoop).toString();
     c.renderBackend = s.value(QStringLiteral("render/backend"), c.renderBackend).toString();
     c.releaseAfterMs = qMax(0, s.value(QStringLiteral("render/releaseAfterMs"), c.releaseAfterMs).toInt());
+    c.frameLog = s.value(QStringLiteral("render/frameLog"), c.frameLog).toBool();
     c.allScreens = s.value(QStringLiteral("island/allScreens"), c.allScreens).toBool();
     c.alwaysShowPill = s.value(QStringLiteral("island/alwaysShowPill"), c.alwaysShowPill).toBool();
     c.hoverHoldMs = qBound(0, s.value(QStringLiteral("island/hoverHoldMs"), c.hoverHoldMs).toInt(), 5000);
