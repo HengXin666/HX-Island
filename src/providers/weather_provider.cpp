@@ -9,8 +9,11 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QSaveFile>
+
+#include "portal_location.h"
 
 namespace island {
 
@@ -19,7 +22,7 @@ namespace {
 const QString kNowId = QStringLiteral("weather/now");
 const QString kRainId = QStringLiteral("weather/rain");
 constexpr qint64 kHour = 3600 * 1000;
-constexpr qint64 kIpPlaceTtl = 6 * kHour; // an IP location is looked up again after this
+constexpr qint64 kAutoPlaceTtl = 6 * kHour; // the desktop's location is asked again after this
 constexpr qint64 kRainFromCache = 3 * kHour; // a cache older than this at start arms no rain card
 constexpr qint64 kRainHorizon = 12 * kHour;
 constexpr qint64 kMaxBackoff = 2 * kHour;
@@ -30,39 +33,63 @@ QString degrees(double v) { return QString::number(qRound(v)) + QStringLiteral("
 
 QString fall(int code) { return code >= 71 && code <= 86 ? QStringLiteral("雪") : QStringLiteral("雨"); }
 
+bool validCoords(const QJsonValue &lat, const QJsonValue &lon) {
+    return lat.isDouble() && lon.isDouble() && qAbs(lat.toDouble()) <= 90 && qAbs(lon.toDouble()) <= 180 &&
+           !(lat.toDouble() == 0 && lon.toDouble() == 0);
+}
+
 } // namespace
 
 WeatherProvider::WeatherProvider(const Config &cfg, QObject *parent) : Provider(parent) {
     const QJsonObject sec = cfg.section(id());
-    m_city = cfg.string(id(), QStringLiteral("city")).trimmed();
-    const QJsonValue lat = sec.value(QLatin1String("lat")), lon = sec.value(QLatin1String("lon"));
-    const bool coords = lat.isDouble() && lon.isDouble() && qAbs(lat.toDouble()) <= 90 && qAbs(lon.toDouble()) <= 180 &&
-                        !(lat.toDouble() == 0 && lon.toDouble() == 0);
-    if (coords) {
+    // the selected city (city + lat / lon); none selected: the first saved city (cities). Any city: no locating
+    QString city = sec.value(QLatin1String("city")).toString().trimmed();
+    QJsonValue lat = sec.value(QLatin1String("lat")), lon = sec.value(QLatin1String("lon"));
+    if (city.isEmpty() && !validCoords(lat, lon)) {
+        for (const auto &v : sec.value(QLatin1String("cities")).toArray()) {
+            const QJsonObject c = v.toObject();
+            const QString name = c.value(QLatin1String("name")).toString().trimmed();
+            if (name.isEmpty() && !validCoords(c.value(QLatin1String("lat")), c.value(QLatin1String("lon"))))
+                continue;
+            city = name;
+            lat = c.value(QLatin1String("lat"));
+            lon = c.value(QLatin1String("lon"));
+            break;
+        }
+    }
+    m_city = city;
+    if (validCoords(lat, lon)) {
         m_where = Where::Coords;
         m_lat = lat.toDouble();
         m_lon = lon.toDouble();
     } else if (!m_city.isEmpty()) {
         m_where = Where::City;
-    } else if (cfg.boolean(id(), QStringLiteral("ip_locate"), false)) {
-        // opt-in only: behind a proxy or TUN the IP is the exit's, so this finds the exit's city (#69)
-        m_where = Where::Ip;
+    } else if (cfg.boolean(id(), QStringLiteral("auto_locate"), false)) {
+        // the desktop's own location, never the IP: behind a proxy or TUN the IP is the exit's (#69, #152)
+        m_where = Where::Auto;
     }
     m_fahrenheit = cfg.string(id(), QStringLiteral("units")) == QLatin1String("fahrenheit");
     m_pill = cfg.boolean(id(), QStringLiteral("pill"), false);
     m_cacheFile = expandPath(cfg.string(id(), QStringLiteral("cache_file"), QStringLiteral("$XDG_CACHE_HOME/hx-island/weather.json")));
     m_forecastUrl = cfg.string(id(), QStringLiteral("forecast_url"), QStringLiteral("https://api.open-meteo.com/v1/forecast"));
     m_geocodeUrl = cfg.string(id(), QStringLiteral("geocode_url"), QStringLiteral("https://geocoding-api.open-meteo.com/v1/search"));
-    for (const auto &v : cfg.section(id()).value(QLatin1String("ip_urls")).toArray())
-        m_ipUrls << v.toString();
-    if (m_ipUrls.isEmpty())
-        m_ipUrls = {QStringLiteral("https://ipwho.is/"), QStringLiteral("https://free.freeipapi.com/api/v1/json")};
     m_minGapMs = qMax(0, cfg.integer(id(), QStringLiteral("min_gap_ms"), m_minGapMs));
     m_rainThreshold = qBound(1, cfg.integer(id(), QStringLiteral("rain_threshold"), m_rainThreshold), 100);
     m_rainLeadMs = qint64(qMax(0, cfg.integer(id(), QStringLiteral("rain_lead_min"), 60))) * 60 * 1000;
 
-    // the normal network path: the desktop proxy / TUN applies as for any app (Open-Meteo is not on loopback)
+    // DIRECT: the system / env proxy is never used for weather, so no request leaves through the proxy exit
     m_nam = new QNetworkAccessManager(this);
+    m_nam->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+    m_locator = [this](std::function<void(std::optional<WeatherPlace>)> done) {
+        auto *portal = findChild<PortalLocation *>();
+        if (!portal)
+            portal = new PortalLocation(this);
+        portal->request([done = std::move(done)](std::optional<GeoFix> fix) {
+            if (!fix)
+                return done(std::nullopt);
+            done(WeatherPlace{QStringLiteral("当前位置"), fix->lat, fix->lon, QStringLiteral("auto"), 0});
+        });
+    };
     m_rainTimer.setSingleShot(true);
     m_rainTimer.setTimerType(Qt::VeryCoarseTimer);
     connect(&m_rainTimer, &QTimer::timeout, this, &WeatherProvider::onRainTimer);
@@ -75,8 +102,8 @@ QString WeatherProvider::placeKey() const {
         return QString::number(m_lat, 'f', 4) + QLatin1Char(',') + QString::number(m_lon, 'f', 4);
     case Where::City:
         return m_city;
-    case Where::Ip:
-        return QStringLiteral("ip");
+    case Where::Auto:
+        return QStringLiteral("auto");
     case Where::Unset:
         break;
     }
@@ -111,23 +138,22 @@ void WeatherProvider::start() {
         });
         return;
     }
-    if (m_place && m_place->source == QLatin1String("ip") && nowMs() - m_place->resolvedAt < kIpPlaceTtl)
+    if (m_place && m_place->source == QLatin1String("auto") && nowMs() - m_place->resolvedAt < kAutoPlaceTtl)
         return fetchForecast();
-    locate(m_ipUrls);
+    locate();
 }
 
-void WeatherProvider::locate(const QStringList &urls) {
-    if (urls.isEmpty()) {
-        // every lookup failed: the last IP place still beats nothing
-        if (m_place && m_place->source == QLatin1String("ip"))
-            return fetchForecast();
-        qWarning("[weather] cannot locate by IP");
-        return finish(false);
-    }
-    get(QUrl(urls.first()), [this, rest = urls.mid(1)](bool ok, const QByteArray &body) {
-        auto p = ok ? parseIpLocation(body) : std::nullopt;
-        if (!p)
-            return locate(rest);
+void WeatherProvider::locate() {
+    m_locator([this](std::optional<WeatherPlace> p) {
+        if (!p) {
+            // no guess: the last desktop fix still beats nothing, else the card asks for a city
+            if (m_place && m_place->source == QLatin1String("auto"))
+                return fetchForecast();
+            m_noFix = true;
+            return finish(false);
+        }
+        m_noFix = false;
+        p->source = QStringLiteral("auto");
         p->resolvedAt = nowMs();
         m_place = p;
         fetchForecast();
@@ -181,13 +207,13 @@ void WeatherProvider::get(const QUrl &url, std::function<void(bool, const QByteA
 
 void WeatherProvider::loadCache() {
     if (m_where == Where::Unset)
-        return; // an old cache (an IP place from before #69) is not shown: the card asks for a city instead
+        return; // an old cache is not shown: the card asks for a city instead
     QFile f(m_cacheFile);
     if (!f.open(QIODevice::ReadOnly))
         return;
     const auto c = parseWeatherCache(f.readAll());
-    if (!c)
-        return;
+    if (!c || c->place.source == QLatin1String("ip"))
+        return; // an IP place from before #152 is never shown again
     m_place = c->place;
     m_forecast = parseForecast(c->forecast);
     m_fetchedAt = c->fetchedAt;
@@ -249,13 +275,13 @@ void WeatherProvider::activate(const QString &cardId, const QString &actionId) {
 
 QList<Card> WeatherProvider::cards() const {
     QList<Card> out;
-    if (m_where == Where::Unset) {
+    if (m_where == Where::Unset || (m_where == Where::Auto && m_noFix && !m_forecast)) {
         Card c;
         c.id = kNowId;
         c.provider = id();
         c.kind = QStringLiteral("weather");
         c.title = QStringLiteral("天气");
-        c.subtitle = QStringLiteral("未设置城市");
+        c.subtitle = m_where == Where::Unset ? QStringLiteral("未设置城市") : QStringLiteral("请在设置里添加城市");
         c.icon = QStringLiteral("map-pin");
         c.urgency = 0;
         c.detail = {{QStringLiteral("unset"), true}};

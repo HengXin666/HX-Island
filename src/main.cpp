@@ -100,7 +100,9 @@ void applyTheme(QQmlEngine &engine, const IslandConfig &cfg, const QString &mode
 QObject *makeHub(QQmlEngine &engine, const AppOptions &opt, FixtureHub **fixturesOut) {
     if (opt.fixtures.isEmpty()) {
 #ifdef ISLAND_REAL_HUB
-        // islandcore: providers from ~/.config/hx-island config; also the QML singleton Island.Hub
+        // islandcore: providers from ~/.config/hx-island config; also the QML singleton Island.Hub. A weather section
+        // from before #152 (ip_locate, a broken cities list, a city not in cities) is put right once, first
+        Config::migrateFile();
         ProviderHub *hub = createHub(Config::load(), &engine);
         registerHubSingleton(hub);
         return hub;

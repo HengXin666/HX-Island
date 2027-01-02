@@ -1,4 +1,4 @@
-// weather: Open-Meteo / geocoding / IP replies from fixture JSON (tests/data/weather), the next rain, the cache; the
+// weather: Open-Meteo / geocoding replies from fixture JSON (tests/data/weather), the next rain, the cache; the
 // provider against a loopback fake: reads only on expand, keeps the min gap, backs off after failures, starts from
 // its cache without the network, and its one rain timer shows and drops the "rain soon" card
 #include <QDateTime>
@@ -6,6 +6,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -47,7 +49,7 @@ QByteArray forecastWithRain(int rainAt, int chance) {
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
-// Routes by path: /search geocoding, /forecast the current forecast (or an error with 429), /ipwho, /freeip, /down 500
+// Routes by path: /search geocoding, /forecast the current forecast (or an error with 429), anything else 500
 class FakeWeb : public QTcpServer {
 public:
     QByteArray forecast = data("forecast.json");
@@ -75,10 +77,6 @@ private:
             status = 429, body = data("error.json");
         else if (path == "/forecast")
             body = forecast;
-        else if (path == "/ipwho")
-            body = data("ipwho.json");
-        else if (path == "/freeip")
-            body = data("freeipapi.json");
         else
             status = 500;
         s->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\nConnection: close\r\n"
@@ -103,7 +101,7 @@ class TstWeather : public QObject {
 
     Config config(QJsonObject extra, const char *cache = "weather.json") {
         QJsonObject w{{"forecast_url", m_web.url("/forecast")}, {"geocode_url", m_web.url("/search")},
-                      {"ip_urls", QJsonArray{m_web.url("/ipwho")}}, {"cache_file", m_dir.filePath(QLatin1String(cache))}};
+                      {"cache_file", m_dir.filePath(QLatin1String(cache))}};
         for (auto it = extra.begin(); it != extra.end(); ++it)
             w.insert(it.key(), it.value());
         return Config::fromJson(QJsonDocument(QJsonObject{{"providers", QJsonObject{{"weather", w}}}}).toJson());
@@ -178,11 +176,6 @@ private slots:
         QCOMPARE(g->source, QStringLiteral("上海"));
         QVERIFY(qAbs(g->lat - 31.222) < 0.01);
         QVERIFY(!parseGeocode(data("geocode-none.json"), QStringLiteral("不存在")));
-        QCOMPARE(parseIpwho(data("ipwho.json"))->name, QStringLiteral("Shanghai"));
-        QVERIFY(!parseIpwho(R"({"success":false,"message":"Reserved range"})"));
-        QCOMPARE(parseFreeIpApi(data("freeipapi.json"))->source, QStringLiteral("ip"));
-        QVERIFY(parseIpLocation(data("freeipapi.json")));
-        QVERIFY(!parseFreeIpApi(R"({"latitude":0,"longitude":0})"));
         const QString url = forecastUrl("https://x/v1/forecast", *g).toString();
         QVERIFY(url.contains(QLatin1String("forecast_days=7")) && url.contains(QLatin1String("timeformat=unixtime")));
         QVERIFY(geocodeUrl("https://x/search", QStringLiteral("上海")).query(QUrl::FullyDecoded).contains(QStringLiteral("name=上海")));
@@ -280,7 +273,7 @@ private slots:
     }
 
     void noRequestWhenNoCity() {
-        // no city, no lat / lon, ip_locate off (the default): nothing goes out, not even with an old IP cache on disk
+        // no city, no lat / lon, auto_locate off (the default): nothing goes out, not even with an old IP cache on disk
         WeatherPlace ip{QStringLiteral("Shanghai"), 31.2, 121.4, QStringLiteral("ip"), nowMs()};
         {
             QFile f(m_dir.filePath("unset.json"));
@@ -310,8 +303,12 @@ private slots:
         QCOMPARE(c.actions.size(), 1);
         QCOMPARE(c.actions.first().id, QStringLiteral("settings:weather"));
         // the old explicit empty city reads the same
-        WeatherProvider empty(config({{"city", QStringLiteral("  ")}, {"ip_locate", false}}, "unset.json"));
+        WeatherProvider empty(config({{"city", QStringLiteral("  ")}, {"cities", QJsonValue::Null}}, "unset.json"));
         QVERIFY(empty.unset());
+        // the old ip_locate: true (#69) is not a way to locate any more (#152)
+        WeatherProvider old(config({{"ip_locate", true}}, "unset.json"));
+        QVERIFY(old.unset());
+        old.setExpanded(true);
         empty.setExpanded(true);
         QTest::qWait(150);
         QVERIFY(m_web.paths.isEmpty());
@@ -337,15 +334,82 @@ private slots:
         QCOMPARE(fahrenheit.nextAllowedAt(), qint64(0));
     }
 
-    void locatesByIpWithFallback() {
+    void everyRequestGoesDirect() {
+        // the system / env proxy is never used: no weather request leaves through a proxy exit (#152)
+        WeatherProvider w(config({{"city", QStringLiteral("上海")}}, "direct.json"));
+        QCOMPARE(w.network()->proxy().type(), QNetworkProxy::NoProxy);
+        WeatherProvider a(config({{"auto_locate", true}}, "direct.json"));
+        QCOMPARE(a.network()->proxy().type(), QNetworkProxy::NoProxy);
+    }
+
+    void aConfiguredCityNeverLocates() {
+        // a selected city, or only a saved list, with auto_locate on too: the locator is never asked
+        const QJsonArray cities{QJsonObject{{"name", QStringLiteral("宁波")}, {"label", QStringLiteral("浙江")}, {"lat", 29.87}, {"lon", 121.55}},
+                                QJsonObject{{"name", QStringLiteral("杭州")}, {"lat", 30.29}, {"lon", 120.16}}};
+        const QList<QJsonObject> configs{
+            QJsonObject{{"auto_locate", true}, {"city", QStringLiteral("上海")}},
+            QJsonObject{{"auto_locate", true}, {"cities", cities}},
+            QJsonObject{{"auto_locate", true}, {"cities", cities}, {"city", QStringLiteral("杭州")}, {"lat", 30.29}, {"lon", 120.16}},
+        };
+        for (const QJsonObject &extra : configs) {
+            m_web.paths.clear();
+            QFile::remove(m_dir.filePath("city.json"));
+            WeatherProvider w(config(extra, "city.json"));
+            int asked = 0;
+            w.setLocator([&asked](auto done) { ++asked; done(std::nullopt); });
+            QVERIFY(!w.unset());
+            QVERIFY(!w.autoLocating());
+            QSignalSpy done(&w, &WeatherProvider::fetchFinished);
+            w.setExpanded(true);
+            QTRY_COMPARE(done.size(), 1);
+            QCOMPARE(asked, 0);
+            QVERIFY(!m_web.paths.contains(QStringLiteral("/ipwho")));
+            QVERIFY(m_web.paths.endsWith(QStringLiteral("/forecast")));
+        }
+        // the selected one is used; without one, the first saved city
+        {
+            WeatherProvider w(config({{"cities", cities}, {"city", QStringLiteral("杭州")}, {"lat", 30.29}, {"lon", 120.16}}, "sel.json"));
+            QSignalSpy done(&w, &WeatherProvider::fetchFinished);
+            w.setExpanded(true);
+            QTRY_COMPARE(done.size(), 1);
+            QCOMPARE(find(w.cards(), "weather/now")->title, QStringLiteral("杭州"));
+        }
+        {
+            m_web.paths.clear();
+            WeatherProvider w(config({{"cities", cities}}, "first.json"));
+            QSignalSpy done(&w, &WeatherProvider::fetchFinished);
+            w.setExpanded(true);
+            QTRY_COMPARE(done.size(), 1);
+            QCOMPARE(m_web.paths, QStringList({"/forecast"})); // its lat / lon: no geocoding
+            QCOMPARE(find(w.cards(), "weather/now")->title, QStringLiteral("宁波"));
+        }
+    }
+
+    void autoLocatesByTheDesktopOnly() {
+        // no city, auto_locate on: the desktop's location (the portal, here a stand-in), never an IP lookup
         m_web.paths.clear();
-        // only when asked for: ip_locate true
-        WeatherProvider w(config({{"ip_locate", true}, {"ip_urls", QJsonArray{m_web.url("/down"), m_web.url("/freeip")}}}, "ip.json"));
+        WeatherProvider w(config({{"auto_locate", true}}, "auto.json"));
+        QVERIFY(w.autoLocating());
+        int asked = 0;
+        w.setLocator([&asked](auto done) { ++asked; done(WeatherPlace{QStringLiteral("当前位置"), 31.2, 121.5, {}, 0}); });
         QSignalSpy done(&w, &WeatherProvider::fetchFinished);
         w.setExpanded(true);
         QTRY_COMPARE(done.size(), 1);
-        QCOMPARE(m_web.paths, QStringList({"/down", "/freeip", "/forecast"}));
-        QCOMPARE(find(w.cards(), "weather/now")->title, QStringLiteral("Shanghai"));
+        QCOMPARE(asked, 1);
+        QCOMPARE(m_web.paths, QStringList({"/forecast"}));
+        QCOMPARE(find(w.cards(), "weather/now")->title, QStringLiteral("当前位置"));
+        // no location from the desktop: no guess, the card asks for a city
+        QFile::remove(m_dir.filePath("nofix.json"));
+        m_web.paths.clear();
+        WeatherProvider n(config({{"auto_locate", true}}, "nofix.json"));
+        n.setLocator([](auto done) { done(std::nullopt); });
+        QSignalSpy nd(&n, &WeatherProvider::fetchFinished);
+        n.setExpanded(true);
+        QTRY_COMPARE(nd.size(), 1);
+        QVERIFY(m_web.paths.isEmpty());
+        const Card c = *find(n.cards(), "weather/now");
+        QCOMPARE(c.subtitle, QStringLiteral("请在设置里添加城市"));
+        QCOMPARE(c.actions.first().id, QStringLiteral("settings:weather"));
     }
 
     void failuresBackOff() {

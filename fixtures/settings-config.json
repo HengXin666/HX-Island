@@ -5,7 +5,7 @@
     "enabled": {"clip": false, "stat": false}
   },
   "providers": {
-    "weather": {"city": "杭州", "lat": 30.2937, "lon": 120.1614, "ip_locate": false, "units": "celsius"},
+    "weather": {"city": "杭州", "lat": 30.2937, "lon": 120.1614, "cities": [{"name": "杭州", "label": "浙江省 · 中国", "lat": 30.2937, "lon": 120.1614}], "auto_locate": false, "units": "celsius"},
     "aiquota": {"deepseek_key_file": "~/.config/hx-island/deepseek-key"},
     "top": {"enabled": false},
     "hako": {"enabled": false}

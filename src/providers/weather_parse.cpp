@@ -57,26 +57,6 @@ QList<GeoMatch> parseGeocodeMatches(const QByteArray &json) {
     return out;
 }
 
-std::optional<WeatherPlace> parseIpwho(const QByteArray &json) {
-    const auto o = object(json);
-    if (!o.value(QLatin1String("success")).toBool())
-        return std::nullopt;
-    return place(o.value(QLatin1String("city")).toString(), o.value(QLatin1String("latitude")),
-                 o.value(QLatin1String("longitude")), QStringLiteral("ip"));
-}
-
-std::optional<WeatherPlace> parseFreeIpApi(const QByteArray &json) {
-    const auto o = object(json);
-    return place(o.value(QLatin1String("cityName")).toString(), o.value(QLatin1String("latitude")),
-                 o.value(QLatin1String("longitude")), QStringLiteral("ip"));
-}
-
-std::optional<WeatherPlace> parseIpLocation(const QByteArray &json) {
-    if (auto p = parseIpwho(json))
-        return p;
-    return parseFreeIpApi(json);
-}
-
 std::optional<Forecast> parseForecast(const QByteArray &json, QString *error) {
     const auto o = object(json);
     const auto fail = [error](const QString &why) -> std::optional<Forecast> {

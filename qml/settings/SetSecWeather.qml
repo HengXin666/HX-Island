@@ -1,8 +1,8 @@
 // 天气 (daozai src/weather_ui.rs:1093-1300 weather_settings, with the 天气来源 cards of weather_source_ui.rs), folded with
-// #70: HX-Island never locates by IP unless asked. 城市 lists 自动定位 (providers.weather.ip_locate, off by default, its
-// line says a proxy gives the proxy's city) and the saved cities (providers.weather.cities, up to 5); picking a city
-// writes city + lat / lon and turns IP locating off. Nothing picked: no request at all, the island's weather page
-// shows its empty state. 添加城市 searches Open-Meteo geocoding only when asked.
+// #152: one set of keys with the weather provider. 城市 lists 自动定位 (providers.weather.auto_locate: the desktop's
+// location through the xdg portal, never the IP; only while no city is saved) and the saved cities
+// (providers.weather.cities, up to 5); adding or picking a city writes city + lat / lon (the one in use) and the
+// provider is rebuilt live. No city selected: the first saved one is used. 添加城市 searches Open-Meteo geocoding.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -11,7 +11,7 @@ import QtQuick.Controls.Basic as C
 SetSection {
     id: sec
     readonly property bool on: sec.s.moduleOn("weather")
-    readonly property bool ipLocate: sec.s.val("providers.weather.ip_locate", false)
+    readonly property bool autoLocate: sec.s.val("providers.weather.auto_locate", false)
     readonly property string city: sec.s.val("providers.weather.city", "")
     readonly property var lat: sec.s.val("providers.weather.lat", null)
     readonly property var lon: sec.s.val("providers.weather.lon", null)
@@ -23,6 +23,8 @@ SetSection {
             out.unshift({ name: sec.city, label: "", lat: sec.lat, lon: sec.lon })
         return out
     }
+    // the city in use: the selected one, else the first saved (what the provider reads)
+    function inUse(c, i) { return sec.city === "" && sec.lat === null ? i === 0 : sec.same(c) }
     function same(c) {
         if (sec.lat !== null && c.lat !== undefined && c.lat !== null)
             return Math.abs(c.lat - sec.lat) < 0.001 && Math.abs(c.lon - sec.lon) < 0.001
@@ -31,24 +33,29 @@ SetSection {
     readonly property var now: { sec.s.controller.revision; return sec.s.controller.weatherNow ? sec.s.controller.weatherNow() : ({}) }
     readonly property bool hasNow: now && now.temp !== undefined
     property int pickedResult: -1
-    function useCity(c) {
-        sec.s.putAll({ "providers.weather.city": c.name, "providers.weather.lat": c.lat === undefined ? null : c.lat,
-                       "providers.weather.lon": c.lon === undefined ? null : c.lon, "providers.weather.ip_locate": false })
+    function pick(c) {
+        return { "providers.weather.city": c.name, "providers.weather.lat": c.lat === undefined ? null : c.lat,
+                 "providers.weather.lon": c.lon === undefined ? null : c.lon, "providers.weather.auto_locate": false }
     }
+    function useCity(c) { sec.s.putAll(sec.pick(c)) }
     function useAuto() {
-        sec.s.putAll({ "providers.weather.ip_locate": true, "providers.weather.city": "", "providers.weather.lat": null, "providers.weather.lon": null })
+        if (sec.saved.length > 0) return // a saved city always wins: never locate while one is there
+        sec.s.putAll({ "providers.weather.auto_locate": !sec.autoLocate, "providers.weather.city": "", "providers.weather.lat": null, "providers.weather.lon": null })
     }
-    function removeCity(c) {
+    function removeCity(c, i) {
         const list = sec.saved.filter(x => x !== c)
-        const m = { "providers.weather.cities": list }
-        if (sec.same(c)) { m["providers.weather.city"] = ""; m["providers.weather.lat"] = null; m["providers.weather.lon"] = null }
+        let m = { "providers.weather.cities": list }
+        if (sec.inUse(c, i))
+            m = Object.assign(m, list.length > 0 ? sec.pick(list[0])
+                                                 : { "providers.weather.city": "", "providers.weather.lat": null, "providers.weather.lon": null })
         sec.s.putAll(m)
     }
     function addPicked() {
         const r = sec.s.controller.cityResults[sec.pickedResult]
         if (!r) return
         const c = { name: r.name, label: r.label, lat: Math.round(r.lat * 10000) / 10000, lon: Math.round(r.lon * 10000) / 10000 }
-        sec.s.put("providers.weather.cities", sec.saved.concat([c]))
+        // the list and the new city as the one in use, in one write: the island switches to it at once
+        sec.s.putAll(Object.assign({ "providers.weather.cities": sec.saved.concat([c]) }, sec.pick(c)))
         sec.pickedResult = -1
         field.text = ""
     }
@@ -211,26 +218,29 @@ SetSection {
                 }
             }
             CityRow {
-                selected: sec.ipLocate && sec.city === ""
+                enabled: sec.saved.length === 0
+                opacity: enabled ? 1 : 0.5
+                selected: sec.autoLocate && sec.saved.length === 0
                 title: "自动定位"
-                detail: "按网络出口识别所在城市；使用代理时可能是代理所在地"
+                detail: sec.saved.length > 0 ? "已添加城市：不会定位" : "用系统定位服务（不看 IP，不走代理）；取不到时请添加城市"
                 onPicked: sec.useAuto()
             }
             Repeater {
                 model: sec.saved
                 CityRow {
                     required property var modelData
+                    required property int index
                     removable: true
-                    selected: !sec.ipLocate && sec.city !== "" && sec.same(modelData)
+                    selected: sec.inUse(modelData, index)
                     title: modelData.name
                     detail: modelData.label || ""
                     onPicked: sec.useCity(modelData)
-                    onRemoved: sec.removeCity(modelData)
+                    onRemoved: sec.removeCity(modelData, index)
                 }
             }
             Item { implicitHeight: 4 - 4 }
             SetHint {
-                text: (sec.city === "" && !sec.ipLocate ? "还没有选择城市：岛上不会发出任何天气请求。" : "")
+                text: (sec.saved.length === 0 && !sec.autoLocate ? "还没有城市：岛上不会发出任何天气请求。" : "")
                     + "最多保存 5 个城市。点上方列表或岛上天气页的地点就能切换；只有当前城市会在后台定时更新。"
             }
         }

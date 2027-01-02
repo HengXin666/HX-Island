@@ -51,6 +51,12 @@ struct Config {
     static QJsonObject readRaw(const QString &path = defaultPath());
     // Atomic (QSaveFile: a temp file renamed over the old one), mode 0600, creates the directory; false on failure
     static bool writeRaw(const QJsonObject &root, const QString &path = defaultPath());
+    // Older weather keys put right (#152): ip_locate / ip_urls go (IP locating is gone; auto_locate is not turned on
+    // for them), a cities that is not a list (null, written by the old settings window) goes, and a selected city
+    // that is not in cities is added to its front. true when root changed
+    static bool migrateWeather(QJsonObject &root);
+    // migrateWeather on the file, written back only when something changed
+    static void migrateFile(const QString &path = defaultPath());
     // "providers.weather.city" -> root["providers"]["weather"]["city"]; undefined when a step is missing
     static QJsonValue valueAt(const QJsonObject &root, const QString &dotted);
     // sets it, making the objects on the way; an undefined value removes the key

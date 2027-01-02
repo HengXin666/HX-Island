@@ -1,4 +1,4 @@
-// Weather: Open-Meteo forecast and geocoding replies, IP location (ipwho.is, freeipapi), WMO codes to glyphs and
+// Weather: Open-Meteo forecast and geocoding replies (no IP location: #152), WMO codes to glyphs and
 // words, the next rain from the hourly forecast, the on-disk cache. Pure functions, no network (weather_provider.h)
 #pragma once
 
@@ -13,10 +13,10 @@
 namespace island {
 
 struct WeatherPlace {
-    QString name;   // what the page shows: the city as geocoding or the IP lookup names it
+    QString name;   // what the page shows: the city as geocoding names it, or 当前位置
     double lat = 0;
     double lon = 0;
-    QString source; // the configured city it was geocoded from, or "ip"
+    QString source; // the configured city it was geocoded from, "lat,lon", or "auto" (the desktop's location)
     qint64 resolvedAt = 0;
 };
 
@@ -74,10 +74,6 @@ struct GeoMatch {
 std::optional<WeatherPlace> parseGeocode(const QByteArray &json, const QString &city);
 // every usable result, in Open-Meteo's order (results without sane coordinates are dropped)
 QList<GeoMatch> parseGeocodeMatches(const QByteArray &json);
-std::optional<WeatherPlace> parseIpwho(const QByteArray &json);
-std::optional<WeatherPlace> parseFreeIpApi(const QByteArray &json);
-// either of the two above
-std::optional<WeatherPlace> parseIpLocation(const QByteArray &json);
 // error: Open-Meteo's own "reason" when it answers {"error": true} (rate limit), else what did not parse
 std::optional<Forecast> parseForecast(const QByteArray &json, QString *error = nullptr);
 

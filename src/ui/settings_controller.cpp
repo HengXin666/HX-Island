@@ -5,8 +5,10 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJSValue>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
+#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcess>
@@ -37,6 +39,32 @@ QJsonObject effectiveOf(const Config &c) {
             {QStringLiteral("providers"), c.providers},
             {QStringLiteral("pages"), c.pages},
             {QStringLiteral("general"), c.general}};
+}
+
+// QML hands a JS array / object over as a QJSValue inside the QVariant, which QJsonValue::fromVariant turns into
+// null: that is how the city list was lost ("cities": null, #152). Unwrapped to lists and maps first, all the way down
+QVariant plain(const QVariant &v) {
+    if (v.metaType() == QMetaType::fromType<QJSValue>())
+        return plain(v.value<QJSValue>().toVariant(QJSValue::ConvertJSObjects));
+    if (v.metaType().id() == QMetaType::QVariantList) {
+        QVariantList out;
+        for (const QVariant &e : v.toList())
+            out << plain(e);
+        return out;
+    }
+    if (v.metaType().id() == QMetaType::QVariantMap) {
+        QVariantMap out;
+        const QVariantMap m = v.toMap();
+        for (auto it = m.begin(); it != m.end(); ++it)
+            out.insert(it.key(), plain(it.value()));
+        return out;
+    }
+    return v;
+}
+
+QJsonValue jsonOf(const QVariant &raw) {
+    const QVariant v = plain(raw);
+    return v.isValid() && !v.isNull() ? QJsonValue::fromVariant(v) : QJsonValue(QJsonValue::Undefined);
 }
 
 QString home(const QString &path) {
@@ -116,7 +144,7 @@ bool SettingsController::write(const std::function<void(QJsonObject &)> &edit) {
 }
 
 bool SettingsController::writeValue(const QString &path, const QVariant &value) {
-    const QJsonValue v = value.isValid() && !value.isNull() ? QJsonValue::fromVariant(value) : QJsonValue(QJsonValue::Undefined);
+    const QJsonValue v = jsonOf(value);
     return write([&](QJsonObject &root) { Config::setValueAt(root, path, v); });
 }
 
@@ -136,8 +164,7 @@ bool SettingsController::setValue(const QString &path, const QVariant &value) {
 bool SettingsController::setValues(const QVariantMap &values) {
     return write([&](QJsonObject &root) {
         for (auto it = values.begin(); it != values.end(); ++it) {
-            const QVariant &v = it.value();
-            Config::setValueAt(root, it.key(), v.isValid() && !v.isNull() ? QJsonValue::fromVariant(v) : QJsonValue(QJsonValue::Undefined));
+            Config::setValueAt(root, it.key(), jsonOf(it.value()));
         }
     });
 }
@@ -150,14 +177,23 @@ QVariantMap SettingsController::weatherNow() const {
     const auto cache = parseWeatherCache(f.readAll());
     if (!cache)
         return {};
-    // only the place set now: an old IP place is not shown once IP locating is off (#69)
-    const bool ip = value(QStringLiteral("providers.weather.ip_locate")).toBool();
-    const QString city = value(QStringLiteral("providers.weather.city")).toString();
-    const QVariant lat = value(QStringLiteral("providers.weather.lat")), lon = value(QStringLiteral("providers.weather.lon"));
+    // only the place in use now (#152): the selected city, else the first saved one, else the desktop's location
+    // when auto_locate is on; an IP place from before is never shown
+    QString city = value(QStringLiteral("providers.weather.city")).toString();
+    QVariant lat = value(QStringLiteral("providers.weather.lat")), lon = value(QStringLiteral("providers.weather.lon"));
+    const QVariantList cities = value(QStringLiteral("providers.weather.cities")).toList();
+    if (city.isEmpty() && !lat.isValid() && !cities.isEmpty()) {
+        const QVariantMap c = cities.first().toMap();
+        city = c.value(QStringLiteral("name")).toString();
+        lat = c.value(QStringLiteral("lat"));
+        lon = c.value(QStringLiteral("lon"));
+    }
+    const bool anyCity = !city.isEmpty() || lat.isValid();
     const WeatherPlace &p = cache->place;
     const bool near = lat.isValid() && lon.isValid() && qAbs(lat.toDouble() - p.lat) < 0.02 && qAbs(lon.toDouble() - p.lon) < 0.02;
-    const bool match = p.source == QLatin1String("ip") ? ip && city.isEmpty() && !lat.isValid()
-                                                       : near || (!city.isEmpty() && (p.source == city || p.name == city));
+    const bool match = p.source == QLatin1String("auto")
+                           ? !anyCity && value(QStringLiteral("providers.weather.auto_locate")).toBool()
+                           : p.source != QLatin1String("ip") && (near || (!city.isEmpty() && (p.source == city || p.name == city)));
     if (!match)
         return {};
     const auto fc = parseForecast(cache->forecast);
@@ -229,8 +265,10 @@ void SettingsController::searchCity(const QString &name) {
         emit searchChanged();
         return;
     }
-    if (!m_nam)
+    if (!m_nam) {
         m_nam = new QNetworkAccessManager(this);
+        m_nam->setProxy(QNetworkProxy(QNetworkProxy::NoProxy)); // weather / geo requests go DIRECT (#152)
+    }
     const QString base = value(QStringLiteral("providers.weather.geocode_url")).toString();
     QNetworkRequest req(geocodeUrl(base.isEmpty() ? QStringLiteral("https://geocoding-api.open-meteo.com/v1/search") : base, q, 8));
     req.setTransferTimeout(10000);
