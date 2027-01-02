@@ -62,7 +62,9 @@ private slots:
         auto cfg = island::Config::fromJson(QJsonDocument(QJsonObject{{"providers", providers}}).toJson());
         QObject owner;
         island::ProviderHub *hub = island::createHub(cfg, &owner);
-        QCOMPARE(hub->providers().size(), 16);
+        // 置物架 is off by default (#154): no shelf / clip provider until its page is turned on
+        QCOMPARE(hub->providers().size(), 14);
+        QVERIFY(!hub->provider(QStringLiteral("shelf")) && !hub->provider(QStringLiteral("clip")));
         hub->setExpanded(true);
         const QString local = m_home.filePath("config/hx-island/reminders.json");
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(local), 5000);

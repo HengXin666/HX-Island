@@ -30,7 +30,7 @@ public:
     int shoot(const QString &dir);
 
 private:
-    QQmlEngine *m_engine;
+    QQmlEngine *m_engine; // the island's: only its Theme's accent is read (the window runs in an engine of its own)
     SettingsController *m_controller;
     QPointer<QQuickWindow> m_window;
 };

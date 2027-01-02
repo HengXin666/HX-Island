@@ -70,9 +70,9 @@ through the controller). Generated with the test rows from one table; keep them 
 | 59 | 日程 | 会议提前 | SegmentedControl | `providers.agenda.meeting_lead_min` | AgendaProvider (rebuilt) | meeting reminder 15 min before |
 | 60 | 日程 | CalDAV 地址 | TextField | `providers.agenda.caldav_url` | AgendaProvider (rebuilt) | events from that calendar |
 | 61 | 日程 | .ics 文件 | list editor | `providers.agenda.ics` | AgendaProvider (rebuilt) | events from those files |
-| 62 | 天气 | 自动定位 | ToggleSwitch | `providers.weather.ip_locate` | WeatherProvider (rebuilt) | city from the network exit |
+| 62 | 天气 | 自动定位 | ToggleSwitch (only while no city is saved) | `providers.weather.auto_locate` | WeatherProvider (rebuilt) | the desktop's location (xdg portal, never the IP) |
 | 63 | 天气 | 城市 · 使用 | Button in city list | `providers.weather.city` | WeatherProvider (rebuilt) (+ lat / lon) | weather for that city |
-| 64 | 天气 | 城市 · 添加 / 移除 | list editor + search | `providers.weather.cities` | this window's saved list (switching writes city / lat / lon) | a city to switch to |
+| 64 | 天气 | 城市 · 添加 / 移除 | list editor + search | `providers.weather.cities` (+ city / lat / lon of the added one, one write) | WeatherProvider (rebuilt): the first saved when none is selected | an added city is the island's weather at once |
 
 ## Removed (nothing reads them; no greyed 暂未支持 rows any more)
 

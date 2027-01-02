@@ -42,13 +42,11 @@ AppWindow {
     function go(id) { win.controller.section = id }
     function openPage(key) { win.controller.openPage(key); win.close() }
 
-    // 主题 (general.settings_theme): this window only. HxUi's Theme is one singleton shared with the island, so the
-    // island's mode is put back when the window closes
+    // 主题 (general.settings_theme): this window only. It runs in a QML engine of its own (settings_window.cpp), so
+    // this Theme is not the island's: setting its mode never restyles the island
     readonly property string themePref: val("general.settings_theme", "system")
     property string shotTheme: "" // settings_window.cpp shoot(): dark / light for the screenshots
-    property string islandMode: ""
-    Component.onCompleted: { islandMode = Theme.mode; Theme.mode = Qt.binding(() => win.shotTheme || win.themePref) }
-    Component.onDestruction: if (islandMode !== "") Theme.mode = islandMode
+    Binding { target: Theme; property: "mode"; value: win.shotTheme || win.themePref }
 
     // [id, name, icon, the page key that must be on (empty: always there)]
     readonly property var sections: [

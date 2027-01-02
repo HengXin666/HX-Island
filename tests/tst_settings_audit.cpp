@@ -100,9 +100,9 @@ void addRows() {
     QTest::newRow("59 providers.agenda.meeting_lead_min") << QStringLiteral("providers.agenda.meeting_lead_min") << j("[5]") << j("[15]") << QStringLiteral("provider:agenda");
     QTest::newRow("60 providers.agenda.caldav_url") << QStringLiteral("providers.agenda.caldav_url") << QJsonValue(QJsonValue::Undefined) << j("[\"https://dav.example/cal/\"]") << QStringLiteral("provider:agenda");
     QTest::newRow("61 providers.agenda.ics") << QStringLiteral("providers.agenda.ics") << QJsonValue(QJsonValue::Undefined) << j("[[\"/tmp/a.ics\"]]") << QStringLiteral("provider:agenda");
-    QTest::newRow("62 providers.weather.ip_locate") << QStringLiteral("providers.weather.ip_locate") << j("[false]") << j("[true]") << QStringLiteral("provider:weather");
+    QTest::newRow("62 providers.weather.auto_locate") << QStringLiteral("providers.weather.auto_locate") << j("[false]") << j("[true]") << QStringLiteral("provider:weather");
     QTest::newRow("63 providers.weather.city") << QStringLiteral("providers.weather.city") << QJsonValue(QJsonValue::Undefined) << j("[\"\\u676d\\u5dde\"]") << QStringLiteral("provider:weather");
-    QTest::newRow("64 providers.weather.cities") << QStringLiteral("providers.weather.cities") << QJsonValue(QJsonValue::Undefined) << j("[[{\"name\": \"\\u676d\\u5dde\", \"lat\": 30.29, \"lon\": 120.16}]]") << QStringLiteral("prefs");
+    QTest::newRow("64 providers.weather.cities") << QStringLiteral("providers.weather.cities") << QJsonValue(QJsonValue::Undefined) << j("[[{\"name\": \"\\u676d\\u5dde\", \"lat\": 30.29, \"lon\": 120.16}]]") << QStringLiteral("provider:weather");
 }
 
 void seed(const QString &path) {
