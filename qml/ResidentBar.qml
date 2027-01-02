@@ -122,7 +122,6 @@ Item {
         settled = still
     }
     onLayoutChanged: { settled = false; stepMotion(0) }
-    Component.onCompleted: stepMotion(0)
     FrameAnimation { running: !bar.settled && bar.animate; onTriggered: bar.stepMotion(frameTime) }
     function cx(slot) {
         if (layout.x[slot] === null || layout.x[slot] === undefined)
@@ -218,20 +217,33 @@ Item {
     }
 
     // ---- AI quota: quota_ui.rs ring(x, 15, 27): one ring (stroke 3) or two (2.2, gap 1.5), the logo 12 / 10 inside ----
+    // One delegate per ring position ever shown, reading bar.quotas[index], hidden when unused and never destroyed:
+    // quotas is [] while the bell rings and a new array on every quota refresh. With `model: bar.quotas` each of those
+    // destroyed every delegate in the same turn bar.layout (which counts the quotas) changed, and the dying rings
+    // re-evaluated `q.slot` with their delegate's context already gone: "TypeError: Cannot read property 'slot' of
+    // null", once per ring (#158). A ListModel that only appends adds a position without recreating the others (an
+    // int model would rebuild them all when it grows).
+    ListModel { id: quotaPositions }
+    function growQuotaPositions() {
+        while (quotaPositions.count < quotas.length)
+            quotaPositions.append({})
+    }
+    onQuotasChanged: growQuotaPositions()
+    Component.onCompleted: { growQuotaPositions(); stepMotion(0) }
     Repeater {
-        model: bar.quotas
+        model: quotaPositions
         Item {
             id: q
-            required property var modelData
             required property int index
             anchors.fill: parent
+            readonly property var entry: index < bar.quotas.length ? bar.quotas[index] : null
             readonly property int slot: DzBar.quotaSlot(index)
-            visible: bar.on(slot)
-            readonly property var rem: (modelData.remaining || []).slice(0, 2)
+            visible: !!entry && bar.on(slot)
+            readonly property var rem: entry ? (entry.remaining || []).slice(0, 2) : []
             readonly property bool dual: rem.length > 1
             readonly property real stroke: dual ? 2.2 : 3
             readonly property real radius: 27 / 2 - stroke / 2 - 1
-            readonly property color main: quotaColor(modelData.provider)
+            readonly property color main: quotaColor(entry ? entry.provider : "")
             function quotaColor(p) { // quota_ui.rs accent_color, brand
                 const v = { claude: [255, 116, 26], codex: [142, 67, 255], opencode: [142, 67, 255], kiro: [142, 67, 255],
                             deepseek: [77, 107, 254], kimi: [40, 126, 255], glm: [40, 126, 255], zcode: [40, 126, 255],
@@ -241,21 +253,23 @@ Item {
             }
             function mix(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1) }
             Repeater {
-                model: q.rem
+                model: 2 // one ring per window; the second shows only for an account with two
                 Ring {
-                    required property var modelData
                     required property int index
+                    readonly property real pct: index < q.rem.length ? q.rem[index] : 0
+                    visible: index < q.rem.length
                     readonly property color col: index ? q.mix(q.main, Qt.rgba(1, 1, 1, 1), 0.16) : q.main
                     cx: bar.cx(q.slot); cy: 15; r: q.radius - index * (q.stroke + 1.5); w: q.stroke
-                    outside: false; caps: modelData > 0 && modelData < 100
+                    outside: false; caps: pct > 0 && pct < 100
                     track: q.mix(col, Qt.rgba(0, 0, 0, 1), 0.8); ink: col
-                    value: Math.max(0, Math.min(100, modelData)) / 100
+                    value: Math.max(0, Math.min(100, pct)) / 100
                 }
             }
             Image {
                 readonly property real s: q.dual ? 10 : 12
-                source: q.modelData.icon ? q.modelData.icon : "assets/ai-icons/" + (["antigravity", "claude", "codex", "deepseek", "gemini", "glm", "grokbot", "kimi", "kiro", "minimax", "opencode", "workbuddy", "zcode"]
-                         .indexOf(q.modelData.provider) >= 0 ? q.modelData.provider : "api-key") + ".png"
+                readonly property var d: q.entry || ({})
+                source: d.icon ? d.icon : "assets/ai-icons/" + (["antigravity", "claude", "codex", "deepseek", "gemini", "glm", "grokbot", "kimi", "kiro", "minimax", "opencode", "workbuddy", "zcode"]
+                         .indexOf(d.provider) >= 0 ? d.provider : "api-key") + ".png"
                 sourceSize: Qt.size(48, 48)
                 width: s; height: s; smooth: true; mipmap: true
                 x: bar.cx(q.slot) - s / 2; y: 15 - s / 2
