@@ -241,6 +241,8 @@ QVariantMap weatherDetail(const Forecast &f, const WeatherPlace &place, bool fai
     for (const auto &h : f.hours) {
         QVariantMap m{{QStringLiteral("at"), h.at},
                       {QStringLiteral("rain"), h.rain},
+                      {QStringLiteral("code"), h.code},
+                      {QStringLiteral("day"), h.isDay},
                       {QStringLiteral("icon"), weatherIcon(h.code, h.isDay)}};
         if (std::isfinite(h.temp))
             m.insert(QStringLiteral("temp"), deg(h.temp));
@@ -257,6 +259,7 @@ QVariantMap weatherDetail(const Forecast &f, const WeatherPlace &place, bool fai
                                                 {QStringLiteral("windDir"), f.now.windDir},
                                                 {QStringLiteral("windText"), windText(f.now.windDir)},
                                                 {QStringLiteral("code"), f.now.code},
+                                                {QStringLiteral("day"), f.now.isDay},
                                                 {QStringLiteral("icon"), weatherIcon(f.now.code, f.now.isDay)},
                                                 {QStringLiteral("text"), weatherText(f.now.code)}}},
             {QStringLiteral("sunrise"), today.sunrise},

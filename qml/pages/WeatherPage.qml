@@ -8,6 +8,7 @@
 import QtQuick
 import QtQuick.Shapes
 import HxUi
+import "dzweather.js" as DzWeather
 
 Item {
     id: root
@@ -62,6 +63,35 @@ Item {
     function dayName(i, ms) { return i === 0 ? "今天" : i === 1 ? "明天" : "周" + weekdays[new Date(ms).getDay()] }
     function dateText(ms) { if (!ms) return "--/--"; const d = new Date(ms); return String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0") }
     function col(i) { return 24 + dzSPAN * (i + 0.5) }   // daozai src/weather_ui.rs:597
+    // 岛仔's icon kind (weather.rs kind(code, day)) from a now / day / hour entry; an entry without a code (an old
+    // cache, a fixture) falls back to its glyph name. Days are drawn as day (weather_ui.rs:608 kind(day.code, true)).
+    function kindOf(o, day) {
+        if (!o) return "cloud"
+        if (o.code !== undefined && o.code !== null)
+            return DzWeather.kind(o.code, day !== undefined ? day : o.day !== undefined ? !!o.day : !/moon/.test(o.icon || ""))
+        return DzWeather.kindOfGlyph(o.icon || (card && card.icon) || "cloud")
+    }
+    readonly property string nowKind: kindOf(now)
+    readonly property var nowTint: DzWeather.tint(nowKind)
+
+    // ambient_clock (weather_ui.rs:643, AMBIENT_SECS :78): the big icon moves for 6 s after the page shows, then
+    // holds still (no repaints) until the pointer is over the page again; it resumes where it stopped
+    property real ambient: 0
+    property real ambientLeft: 6
+    onVisibleChanged: if (visible) ambientLeft = 6
+    HoverHandler { id: pageHover }
+    Timer {
+        interval: 33; repeat: true
+        running: root.visible && !root.empty && !root.solar && (root.ambientLeft > 0 || pageHover.hovered)
+        property real last: 0
+        onRunningChanged: last = Date.now()
+        onTriggered: {
+            const now = Date.now(), dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
+            last = now
+            root.ambient += dt
+            root.ambientLeft = Math.max(0, root.ambientLeft - dt)
+        }
+    }
 
     // egui c.text(x, baseline, …, size, weight, color, align)
     component T: Text {
@@ -93,9 +123,14 @@ Item {
         visible: !root.empty && !root.solar
         anchors.fill: parent
 
-        // glow + big icon (66,72) size 46
-        Rectangle { x: 66 - 28; y: 72 - 28; width: 56; height: 56; radius: 28; color: Qt.rgba(1, 0.77, 0.28, 0.10) }
-        Icon { x: 66 - 23; y: 72 - 23; name: root.now.icon || (root.card && root.card.icon) || "cloud"; size: 46; strokeWidth: 1.6; color: root.dzWHITE }
+        // glow in the kind's tint α.16 r 56 (c.glow, paint.rs:235) + the animated icon (66,72) size 46 (weather_ui.rs:566-568)
+        Canvas {
+            x: 66 - 56; y: 72 - 56; width: 112; height: 112
+            readonly property var tintRgb: root.nowTint
+            onTintRgbChanged: requestPaint()
+            onPaint: { const g = getContext("2d"); g.reset(); DzWeather.glow(g, 56, 56, 56, tintRgb, 0.16) }
+        }
+        WeatherIcon { objectName: "weatherNowIcon"; x: 66 - 23; y: 72 - 23; size: 46; kind: root.nowKind; t: root.ambient }
         T { objectName: "weatherTemp"; bx: 99; by: 82; text: root.deg(root.now.temp); font.pixelSize: 34; font.weight: Font.Bold }
         T { id: desc; bx: 99; by: 100; maxW: 104; text: root.now.text || ""; font.pixelSize: 12; font.weight: Font.DemiBold }
         T { bx: 99 + desc.width + 6; by: 100; font.pixelSize: Math.round(10.5); color: root.dzGRAY
@@ -160,7 +195,7 @@ Item {
                     T { visible: !!d; bx: cx; by: 135; al: Text.AlignHCenter; text: d ? root.dayName(index, d.date) : ""
                         font.pixelSize: Math.round(9.5); font.weight: index === 0 ? Font.DemiBold : Font.Normal; color: index === 0 ? root.dzWHITE : root.dzGRAY }
                     T { visible: !!d; bx: cx; by: 145; al: Text.AlignHCenter; text: d ? root.dateText(d.date) : ""; font.pixelSize: Math.round(8.5); color: root.dzDIM }
-                    Icon { visible: !!d; x: cx - 8; y: 156.5 - 8; name: d ? (d.icon || "cloud") : "cloud"; size: 16; color: root.dzWHITE }
+                    WeatherIcon { visible: !!d; x: cx - 8; y: 156.5 - 8; size: 16; kind: root.kindOf(d, true) }   // :608
                     T { visible: !!d && d.rain >= 20; bx: cx; by: 173.5; al: Text.AlignHCenter; text: d ? d.rain + "%" : ""
                         font.pixelSize: Math.round(8.5); font.weight: Font.DemiBold; color: root.dzRAIN }
                     T { visible: !!d; bx: cx; by: 187; al: Text.AlignHCenter; text: d ? root.deg(d.max) : ""; font.pixelSize: 11; font.weight: Font.DemiBold }
@@ -217,7 +252,9 @@ Item {
                     T { bx: hoursView.hx(index); by: 135; al: Text.AlignHCenter; font.pixelSize: Math.round(9.5)
                         text: index === 0 ? "现在" : new Date(modelData.at).getHours() + "时"
                         font.weight: index === 0 ? Font.DemiBold : Font.Normal; color: index === 0 ? root.dzWHITE : root.dzGRAY }
-                    Icon { x: hoursView.hx(index) - 8; y: 152 - 8; name: modelData.icon || "cloud"; size: 16; color: root.dzWHITE }
+                    // hourly.rs:96-106: icon 15; a night shower is the small storm cloud without the sun
+                    WeatherIcon { x: hoursView.hx(index) - 7.5; y: 152 - 7.5; size: 15; kind: root.kindOf(modelData)
+                        nightShower: kind === "shower" && modelData.day === false }
                     T { bx: hoursView.hx(index); by: 173.5; al: Text.AlignHCenter; visible: modelData.rain >= 20; text: modelData.rain + "%"
                         font.pixelSize: Math.round(8.5); font.weight: Font.DemiBold; color: root.dzRAIN }
                     T { bx: hoursView.hx(index); by: modelData.temp !== undefined ? hoursView.hy(modelData.temp) - 6 : 190; al: Text.AlignHCenter
