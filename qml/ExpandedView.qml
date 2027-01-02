@@ -152,7 +152,6 @@ Item {
     property real turnE: A.PAGE_TURN_DURATION // page_e(): seconds since the turn
     readonly property bool turning: turnE < A.PAGE_TURN_DURATION
     onShownIdChanged: {
-        holdKind()
         activate()
         turnTo = index === lastIndex ? 0 : turnDir !== 0 ? (turnDir > 0 ? A.PAGE_SLIDE : -A.PAGE_SLIDE)
                                               : index > lastIndex ? A.PAGE_SLIDE : -A.PAGE_SLIDE
@@ -530,8 +529,14 @@ Item {
         return h
     }
     // show the page of shownId: the host it had, else a new one; the host left keeps its card (a focus page goes)
+    // worked out from shownId here, not read from shownSlot / kind: onShownIdChanged runs before those bindings have
+    // caught up, so they still named the page before (dz:music after the tray got the key "tray" and showed the tray)
     function activate() {
-        const key = pageKey(shownSlot, kind, !!focusCard)
+        const sid = shownId
+        const slot = focusCard ? 99 : slotFor(sid)
+        const c = focusCard ? focusCard : cardById[sid] || (heldCard && heldCard.id === sid ? heldCard : null)
+        const kind = sid === "" ? "" : sid === "tray" ? "tray" : Island.template(c) || (heldKindId === sid ? heldKind : "")
+        const key = pageKey(slot, kind, !!focusCard)
         if (key === activeKey) {
             if (activeHost)
                 activeHost.pid = shownId // the page's card came (dz:music -> the player) or changed
@@ -545,7 +550,7 @@ Item {
                 old.destroy()
             }
         }
-        const h = key === "" ? null : keep(key, focusCard ? 99 : shownSlot, kind, shownId)
+        const h = key === "" ? null : keep(key, slot, kind, sid)
         if (h) {
             h.pid = shownId
             h.shownKind = kind
