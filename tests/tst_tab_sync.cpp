@@ -166,6 +166,69 @@ private slots:
         }
     }
 
+    // a turn does not rebuild the page (#54): each page is made once and kept while the island is open; the page left
+    // is hidden, not destroyed, and shows its own card again when it comes back
+    void switchingKeepsPages() {
+        ProviderHub hub;
+        auto *fake = new FakeProvider(QStringLiteral("fake"));
+        hub.addProvider(fake);
+        fake->set({onPage("fake/weather", "weather", 5), onPage("fake/quota", "quota", 4), onPage("fake/focus", "progress", 3),
+                   onPage("fake/agenda", "agenda", 2), onPage("fake/water", "reminder", 1)});
+        QTemporaryDir dir;
+        PageFocus pager(dir.filePath(QStringLiteral("pager.conf")));
+        QQuickView view;
+        view.engine()->addImportPath(QStringLiteral(ISLAND_QML_IMPORT));
+        view.setInitialProperties({{QStringLiteral("hub"), QVariant::fromValue<QObject *>(&hub)},
+                                   {QStringLiteral("pager"), QVariant::fromValue<QObject *>(&pager)},
+                                   {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
+        view.resize(480, 640);
+        view.loadFromModule("IslandUi", "IslandSurface");
+        QQuickItem *island = view.rootObject();
+        QVERIFY(island);
+        island->setProperty("forcedState", QStringLiteral("expanded"));
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QVERIFY(QTest::qWaitFor([&] { return find(island, QStringLiteral("expandedView")) != nullptr; }, 2000));
+        QQuickItem *ev = find(island, QStringLiteral("expandedView"));
+        const QStringList ring = ev->property("ring").toStringList();
+        QVERIFY(ring.size() > 3);
+        auto shownPage = [&]() -> QQuickItem * {
+            QList<QQuickItem *> hosts;
+            collect(ev, QStringLiteral("pageContent"), hosts);
+            if (hosts.size() != 1)
+                return nullptr;
+            return qobject_cast<QQuickItem *>(hosts.first()->property("item").value<QObject *>());
+        };
+        auto cardId = [](QQuickItem *page) {
+            const QVariant v = page->property("card");
+            if (QObject *o = v.value<QObject *>())
+                return o->property("id").toString();
+            return v.toMap().value(QStringLiteral("id")).toString();
+        };
+        QHash<QString, QPointer<QQuickItem>> made;
+        for (int round = 0; round < 2; ++round)
+            for (const QString &id : ring) {
+                QMetaObject::invokeMethod(ev, "pageRequested", Q_ARG(QString, id));
+                QVERIFY(QTest::qWaitFor([&] { return ev->property("shownId").toString() == id; }, 1000));
+                QTest::qWait(round ? 10 : 60);
+                QQuickItem *page = shownPage();
+                QVERIFY2(page, qPrintable(id));
+                QVERIFY(page->isVisible());
+                if (!id.startsWith(QLatin1String("dz:")))
+                    QCOMPARE(cardId(page), id);
+                if (round == 0)
+                    made.insert(id, page);
+                else
+                    QVERIFY2(made.value(id) == page, qPrintable(QStringLiteral("page %1 was rebuilt").arg(id)));
+                QList<QQuickItem *> kept;
+                collect(ev, QStringLiteral("pageKept"), kept);
+                for (QQuickItem *k : kept)
+                    QVERIFY2(!k->isVisible(), "a hidden page is still visible");
+            }
+        for (const auto &p : std::as_const(made))
+            QVERIFY2(p, "a kept page was destroyed while open");
+    }
+
     // the old glyph-tab header is hidden in the 1:1 frame: no glyph of it takes a tap or draws
     void noGlyphTabs() {
         ProviderHub hub;
