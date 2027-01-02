@@ -13,7 +13,10 @@ RestartSec=3
 # Basic style loads no style assets
 Environment=QT_QUICK_CONTROLS_STYLE=Basic
 Slice=app.slice
-MemoryHigh=120M
+# a ceiling for a leak, not a diet: the GL driver and the AppImage's mapped libraries are charged here too (~450 MB
+# resident with render backend=gl). 120M kept the island over its limit, swapped out and throttled, and every open
+# stalled 1.8-2.3 s on reclaim (memory.events high 1646, VmSwap 67 of 70 MB anon; issue #138)
+MemoryHigh=1G
 
 [Install]
 WantedBy=graphical-session.target

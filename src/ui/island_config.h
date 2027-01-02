@@ -25,7 +25,7 @@ struct IslandConfig {
     QString accent = QStringLiteral("#ff88ff"); // [theme] accent: Theme.brandOverride, the HXLoLi pink
     QString renderLoop = QStringLiteral("basic"); // [render] loop=basic|threaded
     QString renderBackend = QStringLiteral("software"); // [render] backend=software|gl
-    // [render] releaseAfterMs: drop scene graph caches and the compiled pages this long after collapsing. Long enough
+    // [render] releaseAfterMs: drop scene graph caches and JS garbage this long after collapsing. Long enough
     // that hovering again soon opens on warm caches instead of rebuilding them on the first frames (#133)
     int releaseAfterMs = 30000;
     bool frameLog = false; // [render] frameLog: same as HX_ISLAND_FRAMELOG=1 (one stderr line per presented frame)

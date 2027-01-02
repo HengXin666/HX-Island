@@ -103,6 +103,8 @@ fi
 awk -v exec="ExecStart=${LINK}" -v fuse="${fuse_env}" '
     /^ExecStart=/ { print exec; if (fuse != "") print fuse; next }
     /^Environment=APPIMAGE_EXTRACT_AND_RUN=/ { next }
+    # the old units throttled the island at 120M (every open stalled ~2 s on reclaim): take the current ceiling
+    /^MemoryHigh=120M$/ { print "MemoryHigh=1G"; next }
     { print }' "${unit_src}" > "${UNIT_DEST}.new"
 grep -q "^ExecStart=${LINK}\$" "${UNIT_DEST}.new" || die "could not set ExecStart in ${unit_src}"
 if cmp -s "${UNIT_DEST}.new" "${UNIT_DEST}" 2>/dev/null; then

@@ -278,7 +278,10 @@ Item {
     // the pages stay locked until the content has faded and the shape is back at pill size
     onClosingChanged: if (!closing && !open) pager.setOpen(false)
     function openPages() {
+        const t0 = settings.frameLog && !pagesLoaded ? Date.now() : 0
         pagesLoaded = true // synchronous Loader: the item exists on the next line
+        if (t0) // HX_ISLAND_FRAMELOG: what creating the expanded view costs the GUI thread
+            console.info("[page] built in", Date.now() - t0, "ms")
         if (expandedLoader.item)
             expandedLoader.item.settle()
         pagesReady = true
