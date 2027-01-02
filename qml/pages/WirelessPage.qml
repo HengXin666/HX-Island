@@ -4,13 +4,17 @@
 // one device → 岛仔's detail layout (wireless_detail, bluetooth_ui.rs:513); 岛仔's own empty state otherwise.
 // The list is the wireless provider's (BlueZ + UPower, read-only): connected first, then 历史设备 (paired, not
 // connected) drawn faded as 岛仔 draws a device that is not connected (c.faded(0.4), icon DIM); up to six on one
-// page, more → four a page with 岛仔's ‹ n / N › pager; a click opens the device's detail, a click on it goes back.
+// page, more → four a page with 岛仔's ‹ n / N › pager; the pages are a real list, so the wheel over them steps
+// through them before it turns the island's page (DzWheelPager, #132); a click opens a device's detail, a click on it
+// goes back.
 //   WirelessPage { card: activity }
 //   card.detail.devices: [{id, name, battery (0-100, -1 / null unknown), charging (bool or undefined), kind, source,
 //                          connected (absent = true), receiver, lastSeen (ms, 0 unknown)}]
 //   kind: headset | earbuds | keyboard | mouse | gamepad | receiver | other (receiver = 2.4G dongle)
 import QtQuick
 import QtQuick.Shapes
+
+import "../dzwheel.js" as W
 
 Item {
     id: root
@@ -20,9 +24,7 @@ Item {
     // daozai src/bluetooth_ui.rs:472-475: all on one page up to six, else four a page
     readonly property int perPage: devices.length <= 6 ? devices.length : 4
     readonly property int pages: perPage ? Math.ceil(devices.length / perPage) : 1
-    property int offset: 0
-    readonly property int pageAt: Math.min(offset, pages - 1)
-    readonly property var shown: devices.slice(pageAt * perPage, pageAt * perPage + perPage)
+    readonly property int pageAt: Math.max(0, Math.min(pages - 1, Math.round(deck.contentY / pageHeight)))
     readonly property bool compact: perPage > 4
     // wireless_focus: the device whose detail is open (bluetooth_ui.rs:460)
     property string focusId: ""
@@ -182,39 +184,62 @@ Item {
         Text { x: 209.5 - width / 2; y: 135 - height / 2; text: "连接蓝牙设备或插入支持的 2.4G 接收器"; color: root.dzDIM; font.pointSize: 10.5 * 0.75 }
     }
 
-    // overview: two or more — daozai src/bluetooth_ui.rs:471-508
-    Repeater {
-        model: root.devices.length > 1 && !root.focused ? root.shown : []
+    // overview: two or more — daozai src/bluetooth_ui.rs:471-508; one page of columns per list item
+    ListView {
+        id: deck
+        objectName: "wirelessDeck"
+        visible: root.devices.length > 1 && !root.focused
+        width: root.pageWidth; height: root.pageHeight
+        clip: true
+        model: root.devices.length > 1 ? root.pages : 0
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height + 0.5
+        property real startY: 0
+        function show(p) { snap.to = p * root.pageHeight; snap.restart() }
+        onMovementStarted: { snap.stop(); startY = contentY }
+        onMovementEnded: show(W.snapTarget(contentY, startY, root.pageHeight, Math.max(0, contentHeight - height)) / root.pageHeight)
+        NumberAnimation on contentY { id: snap; running: false; duration: 180; easing.type: Easing.OutCubic }
         delegate: Item {
-            id: col
-            opacity: root.on(modelData) ? 1 : 0.4 // c.faded(0.4)
-            readonly property real count: root.shown.length
-            readonly property real colW: Math.min(root.dzCOL_W, (root.pageWidth - 72 - (count - 1) * root.dzGAP) / count)
-            readonly property real start: (root.pageWidth - (count * colW + (count - 1) * root.dzGAP)) / 2
-            x: start + index * (colW + root.dzGAP); y: 0; width: colW; height: root.pageHeight
-            Ring { dev: modelData; r: root.dzRING_R; w: root.dzRING_W; icon: root.dzICON
-                x: col.width / 2 - width / 2; y: root.dzRING_Y - height / 2 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; y: root.dzPCT_Y - height / 2; text: root.label(modelData)
-                color: root.ink(modelData); font.pixelSize: root.hasBattery(modelData) ? root.dzPCT : root.dzPCT * 0.87
-                font.weight: root.hasBattery(modelData) ? Font.Bold : Font.DemiBold }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; y: root.dzNAME_Y - height / 2; width: col.colW - 2
-                horizontalAlignment: Text.AlignHCenter; text: modelData.name || ""; color: hov.hovered ? root.dzWHITE : root.dzDIM
-                font.pixelSize: root.dzNAME; elide: Text.ElideRight }
-            HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.focusId = modelData.id || modelData.name } // bluetooth_ui.rs:507
+            id: sheet
+            required property int index
+            readonly property var shown: root.devices.slice(index * root.perPage, index * root.perPage + root.perPage)
+            width: root.pageWidth; height: root.pageHeight
+            Repeater {
+                model: sheet.shown
+                delegate: Item {
+                    id: col
+                    opacity: root.on(modelData) ? 1 : 0.4 // c.faded(0.4)
+                    readonly property real count: sheet.shown.length
+                    readonly property real colW: Math.min(root.dzCOL_W, (root.pageWidth - 72 - (count - 1) * root.dzGAP) / count)
+                    readonly property real start: (root.pageWidth - (count * colW + (count - 1) * root.dzGAP)) / 2
+                    x: start + index * (colW + root.dzGAP); y: 0; width: colW; height: root.pageHeight
+                    Ring { dev: modelData; r: root.dzRING_R; w: root.dzRING_W; icon: root.dzICON
+                        x: col.width / 2 - width / 2; y: root.dzRING_Y - height / 2 }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: root.dzPCT_Y - height / 2; text: root.label(modelData)
+                        color: root.ink(modelData); font.pixelSize: root.hasBattery(modelData) ? root.dzPCT : root.dzPCT * 0.87
+                        font.weight: root.hasBattery(modelData) ? Font.Bold : Font.DemiBold }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: root.dzNAME_Y - height / 2; width: col.colW - 2
+                        horizontalAlignment: Text.AlignHCenter; text: modelData.name || ""; color: hov.hovered ? root.dzWHITE : root.dzDIM
+                        font.pixelSize: root.dzNAME; elide: Text.ElideRight }
+                    HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.focusId = modelData.id || modelData.name } // bluetooth_ui.rs:507
+                }
+            }
         }
     }
 
     // pager: more than six — bluetooth_ui.rs:501-507
-    Item {
+    Item { // its own corner only, so the list under the rest of the page is what the pointer finds
         visible: root.pages > 1 && !root.focused
-        anchors.fill: parent
-        Text { x: 322 - width / 2; y: 178 - height / 2; text: (root.pageAt + 1) + " / " + root.pages; color: root.dzGRAY; font.pointSize: 9.5 * 0.75 }
+        x: 280; y: 164; width: 90; height: 30
+        Text { x: 322 - 280 - width / 2; y: 178 - 164 - height / 2; text: (root.pageAt + 1) + " / " + root.pages; color: root.dzGRAY; font.pointSize: 9.5 * 0.75 }
         Repeater {
             model: [{ x: 296, next: false, t: "‹" }, { x: 348, next: true, t: "›" }]
             Text {
-                x: modelData.x - width / 2; y: 179 - height / 2; text: modelData.t; color: root.dzWHITE; font.pixelSize: 15; font.weight: Font.DemiBold
-                TapHandler { onTapped: root.offset = (root.pageAt + (modelData.next ? 1 : root.pages - 1)) % root.pages }
+                x: modelData.x - 280 - width / 2; y: 179 - 164 - height / 2; text: modelData.t; color: root.dzWHITE; font.pixelSize: 15; font.weight: Font.DemiBold
+                MouseArea { // takes the press, so the device column under the arrow does not open too
+                    anchors.fill: parent
+                    onClicked: deck.show((root.pageAt + (modelData.next ? 1 : root.pages - 1)) % root.pages) }
             }
         }
     }

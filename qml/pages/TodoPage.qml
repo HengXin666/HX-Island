@@ -7,6 +7,8 @@ import QtQuick
 import QtQuick.Controls.Basic as C
 import HxUi
 
+import "../dzwheel.js" as W
+
 Item {
     id: root
     objectName: "todoPage"
@@ -32,9 +34,7 @@ Item {
     readonly property var todos: (detail.items || []).filter(r => r.kind === "todo")
     readonly property int done: todos.filter(r => r.done).length
     readonly property int total: todos.length
-    property int first: 0
     property bool composing: false
-    readonly property var shown: todos.slice(first, first + (composing ? 2 : 3))
 
     implicitWidth: 419
     implicitHeight: 140 * u
@@ -88,30 +88,45 @@ Item {
         x: root.dp(287) - width / 2; y: root.dp(77) - height / 2
         text: "今天还没有安排"; color: root.gRAY; font.pixelSize: root.dp(12); font.weight: Font.DemiBold
     }
-    Repeater {
-        model: root.shown
-        Item {
+    // the rows are a real list so the wheel scrolls them before it turns a page (DzWheelPager, #132); it rests on a row
+    ListView {
+        id: list
+        objectName: "todoList"
+        x: root.dp(197); y: root.dp(root.composing ? 49 : 35); width: root.dp(180); height: root.dp(22) * (root.composing ? 2 : 3)
+        clip: true
+        model: root.total
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height + 0.5
+        property real startY: 0
+        onMovementStarted: { snap.stop(); startY = contentY }
+        onMovementEnded: {
+            snap.to = W.snapTarget(contentY, startY, root.dp(22), Math.max(0, contentHeight - height))
+            snap.restart()
+        }
+        NumberAnimation on contentY { id: snap; running: false; duration: 160; easing.type: Easing.OutCubic }
+        delegate: Item {
             id: row
             objectName: "todoRow"
-            required property var modelData
             required property int index
-            readonly property real cy: root.dp((root.composing ? 60 : 46) + index * 22)
+            readonly property var modelData: root.todos[index] || ({})
+            readonly property real cy: height / 2
+            width: list.width; height: root.dp(22)
             Rectangle { // check ring r 5.2
-                x: root.dp(211.5 - 6); y: row.cy - height / 2; width: root.dp(12); height: width; radius: width / 2
+                x: root.dp(14.5 - 6); y: row.cy - height / 2; width: root.dp(12); height: width; radius: width / 2
                 color: row.modelData.done ? root.gREEN : "transparent"
                 border.width: row.modelData.done ? 0 : root.dp(1.3); border.color: root.gRAY
-                Text { anchors.centerIn: parent; visible: row.modelData.done; text: "✓"; color: "#000000"; font.pixelSize: root.dp(7); font.weight: Font.Bold }
+                Text { anchors.centerIn: parent; visible: !!row.modelData.done; text: "✓"; color: "#000000"; font.pixelSize: root.dp(7); font.weight: Font.Bold }
                 TapHandler { onTapped: root.act(row.modelData.action) }
             }
             Text {
-                x: root.dp(222); y: row.cy - height / 2; width: root.dp(108)
-                text: row.modelData.title + (row.modelData.sub ? "  <font color='#6e6e76' size='1'>" + row.modelData.sub + "</font>" : "")
+                x: root.dp(25); y: row.cy - height / 2; width: root.dp(108)
+                text: (row.modelData.title || "") + (row.modelData.sub ? "  <font color='#6e6e76' size='1'>" + row.modelData.sub + "</font>" : "")
                 textFormat: Text.StyledText
-                color: row.modelData.done ? root.dIM : "#ffffff"; font.strikeout: row.modelData.done
+                color: row.modelData.done ? root.dIM : "#ffffff"; font.strikeout: !!row.modelData.done
                 font.pixelSize: root.dp(root.bODY); elide: Text.ElideRight
             }
-            Icon { x: root.dp(341) - width / 2; y: row.cy - height / 2; name: "clock"; size: root.dp(10); color: root.gRAY }
-            Text { x: root.dp(361) - width / 2; y: row.cy - height / 2; text: "×"; color: root.dIM; font.pixelSize: root.dp(11)
+            Icon { x: root.dp(144) - width / 2; y: row.cy - height / 2; name: "clock"; size: root.dp(10); color: root.gRAY }
+            Text { x: root.dp(164) - width / 2; y: row.cy - height / 2; text: "×"; color: root.dIM; font.pixelSize: root.dp(11)
                 TapHandler { onTapped: root.act("remove:" + row.modelData.id) } }
         }
     }
@@ -119,8 +134,5 @@ Item {
         visible: root.total > 3
         x: root.dp(369) - width; y: root.dp(122) - height
         text: "共 " + root.total + " 项 · 滚轮查看"; color: root.dIM; font.pixelSize: root.dp(9)
-    }
-    WheelHandler {
-        onWheel: ev => root.first = Math.max(0, Math.min(Math.max(0, root.total - 4), root.first + (ev.angleDelta.y < 0 ? 1 : -1)))
     }
 }

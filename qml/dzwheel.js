@@ -73,3 +73,13 @@ function scrollableAt(item, x, y) {
     }
     return found
 }
+
+// where a list that moves in steps (a todo row, a page of devices) comes to rest after a wheel or drag moved it from
+// startY to y: the next step in the direction it moved, inside [0, maxY]
+function snapTarget(y, startY, step, maxY) {
+    const moved = y - startY
+    const t = moved > 0.5 ? Math.ceil((y - 0.5) / step) * step
+            : moved < -0.5 ? Math.floor((y + 0.5) / step) * step
+            : Math.round(y / step) * step
+    return Math.max(0, Math.min(maxY, t))
+}
