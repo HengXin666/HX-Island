@@ -212,3 +212,12 @@ target_include_directories(tst_launch_env PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 island_test(tst_dz_clock)
 target_link_libraries(tst_dz_clock PRIVATE Qt6::Qml)
 target_compile_definitions(tst_dz_clock PRIVATE DZCLOCK_JS="${CMAKE_CURRENT_SOURCE_DIR}/../qml/dzclock.js")
+
+# the resident bar's quota rings: startup, the bell and quota refreshes with 置物架 / optional pages off log no QML
+# TypeError (the owner's journal: ResidentBar.qml:249 'slot' of null, once per ring, whenever the bell rang)
+island_test(tst_resident_quota ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+add_dependencies(tst_resident_quota tst_media_click_qml)
+target_include_directories(tst_resident_quota PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(tst_resident_quota PRIVATE Qt6::Quick)
+hxui_link(tst_resident_quota)
+target_compile_definitions(tst_resident_quota PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
