@@ -69,9 +69,18 @@ Item {
     onLiveCardChanged: if (liveCard) heldCard = liveCard
     readonly property var card: focusCard ? focusCard : liveCard || (heldCard && heldCard.id === shownId ? heldCard : null)
     readonly property string liveKind: shownId === "" ? "" : shownId === "tray" ? "tray" : Island.template(card)
+    // the held kind is the shown page's own (its card left while open): a card-less page (dz:music after the tray)
+    // must not take the kind of the page before it, or its key became "tray" and the tray page showed in its place
     property string heldKind: ""
-    onLiveKindChanged: if (liveKind !== "") heldKind = liveKind
-    readonly property string kind: shownId === "" ? "" : liveKind || heldKind
+    property string heldKindId: ""
+    function holdKind() {
+        if (liveKind !== "") {
+            heldKind = liveKind
+            heldKindId = shownId
+        }
+    }
+    onLiveKindChanged: holdKind()
+    readonly property string kind: shownId === "" ? "" : liveKind || (heldKindId === shownId ? heldKind : "")
     readonly property bool multi: !focusCard && ring.length > 1
     signal pageRequested(string id)
     signal pinRequested(string id) // toggles: the pinned page unpins
@@ -143,6 +152,7 @@ Item {
     property real turnE: A.PAGE_TURN_DURATION // page_e(): seconds since the turn
     readonly property bool turning: turnE < A.PAGE_TURN_DURATION
     onShownIdChanged: {
+        holdKind()
         activate()
         turnTo = index === lastIndex ? 0 : turnDir !== 0 ? (turnDir > 0 ? A.PAGE_SLIDE : -A.PAGE_SLIDE)
                                               : index > lastIndex ? A.PAGE_SLIDE : -A.PAGE_SLIDE
@@ -494,7 +504,7 @@ Item {
     function pageKey(slot, kind, focus) {
         if (focus)
             return kind !== "" ? "focus:" + kind : ""
-        if (kind === "tray")
+        if (slot === 98)
             return "tray"
         if ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].indexOf(slot) >= 0)
             return "s:" + slot
@@ -600,7 +610,7 @@ Item {
             opacity: isActive ? root.turnBodyOpacity : 1
             // 岛仔 pages by slot (also card-less: the page's own empty state); the pages other lanes add are loaded by file
             readonly property string named: key.indexOf("s:") === 0 && [2, 4, 5, 9, 11, 12].indexOf(slot) >= 0 ? Island.daozaiPages[slot].file : ""
-            sourceComponent: named !== "" ? namedPage : kind === "tray" ? trayPage
+            sourceComponent: named !== "" ? namedPage : slot === 98 ? trayPage
                            : slot === 0 ? media : slot === 1 ? focusRun : slot === 3 ? shelf : slot === 6 ? quota
                            : slot === 7 ? agenda : slot === 8 ? weather : slot === 10 ? stat
                            : kind === "media" ? media
