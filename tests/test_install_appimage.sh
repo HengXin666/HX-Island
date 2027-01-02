@@ -68,7 +68,10 @@ check "unit restarted" grep -q "restart hx-island.service" "${d}/calls"
 check "swap confirmed" [ "$(rec state)" = confirmed ]
 check "shared script kept for rollback" [ -x "${XDG_DATA_HOME}/hx-island/hx-appimage-install.sh" ]
 
+U="${XDG_CONFIG_HOME}/systemd/user/hx-island.service"
+sed -i 's/^MemoryHigh=.*/MemoryHigh=120M/' "${U}" # a unit from before the throttle was lifted
 check "upgrade the new build confirms" inst 0.5.0
+check "old 120M ceiling lifted" grep -qx "MemoryHigh=1G" "${U}"
 check "link to 0.5.0" linked 0.5.0
 check "0.4.0 kept in .old" [ -f "${A}/.old/HX-Island-0.4.0-${ARCH}.AppImage" ]
 
