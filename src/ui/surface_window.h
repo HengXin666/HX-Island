@@ -8,10 +8,17 @@
 
 #include "ui/layer_shell.h"
 
+class QQuickItem;
+
 #include <QPointer>
 #include <QQuickView>
 #include <QTimer>
 #include <QVariantMap>
+
+#include <atomic>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace island {
 
@@ -47,6 +54,19 @@ private slots:
     void release();
 
 private:
+    // HX_ISLAND_FRAMELOG: per-frame timings of this surface (surface_window.cpp startFrameLog)
+    struct FrameLog {
+        std::atomic<long long> guiStart{0}; // GUI thread writes, render thread reads
+        std::atomic<float> w{0}, h{0};
+        long long guiNs = 0, renderStart = 0, lastSwap = 0; // render thread only
+        float frameW = 0, frameH = 0, prevW = -1, prevH = -1;
+        int stillFrames = 0;
+        bool prevMoving = false;
+        std::string name;
+        std::vector<double> dts, guis;
+    };
+    void startFrameLog(QQuickItem *shell);
+    std::unique_ptr<FrameLog> frameLog_;
     LayerSpec currentLayer() const;
     QPointer<QScreen> output_;
     Spec spec_;

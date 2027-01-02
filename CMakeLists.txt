@@ -72,6 +72,7 @@ qt_add_executable(hx-island
     src/ui/im_env.cpp src/ui/im_env.h
     src/ui/edge_light_window.cpp src/ui/edge_light_window.h
     src/ui/surface_window.cpp src/ui/surface_window.h
+    src/ui/dz_mesh.cpp src/ui/dz_mesh.h
     src/ui/screen_manager.cpp src/ui/screen_manager.h
     src/ui/reminder_controller.cpp src/ui/reminder_controller.h
     src/ui/shooter.cpp src/ui/shooter.h

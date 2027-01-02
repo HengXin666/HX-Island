@@ -113,7 +113,7 @@ add_custom_command(OUTPUT ${_islandqml}/face.png
 list(APPEND _copies ${_islandqml}/face.png)
 file(WRITE ${_islandqml}/qmldir "${_qmldir}")
 add_custom_target(tst_media_click_qml DEPENDS ${_copies})
-island_test(tst_media_click ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+island_test(tst_media_click ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 add_dependencies(tst_media_click tst_media_click_qml)
 target_include_directories(tst_media_click PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_media_click PRIVATE Qt6::Quick Qt6::DBus)
@@ -121,7 +121,7 @@ hxui_link(tst_media_click)
 target_compile_definitions(tst_media_click PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
 
 # opened, the island's pages are locked: provider updates change values in place, never the page list or its items
-island_test(tst_expand_lock fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+island_test(tst_expand_lock ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 add_dependencies(tst_expand_lock tst_media_click_qml)
 target_include_directories(tst_expand_lock PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_expand_lock PRIVATE Qt6::Quick)
@@ -146,7 +146,7 @@ target_compile_definitions(tst_kwin_script PRIVATE
     ISLAND_KWIN_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/../kwin/hx-island/contents/code/main.js")
 
 # the glyph row, the underlined glyph and the page shown stay the same card while the hub re-sorts
-island_test(tst_tab_sync fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+island_test(tst_tab_sync ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 add_dependencies(tst_tab_sync tst_media_click_qml)
 target_include_directories(tst_tab_sync PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_tab_sync PRIVATE Qt6::Quick)
@@ -154,7 +154,7 @@ hxui_link(tst_tab_sync)
 target_compile_definitions(tst_tab_sync PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
 
 # hovering a tray icon names it: the line under the grid and the Tooltip (the real island, pointer driven)
-island_test(tst_tray_hover fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+island_test(tst_tray_hover ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 add_dependencies(tst_tray_hover tst_media_click_qml)
 target_include_directories(tst_tray_hover PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_tray_hover PRIVATE Qt6::Quick)
@@ -162,7 +162,7 @@ hxui_link(tst_tray_hover)
 target_compile_definitions(tst_tray_hover PRIVATE ISLAND_QML_IMPORT="${CMAKE_CURRENT_BINARY_DIR}/qml")
 
 # never pop the island for what the user already looks at: an activity of the app in front is not live
-island_test(tst_front_apps fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+island_test(tst_front_apps ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
 add_dependencies(tst_front_apps tst_media_click_qml)
 target_include_directories(tst_front_apps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_front_apps PRIVATE Qt6::Quick)
