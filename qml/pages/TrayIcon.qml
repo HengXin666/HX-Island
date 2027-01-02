@@ -103,7 +103,7 @@ Item {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         color: Qt.rgba(1, 1, 1, root.passive ? 0.4 : 0.66)
-        font.pixelSize: 10.5
+        font.pixelSize: 11
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     Tooltip {

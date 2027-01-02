@@ -38,7 +38,7 @@ ColumnLayout {
             model: root.tray
             TrayIcon {
                 width: root.cell
-                height: 58 // icon, then its name (10.5 px)
+                height: 58 // icon, then its name (11 px)
                 forceHover: key === root.shotHoverKey
                 onHoveredChanged: root.hoveredTip = hovered ? tooltip : (root.hoveredTip === tooltip ? "" : root.hoveredTip)
                 onActivated: (x, y) => root.tray.activate(key, x, y)
