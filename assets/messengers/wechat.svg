@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+  <!-- 岛仔 src/messenger.rs wechat_icon(), drawn about (0, 0): the back bubble, its tail and eyes, the front bubble -->
+  <rect x="-10" y="-7" width="14" height="11" rx="5.5" fill="#46cb7b"/>
+  <polygon points="-8,1 -8,6 -3,2" fill="#46cb7b"/>
+  <circle cx="-6" cy="-3" r="0.9" fill="#181818"/>
+  <circle cx="-1" cy="-3" r="0.9" fill="#181818"/>
+  <rect x="-2" y="-2" width="13" height="10" rx="5" fill="#91eba5"/>
+  <polygon points="5,6 9,10 8,5" fill="#91eba5"/>
+  <circle cx="2" cy="1" r="0.8" fill="#181818"/>
+  <circle cx="7" cy="1" r="0.8" fill="#181818"/>
+</svg>

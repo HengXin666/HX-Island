@@ -73,6 +73,8 @@ through the controller). Generated with the test rows from one table; keep them 
 | 62 | 天气 | 自动定位 | ToggleSwitch (only while no city is saved) | `providers.weather.auto_locate` | WeatherProvider (rebuilt) | the desktop's location (xdg portal, never the IP) |
 | 63 | 天气 | 城市 · 使用 | Button in city list | `providers.weather.city` | WeatherProvider (rebuilt) (+ lat / lon) | weather for that city |
 | 64 | 天气 | 城市 · 添加 / 移除 | list editor + search | `providers.weather.cities` (+ city / lat / lon of the added one, one write) | WeatherProvider (rebuilt): the first saved when none is selected | an added city is the island's weather at once |
+| 65 | 消息与提示 | 展开后显示账号栏 | ToggleSwitch | `messenger.rail` | IslandSurface (SettingsController prefs, live) msgRailOn | no WeChat / QQ rail beside the open island |
+| 66 | 消息与提示 | 来消息时岛边亮起 | ToggleSwitch | `messenger.edge_light` | IslandSurface (SettingsController prefs, live) msgLightOn | no light along the island when a message arrives |
 
 ## Removed (nothing reads them; no greyed 暂未支持 rows any more)
 
