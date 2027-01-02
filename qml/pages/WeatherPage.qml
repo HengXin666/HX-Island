@@ -111,10 +111,34 @@ Item {
     Item {
         visible: root.empty
         anchors.fill: parent
-        T { bx: 209.5; by: 104; al: Text.AlignHCenter; text: root.detail.failed ? "天气暂时取不到" : "还没有天气数据"
+        T { bx: 209.5; by: root.detail.unset ? 92 : 104; al: Text.AlignHCenter
+            text: root.detail.unset ? "还没有设置城市" : root.detail.failed ? "天气暂时取不到" : "还没有天气数据"
             font.pixelSize: 13; font.weight: Font.DemiBold }
-        T { bx: 209.5; by: 124; al: Text.AlignHCenter; maxW: 320; text: root.detail.unset && root.card && root.card.subtitle ? root.card.subtitle : "选择定位方式并应用位置后，这里会显示当前天气。"
+        T { bx: 209.5; by: root.detail.unset ? 112 : 124; al: Text.AlignHCenter; maxW: 320
+            text: root.detail.unset ? "在设置里添加城市后，这里显示当地天气（不会按 IP 定位）" : "选择定位方式并应用位置后，这里会显示当前天气。"
             color: root.dzGRAY; font.pixelSize: Math.round(10.5) }
+        Rectangle { // #171: 去设置城市 → 设置 › 天气, the city field focused
+            objectName: "weatherSetCity"
+            visible: !!root.detail.unset
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 132; width: setT.implicitWidth + 28; height: 26; radius: 13
+            color: setHover.hovered ? "#38383c" : "#28282b" // daozai src/theme.rs:29-30 BTN / BTN_HOVER
+            Row {
+                anchors.centerIn: parent; spacing: 5
+                Icon { name: "map-pin"; size: 13; color: root.dzCYAN; anchors.verticalCenter: parent.verticalCenter }
+                Text { id: setT; text: "去设置城市"; color: root.dzWHITE; font.pixelSize: 12; font.weight: Font.DemiBold
+                       anchors.verticalCenter: parent.verticalCenter }
+            }
+            HoverHandler { id: setHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: root.openCitySettings() }
+        }
+    }
+    // the page is handed only its card; the hub that opens settings is the expanded view's (a parent's `hub`)
+    property QtObject hub: null
+    function openCitySettings() {
+        let h = root.hub, p = root.parent
+        while (!h && p) { if (p.hub) h = p.hub; p = p.parent }
+        if (h) h.activate((root.card && root.card.id) || "weather/now", "settings:weather")
     }
 
     // ---------- forecast view (paint_forecast, daozai src/weather_ui.rs:564-632) ----------

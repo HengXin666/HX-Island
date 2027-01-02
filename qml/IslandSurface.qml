@@ -163,7 +163,7 @@ Item {
         for (const c of quotaCards)
             for (const it of (c.items || []))
                 if (it && it.windows && it.windows.length)
-                    out.push({ provider: String(it.provider || it.id || "").toLowerCase(), icon: it.icon || "",
+                    out.push({ provider: String(it.provider || it.id || "").toLowerCase(), icon: it.icon || "", card: c.id,
                                remaining: it.windows.map(w => Math.max(0, Math.min(100, (1 - (w.used || 0)) * 100))) })
         return out
     }
@@ -208,6 +208,11 @@ Item {
     readonly property var weatherPill: {
         const c = cardById["weather/now"]
         return c && c.detail && c.detail.pill && c.value ? c : null
+    }
+    // no city set (the weather provider's card says unset, #152): the bar shows 设置城市, never a located place
+    readonly property bool weatherUnset: {
+        const c = cardById["weather/now"]
+        return !!(c && c.detail && c.detail.unset)
     }
     // 岛仔's icon kind for the pill (weather.rs kind(code, day)); a card without a code falls back to its glyph
     readonly property string weatherKind: {
@@ -652,7 +657,21 @@ Item {
                      ? { pct: Math.round(root.batteryCard.progress * 100), charging: !!(root.batteryCard.detail && root.batteryCard.detail.charging) } : null
             pet: root.general.pet === true // 吉祥物 not done on Linux (BASELINE §5): off unless set (#54 u1)
             clock: root.showItem("show_clock") ? root.clockNow : ""
-            weather: root.showItem("show_weather") && root.weatherPill ? { icon: root.weatherPill.icon, kind: root.weatherKind, text: root.weatherPill.value, stale: !!(root.weatherPill.detail && root.weatherPill.detail.failed) } : null
+            weather: !root.showItem("show_weather") ? null
+                     : root.weatherPill ? { icon: root.weatherPill.icon, kind: root.weatherKind, text: root.weatherPill.value, stale: !!(root.weatherPill.detail && root.weatherPill.detail.failed) }
+                     : root.weatherUnset ? { unset: true, text: "设置城市" } : null
+            // #171: the weather chip / a quota ring open their page; no city yet: 设置 → 天气 (the city field)
+            onWeatherTapped: {
+                if (root.weatherUnset && !root.weatherPill) {
+                    if (root.hub) root.hub.activate("weather/now", "settings:weather")
+                } else {
+                    root.expandTo(root.pageIds.indexOf("weather/now") >= 0 ? "weather/now" : "dz:weather")
+                }
+            }
+            onQuotaTapped: position => {
+                const r = root.quotaRings[position]
+                root.expandTo(r && root.pageIds.indexOf(r.card) >= 0 ? r.card : "dz:quota")
+            }
             quotas: root.showItem("show_quota") && !root.bellOn ? root.quotaRings : []
             music: root.musicCard && !root.bellOn ? { playing: !!root.musicCard.active } : null
             timer: root.focusLeft >= 0 ? { left: root.focusLeft, total: root.focusTotal, rest: root.focusRest } : null
