@@ -36,6 +36,10 @@ struct Config {
     int orderOf(const QString &id) const;
     QStringList pageOrder() const;
     bool pageEnabled(const QString &id) const;
+    // the page a provider only exists for ("" = none): enabled(id) is false while that page is off
+    static QString pageOfProvider(const QString &id);
+    // a page with no pages.enabled entry: on, except 置物架
+    static bool pageOnByDefault(const QString &page);
     bool hoverSwitch() const;
     QString islandShape() const;
 

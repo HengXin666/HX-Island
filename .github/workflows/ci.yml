@@ -17,6 +17,8 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: "6.8.*"
+          # HX-UI-Qt >= 0.25 compiles its effect shaders (qt_add_shaders)
+          modules: qtshadertools
           cache: true
 
       - name: Tools and fonts

@@ -15,6 +15,9 @@ island_test(tst_hub fake_provider.h)
 island_test(tst_config)
 # the settings window's controller: key writes, the city search against a loopback geocoder, the page list
 island_test(tst_settings ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/settings_controller.cpp)
+# every settings window control: its write reaches the island's reader live (docs/settings-audit.md)
+island_test(tst_settings_audit ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/settings_controller.cpp)
+target_include_directories(tst_settings_audit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_include_directories(tst_settings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 # the window side's defaults: the resident bar shows when hx-island.conf is absent (#118)
 island_test(tst_island_config ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/island_config.cpp)
@@ -92,7 +95,7 @@ foreach(f ${ISLAND_QML})
     get_filename_component(n ${f} NAME)
     get_filename_component(t ${f} NAME_WE)
     if(n MATCHES "\\.qml$")
-        # the app's singletons (Dz, SetPal: QT_QML_SINGLETON_TYPE in the top CMakeLists) are singletons here too, or
+        # the app's singletons (Dz: QT_QML_SINGLETON_TYPE in the top CMakeLists) are singletons here too, or
         # every Dz.k* reads undefined
         get_source_file_property(_single ${f} DIRECTORY ${PROJECT_SOURCE_DIR} QT_QML_SINGLETON_TYPE)
         if(_single)

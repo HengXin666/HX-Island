@@ -149,7 +149,12 @@ Item {
     // the resident bar's settings (config general, settings 页面管理): an item is on unless its switch is false
     readonly property var general: hub && hub.general ? hub.general : ({})
     function showItem(key) { return general[key] !== false }
-    function pageOn(key) { return !(hub && hub.pagesEnabled && hub.pagesEnabled[key] === false) }
+    // a page with no pages.enabled entry is on, except 置物架 (Config::pageOnByDefault, 设置 › 页面管理)
+    function pageOn(key) {
+        const v = hub && hub.pagesEnabled ? hub.pagesEnabled[key] : undefined
+        return v === undefined ? key !== "shelf" : v !== false
+    }
+    readonly property bool shelfOn: pageOn("shelf")
     // AI quota: one ring per account of the quota card(s), remaining per window (daozai src/quota_ui.rs ring)
     readonly property var quotaRings: {
         const out = []
@@ -691,11 +696,14 @@ Item {
     }
 
     // files dragged from another app onto the top edge (the idle strip is the hot zone): the drop target opens.
-    // A drag out of the shelf itself is not taken back in
+    // A drag out of the shelf itself is not taken back in. 置物架 off (the default): no drop zone at all, a drag
+    // passes over the island to whatever is under it
     ShelfDropArea {
         id: dropZone
+        objectName: "shelfDropZone"
+        visible: root.shelfOn
         x: root.inputRect.x; y: root.inputRect.y; width: root.inputRect.width; height: root.inputRect.height
-        enabled: root.forcedState === ""
+        enabled: root.shelfOn && root.forcedState === ""
         refuse: !!root.focusCard || (!!expandedLoader.item && expandedLoader.item.dragging)
         onFilesDropped: urls => {
             root.hub.activate("shelf/files", "add:" + urls.join("\r\n"))

@@ -228,7 +228,9 @@ private slots:
         QCOMPARE(after[0].toMap().value("id").toString(), QStringLiteral("weather"));
         QCOMPARE(after[1].toMap().value("id").toString(), QStringLiteral("media"));
         for (const QVariant &v : after)
-            QCOMPARE(v.toMap().value("enabled").toBool(), v.toMap().value("id").toString() != QLatin1String("clip"));
+            // clip turned off here; 置物架 is off until turned on (Config::pageOnByDefault)
+            QCOMPARE(v.toMap().value("enabled").toBool(), v.toMap().value("id").toString() != QLatin1String("clip") &&
+                                                             v.toMap().value("id").toString() != QLatin1String("shelf"));
         const Config cfg = Config::load(p);
         QCOMPARE(cfg.pageOrder(), QStringList({"weather", "media"}));
         QVERIFY(!cfg.pageEnabled("clip"));

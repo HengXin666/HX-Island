@@ -34,15 +34,27 @@ void SettingsWindow::open(const QString &section) {
     if (!section.isEmpty())
         m_controller->setSection(section);
     if (!m_window) {
-        QQmlComponent component(m_engine, QStringLiteral("IslandUi"), QStringLiteral("SettingsWindow"));
+        // its own QML engine, so its own HxUi Theme: 主题 (general.settings_theme) themes this window only and the
+        // island's Theme is never touched (one engine = one Theme singleton). The island's accent is copied over once;
+        // the engine goes with the window, so nothing of it stays while the island idles
+        auto *engine = new QQmlEngine(this);
+        if (m_engine) {
+            QObject *island = m_engine->singletonInstance<QObject *>("HxUi", "Theme");
+            QObject *own = engine->singletonInstance<QObject *>("HxUi", "Theme");
+            if (island && own)
+                own->setProperty("brandOverride", island->property("brandOverride"));
+        }
+        QQmlComponent component(engine, QStringLiteral("IslandUi"), QStringLiteral("SettingsWindow"));
         QObject *obj = component.createWithInitialProperties({{QStringLiteral("controller"), QVariant::fromValue<QObject *>(m_controller)}});
         m_window = qobject_cast<QQuickWindow *>(obj);
         if (!m_window) {
             qWarning("[settings] cannot make the window: %s", qPrintable(component.errorString()));
             delete obj;
+            engine->deleteLater();
             return;
         }
         QQmlEngine::setObjectOwnership(m_window, QQmlEngine::CppOwnership);
+        connect(m_window, &QObject::destroyed, engine, &QObject::deleteLater);
         // closed = gone: the next open makes a fresh one, nothing is kept around while the island idles
         connect(m_window, &QWindow::visibleChanged, this, [this](bool visible) {
             if (!visible && m_window)
@@ -59,26 +71,37 @@ int SettingsWindow::shoot(const QString &dir) {
     const qreal dpr = qApp->devicePixelRatio();
     const QString suffix = dpr > 1.5 ? QStringLiteral("@2x") : QString();
     int failures = 0;
-    const QString mode = QStringLiteral("dark"); // the window follows general.settings_theme; shots use the config's
-    for (const QString &s : {QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("position"),
-                             QStringLiteral("pages"), QStringLiteral("music"), QStringLiteral("focus"),
-                             QStringLiteral("tasks"), QStringLiteral("notify"), QStringLiteral("mail"),
-                             QStringLiteral("calendar"), QStringLiteral("quota"), QStringLiteral("weather"),
-                             QStringLiteral("time-island"), QStringLiteral("performance"), QStringLiteral("wireless"),
-                             QStringLiteral("about")}) {
-        open(s);
-        if (!m_window)
-            return 1;
-        QEventLoop wait;
-        QTimer::singleShot(400, &wait, &QEventLoop::quit);
-        wait.exec();
-        const QImage img = m_window->grabWindow();
-        const QString file = QDir(dir).filePath(QStringLiteral("settings-%1-%2%3.png").arg(mode, s, suffix));
-        if (img.isNull() || !img.save(file)) {
-            qWarning("[settings] shot %s failed", qPrintable(file));
-            ++failures;
-        } else {
-            std::printf("[settings] %s %dx%d\n", qPrintable(file), img.width(), img.height());
+    // every section in both themes (shotTheme overrides general.settings_theme; the PageHost builds synchronously).
+    // 置物架 shows only while its page is on: the fixture config turns it on
+    const QStringList sections{QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("pages"),
+                               QStringLiteral("notify"),  QStringLiteral("music"),      QStringLiteral("focus"),
+                               QStringLiteral("shelf"),   QStringLiteral("quota"),      QStringLiteral("calendar"),
+                               QStringLiteral("weather"), QStringLiteral("about")};
+    // the island's Theme must not follow the window's (it runs in its own engine): checked on every shot
+    QObject *islandTheme = m_engine ? m_engine->singletonInstance<QObject *>("HxUi", "Theme") : nullptr;
+    const QString islandMode = islandTheme ? islandTheme->property("mode").toString() : QString();
+    for (const QString &mode : {QStringLiteral("dark"), QStringLiteral("light")}) {
+        for (const QString &s : sections) {
+            open(s);
+            if (!m_window)
+                return 1;
+            m_window->setProperty("shotTheme", mode);
+            QEventLoop wait;
+            QTimer::singleShot(500, &wait, &QEventLoop::quit);
+            wait.exec();
+            if (islandTheme && islandTheme->property("mode").toString() != islandMode) {
+                qWarning("[settings] the island's Theme.mode changed to %s with the window open",
+                         qPrintable(islandTheme->property("mode").toString()));
+                ++failures;
+            }
+            const QImage img = m_window->grabWindow();
+            const QString file = QDir(dir).filePath(QStringLiteral("settings-%1-%2%3.png").arg(mode, s, suffix));
+            if (img.isNull() || !img.save(file)) {
+                qWarning("[settings] shot %s failed", qPrintable(file));
+                ++failures;
+            } else {
+                std::printf("[settings] %s %dx%d\n", qPrintable(file), img.width(), img.height());
+            }
         }
     }
     return failures;

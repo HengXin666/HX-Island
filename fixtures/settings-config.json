@@ -2,7 +2,7 @@
   "general": {"hover_switch": true},
   "pages": {
     "order": ["media", "agenda", "weather", "notify", "quota", "shelf", "clip", "proxy", "stat", "tray"],
-    "enabled": {"clip": false, "stat": false}
+    "enabled": {"clip": false, "stat": false, "shelf": true}
   },
   "providers": {
     "weather": {"city": "杭州", "lat": 30.2937, "lon": 120.1614, "cities": [{"name": "杭州", "label": "浙江省 · 中国", "lat": 30.2937, "lon": 120.1614}], "auto_locate": false, "units": "celsius"},
