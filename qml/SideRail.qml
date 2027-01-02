@@ -4,7 +4,7 @@
 // draw_unread_capsule) generalised: fullW wide, 4 + slotH per entry, or the page's height from maxSlots entries on
 // (then (h - 4) / maxSlots a slot, the rest scroll under the wheel with a faint bar at each clipped edge). It grows
 // out of its own centre with appear (the island's spring drives it through the open progress), a hover disc shows
-// under the pointer, a click emits activate(entry). mirrored: the rail is on the island's left, so a delegate puts
+// under the pointer, a click emits picked(entry). mirrored: the rail is on the island's left, so a delegate puts
 // its badges and markers on the outer (left) side. The black body and its shadow are the island's (IslandSurface
 // RailBody, DzOutline on the GPU path), drawn under this item.
 //   SideRail { mirrored: true; model: windows.windows; delegate: Component { ... parent.entry ... } }
@@ -25,7 +25,7 @@ Item {
     property int maxSlots: 3
     property real hoverW: 32   // the hover disc (a rounded square when wider than the slot is tall)
     property bool clickable: true
-    signal activate(var entry)
+    signal picked(var entry)
 
     readonly property int n: model ? model.length : 0
     readonly property real gap: 8
@@ -88,7 +88,7 @@ Item {
                         hoverEnabled: true
                         enabled: rail.clickable
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: rail.activate(cell.modelData)
+                        onClicked: rail.picked(cell.modelData)
                     }
                 }
             }

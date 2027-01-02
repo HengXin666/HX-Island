@@ -12,12 +12,12 @@ import QtQuick
 SideRail {
     id: rail
     property var instances: []
-    signal activateId(string id)
+    signal activate(string id)
     model: instances
     fullW: 40
     slotH: 36
     maxSlots: 3
-    onActivate: entry => rail.activateId(entry.id)
+    onPicked: entry => rail.activate(entry.id)
 
     // how many of this app the list holds: one account gets no number (unread_tag)
     function sameApp(app) { return instances.filter(i => i.app === app).length }

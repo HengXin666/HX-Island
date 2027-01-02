@@ -24,7 +24,7 @@ SideRail {
     maxSlots: mode === "widgets" ? 3 : Math.max(3, Math.floor((pageH - gap - 4) / 36))
     hoverW: mode === "widgets" ? 52 : 32
     clickable: mode !== "widgets"
-    onActivate: entry => { if (rail.mode !== "widgets" && entry) rail.activateWindow(entry.id) }
+    onPicked: entry => { if (rail.mode !== "widgets" && entry) rail.activateWindow(entry.id) }
 
     delegate: rail.mode === "widgets" ? tileDelegate : windowDelegate
 

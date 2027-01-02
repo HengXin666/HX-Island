@@ -611,7 +611,7 @@ Item {
         instances: root.msgInstances
         pageH: pageHS.pos + (root.capsule ? gap : 0)
         appear: root.msgAppear
-        onActivateId: id => root.activateMessenger(id)
+        onActivate: id => root.activateMessenger(id)
     }
     // the mirror on the left: 运行中的程序 or the picked data tiles (LeftRail), same gap, top, body and spring
     RailBody { id: leftRailBody; objectName: "leftRailBody"; rail: leftRail; appear: root.leftAppear }
