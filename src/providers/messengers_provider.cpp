@@ -212,6 +212,12 @@ void MessengersProvider::prune() {
     }
 }
 
+qint64 MessengersProvider::stamp() {
+    // strictly increasing: two messages in one millisecond still order newest first
+    lastStamp_ = std::max(lastStamp_ + 1, clock_.elapsed());
+    return lastStamp_;
+}
+
 bool MessengersProvider::excluded(const QStringList &names) const {
     for (const QString &n : names)
         if (!n.isEmpty() && exclude_.contains(n, Qt::CaseInsensitive))
@@ -373,7 +379,7 @@ void MessengersProvider::track(const QString &id, const std::function<void()> &c
     change();
     const auto after = instances_.constFind(id);
     if (!before && after != instances_.constEnd() && unread(*after)) {
-        instances_[id].lastAt = clock_.elapsed();
+        instances_[id].lastAt = stamp();
         qInfo("[messengers] %s: unread", qPrintable(id));
         if (!excluded(*after))
             emit arrived(id, after->key);
@@ -730,7 +736,7 @@ void MessengersProvider::attributeNote(const QString &caller, quint32 serial, qu
     for (Instance &in : instances_)
         in.notes.remove(replaces); // a replaced notification is this one now
     Instance &in = instances_[id];
-    in.lastAt = clock_.elapsed();
+    in.lastAt = stamp();
     if (answered) {
         in.notes.insert(early);
         if (from.hasDefault)
@@ -914,7 +920,7 @@ void MessengersProvider::simulateArrival(const QString &id) {
         return;
     it->fakeUnread = true;
     it->fakeCount = it->fakeCount > 0 ? it->fakeCount + 1 : 1;
-    it->lastAt = clock_.elapsed() + 1;
+    it->lastAt = stamp();
     publish();
     emit arrived(id, it->key);
 }

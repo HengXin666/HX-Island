@@ -137,6 +137,7 @@ private:
     QString otherApp(const QString &entryHint, const QString &appName, qint64 pid);
     // pid's topmost ancestor running the same program (the app instance that posted); 0 when pid is unknown
     qint64 appRoot(qint64 pid) const;
+    qint64 stamp(); // the time of a message / attention for newest-first, strictly increasing
     void prune(); // other apps' entries with nothing unread whose process is gone
     void publish();
     // runs change, then says arrived(id) when the instance id turned unread
@@ -190,6 +191,7 @@ private:
     QTimer blinkCheck_;
     QElapsedTimer clock_;
     qint64 lastRescan_ = -100000;
+    qint64 lastStamp_ = 0;
     QVariantList published_;
     QStringList exclude_;
 };

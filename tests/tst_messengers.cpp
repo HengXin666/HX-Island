@@ -353,7 +353,7 @@ private slots:
         daemon.start(exe, {"--session", "--nofork", "--print-address"});
         QVERIFY(daemon.waitForReadyRead(5000));
         const QByteArray address = daemon.readLine().trimmed();
-        const auto conn = [&](const char *name) { return QDBusConnection::connectToBus(QString::fromUtf8(address), QString::fromLatin1(name)); };
+        const auto conn = [&](const char *name) { return QDBusConnection::connectToBus(QString::fromUtf8(address), QStringLiteral("other-") + QString::fromLatin1(name)); };
 
         QDBusConnection watcherBus = conn("watcher");
         QObject watcherObject;
