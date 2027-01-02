@@ -60,6 +60,10 @@ Item {
     readonly property var otpCard: keptSlots[5] ? sideCard("otp") : null
     readonly property var clipCard: keptSlots[3] ? sideCard("clip") : null
     readonly property var shelfCard: keptSlots[3] ? sideCard("shelf") : null
+    // the agenda provider's today card (agenda/today): 待办's todos, 健康's water, 日程's events and the idle 专注 timer
+    // all live on it, whichever ring entry (a reminder, "dz:tasks") stands for those pages (#174: 待办 drew 0/0 and its
+    // 添加 went nowhere, the page had no card)
+    readonly property var agendaCard: keptSlots[1] || keptSlots[2] || keptSlots[4] || keptSlots[7] ? cardById["agenda/today"] || null : null // by id: with 日程 off it is in no page's entries
     // config.json general.hover_switch, live through the hub (the fixture hub has none: off)
     readonly property bool hoverSwitch: !!hub && hub.hoverSwitch === true
     // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
@@ -596,17 +600,23 @@ Item {
             property var heldClip: null
             property var heldShelf: null
             property var heldHx: []
+            property var heldAgenda: null
             readonly property var pageCard: isActive ? root.card : held
             readonly property var otpCard: isActive ? root.otpCard : heldOtp
             readonly property var clipCard: isActive ? root.clipCard : heldClip
             readonly property var shelfCard: isActive ? root.shelfCard : heldShelf
             readonly property var hxRows: isActive ? root.hxRows : heldHx
+            readonly property var agendaCard: isActive ? root.agendaCard : heldAgenda
+            // the card a page draws: 待办 and 健康 always the agenda card, 日程 / 专注 their own, else the agenda card
+            readonly property var drawCard: slot === 2 || slot === 4 ? agendaCard
+                                          : (slot === 1 || slot === 7) && !(pageCard && pageCard.id) ? agendaCard : pageCard
             function freeze() {
                 held = key.indexOf("focus:") === 0 ? root.focusCard : root.cardById[pid] || null
                 heldOtp = root.otpCard
                 heldClip = root.clipCard
                 heldShelf = root.shelfCard
                 heldHx = root.hxRows
+                heldAgenda = root.agendaCard
             }
             objectName: isActive ? "pageContent" : "pageKept"
             width: body.width
@@ -630,9 +640,9 @@ Item {
             Component { id: proxy; ProxyPage { card: host.pageCard || ({}); hub: root.hub } }
             Component { id: voice; VoicePage { card: host.pageCard || ({}); hub: root.hub } }
             Component { id: stat; StatPage { card: host.pageCard || ({}); hub: root.hub } }
-            Component { id: agenda; AgendaPage { card: host.pageCard || ({}); hub: root.hub } }
-            Component { id: focusRun; FocusPage { card: host.pageCard || ({}); hub: root.hub } }
-            Component { id: weather; WeatherPage { card: host.pageCard || ({}) } }
+            Component { id: agenda; AgendaPage { card: host.drawCard || ({}); hub: root.hub } }
+            Component { id: focusRun; FocusPage { card: host.drawCard || ({}); hub: root.hub } }
+            Component { id: weather; WeatherPage { card: host.pageCard || ({}); hub: root.hub } }
             Component { id: notify; NotifyPage { card: host.pageCard || ({}); hub: root.hub } }
             Component { id: otp; OtpPage { card: host.pageCard || ({}); hub: root.hub } }
             Component {
@@ -682,7 +692,7 @@ Item {
                     onLoaded: {
                         if (!item) return
                         // "in", not !== undefined: a page's own `property var card` starts undefined, so the old test never bound it
-                        if ("card" in item) item.card = Qt.binding(() => host.slot === 5 && host.otpCard === host.pageCard ? null : host.pageCard)
+                        if ("card" in item) item.card = Qt.binding(() => host.slot === 5 && host.otpCard === host.pageCard ? null : host.drawCard)
                         if ("otpCard" in item) item.otpCard = Qt.binding(() => host.otpCard)
                         if ("hub" in item) item.hub = root.hub
                         if ("cards" in item) item.cards = Qt.binding(() => host.hxRows) // HX 应用: every running HX app

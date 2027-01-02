@@ -14,7 +14,7 @@
 import QtQuick
 import QtQuick.Shapes
 
-import "../dzwheel.js" as W
+import "dzwheel.js" as W
 
 Item {
     id: root

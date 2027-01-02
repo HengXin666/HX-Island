@@ -11,6 +11,7 @@ public:
     QString id() const override { return m_id; }
     QList<island::Card> cards() const override { return m_cards; }
     void activate(const QString &cardId, const QString &actionId) override { activated << cardId + "|" + actionId; }
+    void answer(const QString &cardId, const QString &text) override { answers.append({cardId, text}); }
     void setExpanded(bool expanded) override { lastExpanded = expanded; }
 
     void set(QList<island::Card> cards) {
@@ -25,6 +26,7 @@ public:
     }
 
     QStringList activated;
+    QList<QPair<QString, QString>> answers;
     bool lastExpanded = false;
 
 private:

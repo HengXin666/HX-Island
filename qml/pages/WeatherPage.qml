@@ -14,6 +14,7 @@ Item {
     id: root
     objectName: "weatherPage"
     property var card
+    property QtObject hub // the empty state's 设置城市 (hub.activate "settings:weather")
     readonly property var detail: (card && card.detail) || ({})
     readonly property var now: detail.now || ({})
     readonly property var days: (detail.days || []).slice(0, dzFORECAST_DAYS)
@@ -115,6 +116,14 @@ Item {
             font.pixelSize: 13; font.weight: Font.DemiBold }
         T { bx: 209.5; by: 124; al: Text.AlignHCenter; maxW: 320; text: root.detail.unset && root.card && root.card.subtitle ? root.card.subtitle : "选择定位方式并应用位置后，这里会显示当前天气。"
             color: root.dzGRAY; font.pixelSize: Math.round(10.5) }
+        Rectangle { // the next step (#174): 设置城市 opens settings › 天气
+            objectName: "weatherSetCity"
+            x: 209.5 - width / 2; y: 140; width: setCity.implicitWidth + 24; height: 24; radius: 12
+            color: Qt.rgba(40 / 255, 40 / 255, 43 / 255, 1) // daozai src/theme.rs:29 BTN
+            Text { id: setCity; anchors.centerIn: parent; text: "设置城市"; color: "#ffffff"; font.pixelSize: 11; font.weight: Font.DemiBold }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: if (root.hub) root.hub.activate((root.card && root.card.id) || "weather/now", "settings:weather") }
+        }
     }
 
     // ---------- forecast view (paint_forecast, daozai src/weather_ui.rs:564-632) ----------

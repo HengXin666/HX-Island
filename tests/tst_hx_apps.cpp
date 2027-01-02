@@ -77,13 +77,15 @@ private slots:
     }
 
     void hasContentWhileAnHxAppRuns() {
-        QCOMPARE(visiblePages({}, {}, {}), QStringList());
-        QCOMPARE(visiblePages({webxReminder()}, {}, {}), QStringList({"health"})); // a reminder is not webx running
-        QCOMPARE(visiblePages({idmActive()}, {}, {}), QStringList({"hx-apps"}));
-        // HX-Top alone: HX 应用 shows it while 系统性能 stays off by default
-        QCOMPARE(visiblePages({top()}, {}, {}), QStringList({"hx-apps"}));
-        QCOMPARE(visiblePages({top()}, {{"performance", true}}, {}), QStringList({"hx-apps", "performance"}));
-        QCOMPARE(visiblePages({idmActive()}, {{"hx-apps", false}}, {}), QStringList());
+        QVERIFY(contentPages({}).isEmpty());
+        QVERIFY(contentPages({webxReminder()}) == QSet<QString>({"health"})); // a reminder is not webx running
+        QVERIFY(contentPages({idmActive()}) == QSet<QString>({"hx-apps"}));
+        // HX-Top alone: HX 应用 shows it and it keeps 系统性能's content (that page itself is off by default)
+        QVERIFY(contentPages({top()}) == (QSet<QString>{"hx-apps", "performance"}));
+        QVERIFY(!visiblePages({top()}, {}, {}).contains("performance"));
+        // HX 应用 shows (its empty state) with no HX app running; turned off it never does (#174)
+        QVERIFY(visiblePages({}, {}, {}).contains("hx-apps"));
+        QVERIFY(!visiblePages({idmActive()}, {{"hx-apps", false}}, {}).contains("hx-apps"));
     }
 
     void firstInTheDefaultOrderLikeTheWorkbench() {

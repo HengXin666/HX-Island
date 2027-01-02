@@ -7,7 +7,7 @@ import QtQuick
 import QtQuick.Controls.Basic as C
 import HxUi
 
-import "../dzwheel.js" as W
+import "dzwheel.js" as W
 
 Item {
     id: root
@@ -38,7 +38,11 @@ Item {
 
     implicitWidth: 419
     implicitHeight: 140 * u
-    function act(id) { if (root.hub && id) root.hub.activate(root.card.id, id) }
+    // the agenda provider's today card (agenda/today, ExpandedView gives it): actions done:<id> / delete:<id>, a new todo
+    // is an answer (agenda_provider.cpp answer → parseTodoInput, the same as `hx-island todo add`)
+    readonly property string cardId: (card && card.id) || ""
+    function act(id) { if (root.hub && id && root.cardId) root.hub.activate(root.cardId, id) }
+    function add(text) { if (root.hub && root.cardId && text.trim() !== "") root.hub.answer(root.cardId, text.trim()) }
 
     // ---- left: the count ----
     Row {
@@ -78,15 +82,26 @@ Item {
             background: null; color: "#ffffff"; font.pixelSize: root.dp(9.5)
             placeholderText: "写下一件事，回车添加"; placeholderTextColor: root.dIM
             onActiveFocusChanged: if (!activeFocus && text === "") root.composing = false
-            onAccepted: { if (text.trim() !== "" && root.hub) root.hub.activate(root.card.id, "add:" + text.trim()); text = "" }
+            onAccepted: { root.add(text); text = "" }
         }
     }
     Text { visible: root.composing; x: root.dp(355) - width / 2; y: root.dp(43) - height / 2; text: "添加"; color: root.gRAY; font.pixelSize: root.dp(10.5)
         TapHandler { onTapped: field.accepted() } }
-    Text { // empty
-        visible: root.total === 0
+    Column { // empty: the next step is right here (#174), 「＋ 添加待办」 opens the field
+        objectName: "todoEmpty"
+        visible: root.total === 0 && !root.composing
         x: root.dp(287) - width / 2; y: root.dp(77) - height / 2
-        text: "今天还没有安排"; color: root.gRAY; font.pixelSize: root.dp(12); font.weight: Font.DemiBold
+        spacing: root.dp(6)
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "今天还没有安排"; color: root.gRAY; font.pixelSize: root.dp(12); font.weight: Font.DemiBold }
+        Rectangle {
+            objectName: "todoAddFirst"
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: addFirst.implicitWidth + root.dp(20); height: root.dp(22); radius: height / 2
+            color: root.bTN
+            Text { id: addFirst; anchors.centerIn: parent; text: "＋ 添加待办"; color: "#ffffff"; font.pixelSize: root.dp(10.5); font.weight: Font.DemiBold }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: { root.composing = true; field.forceActiveFocus() } }
+        }
     }
     // the rows are a real list so the wheel scrolls them before it turns a page (DzWheelPager, #132); it rests on a row
     ListView {
@@ -127,7 +142,7 @@ Item {
             }
             Icon { x: root.dp(144) - width / 2; y: row.cy - height / 2; name: "clock"; size: root.dp(10); color: root.gRAY }
             Text { x: root.dp(164) - width / 2; y: row.cy - height / 2; text: "×"; color: root.dIM; font.pixelSize: root.dp(11)
-                TapHandler { onTapped: root.act("remove:" + row.modelData.id) } }
+                TapHandler { onTapped: root.act(row.modelData.remove || ("delete:" + row.modelData.id)) } }
         }
     }
     Text {

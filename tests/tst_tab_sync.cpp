@@ -3,15 +3,19 @@
 // ‹ › and one dot per page; while the hub re-sorts, adds and drops cards, the ring keeps the page order, exactly one
 // dot is current and it is the page shown, and the page shows its own card; tapping each dot shows that page
 #include <QPointer>
+#include <QQmlContext>
 #include <QQmlEngine>
+#include <QDir>
 #include <QQuickItem>
 #include <QQuickView>
 #include <QTemporaryDir>
 #include <QtTest>
 
 #include "core/provider_hub.h"
+#include "core/tray_model.h"
 #include "fake_provider.h"
 #include "ui/page_focus.h"
+#include "ui/page_registry.h"
 
 using namespace island;
 
@@ -227,6 +231,194 @@ private slots:
             }
         for (const auto &p : std::as_const(made))
             QVERIFY2(p, "a kept page was destroyed while open");
+    }
+
+    // #174: the owner's page set (~/.config/hx-island/config.json: 日程 / 专注 / AI 额度 / 待办 off, 置物架 and 系统性能
+    // off by default) with the real PageRegistry, his HX apps (HX-Tokei, HX-Pxy, HX-Hako, HX-webx), a player, the
+    // inbox, the weather and the agenda card, but no wireless device and no timeisland card. Every page that is on is in
+    // the ring whether it has content or not (健康, 时光岛 and 无线设备 have none); turning through it forwards and back,
+    // twice each way, shows exactly one page host at a time, the host of that page's own slot, a page that loaded (无线设备
+    // imported "../dzwheel.js", which the flattened module does not have: a black page) and never the HX 应用 page (the
+    // HX-Pxy card) together with the tray
+    void cyclingShowsEachPageAlone() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("\\[page\\] missing|unavailable|No such file")));
+        ProviderHub hub;
+        hub.setPagesEnabled({{QStringLiteral("calendar"), false}, {QStringLiteral("focus"), false},
+                             {QStringLiteral("quota"), false}, {QStringLiteral("tasks"), false}});
+        auto *fake = new FakeProvider(QStringLiteral("fake"));
+        hub.addProvider(fake);
+        auto card = [](const QString &id, const QString &kind, qint64 at, const QString &value = {}) {
+            Card c = makeCard(id, 0, at);
+            c.kind = kind;
+            c.value = value.isEmpty() ? id : value;
+            return c;
+        };
+        Card proxy = card(QStringLiteral("pxy/proxy"), QStringLiteral("toggle"), 9, QStringLiteral("系统代理"));
+        proxy.active = true;
+        Card agenda = card(QStringLiteral("agenda/today"), QStringLiteral("agenda"), 1);
+        agenda.detail = {{QStringLiteral("items"), QVariantList{}},
+                         {QStringLiteral("water"), QVariantMap{{QStringLiteral("enabled"), true}, {QStringLiteral("goal"), 8}}}};
+        fake->set({card(QStringLiteral("dbus:tokei/today"), QStringLiteral("stat"), 10), proxy,
+                   card(QStringLiteral("hako/backup"), QStringLiteral("stat"), 8), card(QStringLiteral("webx/services"), QStringLiteral("stat"), 7),
+                   card(QStringLiteral("mpris/firefox"), QStringLiteral("media"), 6), card(QStringLiteral("notify/inbox"), QStringLiteral("notify"), 5),
+                   card(QStringLiteral("weather/now"), QStringLiteral("weather"), 3, QStringLiteral("12°")), agenda});
+        PageRegistry registry;
+        registry.setHub(&hub);
+        QCOMPARE(registry.visiblePages(),
+                 QStringList({"hx-apps", "music", "health", "mail", "weather", "time-island", "wireless"}));
+        TrayModel tray;
+        tray.setHosting(true);
+        for (const char *id : {"hx-pxy-client", "fcitx", "chrome_status_icon_1"}) {
+            TrayItem t;
+            t.key = t.id = t.title = QString::fromLatin1(id);
+            t.look = QStringLiteral("glyph:circle");
+            tray.upsert(t);
+        }
+        QTemporaryDir dir;
+        PageFocus pager(dir.filePath(QStringLiteral("pager.conf")));
+        QQuickView view;
+        view.engine()->addImportPath(QStringLiteral(ISLAND_QML_IMPORT));
+        view.rootContext()->setContextProperty(QStringLiteral("PageRegistry"), &registry);
+        view.setInitialProperties({{QStringLiteral("hub"), QVariant::fromValue<QObject *>(&hub)},
+                                   {QStringLiteral("pager"), QVariant::fromValue<QObject *>(&pager)},
+                                   {QStringLiteral("tray"), QVariant::fromValue<QObject *>(&tray)},
+                                   {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
+        view.setResizeMode(QQuickView::SizeRootObjectToView);
+        view.resize(700, 640);
+        view.loadFromModule("IslandUi", "IslandSurface");
+        QQuickItem *island = view.rootObject();
+        QVERIFY(island);
+        island->setProperty("forcedState", QStringLiteral("expanded"));
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QVERIFY(QTest::qWaitFor([&] { return find(island, QStringLiteral("expandedView")) != nullptr; }, 2000));
+        QQuickItem *ev = find(island, QStringLiteral("expandedView"));
+        auto slotOf = [&](const QString &id) {
+            QVariant r;
+            QMetaObject::invokeMethod(ev, "slotFor", Q_RETURN_ARG(QVariant, r), Q_ARG(QVariant, id));
+            return r.toInt();
+        };
+        const QStringList ring = ev->property("ring").toStringList();
+        QStringList ringSlots;
+        for (const QString &id : ring)
+            ringSlots << QString::number(slotOf(id));
+        // HX 应用 12, 音乐 0, 健康 2, 邮箱 5, 天气 8, 时光岛 9, 无线设备 11, the tray 98
+        QCOMPARE(ringSlots.join(u' '), QStringLiteral("12 0 2 5 8 9 11 98"));
+        QQuickItem *body = find(ev, QStringLiteral("pageBody"));
+        QVERIFY(body);
+        QQuickItem *hostsParent = body->property("contentItem").value<QQuickItem *>();
+        QVERIFY(hostsParent);
+        // a page's own root, by the slot its host has (pages without an objectName of their own are only counted)
+        const QHash<int, QString> rootName{{98, "trayPage"}, {12, "hxAppsPage"}, {2, "healthPage"}, {8, "weatherPage"},
+                                           {9, "timeIslandPage"}, {11, "wirelessPage"}};
+        auto visibleNamed = [&](const QString &name) {
+            QList<QQuickItem *> all, shown;
+            collect(island, name, all);
+            for (QQuickItem *it : all) {
+                bool vis = true;
+                for (QQuickItem *p = it; p && vis; p = p->parentItem())
+                    vis = p->isVisible() && p->opacity() > 0.001;
+                if (vis)
+                    shown << it;
+            }
+            return shown.size();
+        };
+        const QByteArray shots = qgetenv("HX_PAGE_SHOTS"); // a directory: one shot per turn (CI uploads it)
+        if (!shots.isEmpty())
+            QDir().mkpath(QString::fromLocal8Bit(shots));
+        QHash<QString, QPointer<QQuickItem>> hostOf; // ring id -> the page host it showed
+        int shot = 0;
+        for (int d : {1, 1, -1, -1})
+            for (int n = 0; n < ring.size(); ++n) {
+                const QString from = ev->property("shownId").toString();
+                const QString to = ring.at(((ring.indexOf(from) + d) % ring.size() + ring.size()) % ring.size());
+                QMetaObject::invokeMethod(ev, "step", Q_ARG(QVariant, d));
+                QVERIFY2(QTest::qWaitFor([&] { return ev->property("shownId").toString() == to; }, 1000), qPrintable(from + " -> " + to));
+                QVERIFY(QTest::qWaitFor([&] { return !ev->property("turning").toBool(); }, 2000));
+                QTest::qWait(30);
+                const int slot = slotOf(to);
+                const QString key = slot == 98 ? QStringLiteral("tray") : QStringLiteral("s:%1").arg(slot);
+                QList<QQuickItem *> shown;
+                QStringList keys;
+                for (QQuickItem *h : hostsParent->childItems()) {
+                    const QString k = h->property("key").toString();
+                    QVERIFY2(!keys.contains(k), qPrintable(QStringLiteral("two hosts for %1").arg(k)));
+                    keys << k;
+                    if (h->isVisible())
+                        shown << h;
+                }
+                QVERIFY2(shown.size() == 1, qPrintable(QStringLiteral("%1 draws %2 page hosts").arg(to).arg(shown.size())));
+                QQuickItem *host = shown.first();
+                QCOMPARE(host->property("key").toString(), key);
+                QCOMPARE(host->property("slot").toInt(), slot);
+                auto *page = host->property("item").value<QQuickItem *>();
+                QVERIFY2(page, qPrintable(to + ": an empty page slot"));
+                if (page->inherits("QQuickLoader"))
+                    page = page->property("item").value<QQuickItem *>(); // a page loaded by file (namedPage)
+                QVERIFY2(page, qPrintable(to + ": its page file did not load (a black page)"));
+                QVERIFY2(page->width() > 0 && ev->property("bodyH").toReal() > 0, qPrintable(to + " is empty"));
+                if (rootName.contains(slot))
+                    QCOMPARE(page->objectName(), rootName.value(slot));
+                // the tray page alone: no HX 应用 page (the HX-Pxy card) drawn with it, and the other way round
+                QCOMPARE(visibleNamed(QStringLiteral("trayPage")), slot == 98 ? 1 : 0);
+                QCOMPARE(visibleNamed(QStringLiteral("hxAppsPage")), slot == 12 ? 1 : 0);
+                if (!hostOf.contains(to)) {
+                    for (auto it = hostOf.cbegin(); it != hostOf.cend(); ++it)
+                        QVERIFY2(it.value() != host, qPrintable(QStringLiteral("%1 shows the page of %2").arg(to, it.key())));
+                    hostOf.insert(to, host);
+                } else {
+                    QVERIFY2(hostOf.value(to) == host, qPrintable(to + " showed another page"));
+                }
+                if (!shots.isEmpty())
+                    view.grabWindow().save(QStringLiteral("%1/cycle-%2-%3.png").arg(QString::fromLocal8Bit(shots)).arg(shot++, 2, 10, QLatin1Char('0'))
+                                               .arg(QString(to).replace(QRegularExpression(QStringLiteral("[^a-z0-9]")), QStringLiteral("_"))));
+            }
+    }
+
+    // #174: 待办 with no todo yet is on the ring and adds the first one on the page itself (the agenda card's answer)
+    void firstTodoIsAddedOnItsPage() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("unavailable|\\[page\\] missing|TodoPage.qml.*TypeError")));
+        ProviderHub hub;
+        auto *fake = new FakeProvider(QStringLiteral("fake"));
+        hub.addProvider(fake);
+        Card agenda = makeCard(QStringLiteral("agenda/today"), 0, 1);
+        agenda.kind = QStringLiteral("agenda");
+        agenda.detail = {{QStringLiteral("items"), QVariantList{}}};
+        fake->set({agenda});
+        PageRegistry registry;
+        registry.setHub(&hub);
+        QVERIFY(registry.visiblePages().contains(QStringLiteral("tasks")));
+        QVERIFY(!registry.hasContent(QStringLiteral("tasks")));
+        QTemporaryDir dir;
+        PageFocus pager(dir.filePath(QStringLiteral("pager.conf")));
+        QQuickView view;
+        view.engine()->addImportPath(QStringLiteral(ISLAND_QML_IMPORT));
+        view.rootContext()->setContextProperty(QStringLiteral("PageRegistry"), &registry);
+        view.setInitialProperties({{QStringLiteral("hub"), QVariant::fromValue<QObject *>(&hub)},
+                                   {QStringLiteral("pager"), QVariant::fromValue<QObject *>(&pager)},
+                                   {QStringLiteral("settings"), QVariantMap{{QStringLiteral("hoverHoldMs"), 300}}}});
+        view.setResizeMode(QQuickView::SizeRootObjectToView);
+        view.resize(700, 640);
+        view.loadFromModule("IslandUi", "IslandSurface");
+        QQuickItem *island = view.rootObject();
+        QVERIFY(island);
+        island->setProperty("forcedState", QStringLiteral("expanded"));
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QVERIFY(QTest::qWaitFor([&] { return find(island, QStringLiteral("expandedView")) != nullptr; }, 2000));
+        QQuickItem *ev = find(island, QStringLiteral("expandedView"));
+        QVERIFY(ev->property("ring").toStringList().contains(QStringLiteral("dz:tasks")));
+        pager.choose(QStringLiteral("dz:tasks"));
+        QVERIFY(QTest::qWaitFor([&] { return ev->property("shownId").toString() == u"dz:tasks"; }, 2000));
+        QVERIFY(QTest::qWaitFor([&] { return find(island, QStringLiteral("todoPage")) && find(island, QStringLiteral("todoPage"))->isVisible(); }, 2000));
+        QQuickItem *todo = find(island, QStringLiteral("todoPage"));
+        QCOMPARE(todo->property("cardId").toString(), QStringLiteral("agenda/today")); // the page has its card
+        QQuickItem *empty = find(todo, QStringLiteral("todoEmpty"));
+        QVERIFY(empty && empty->isVisible()); // 今天还没有安排 + ＋ 添加待办
+        QVERIFY(find(todo, QStringLiteral("todoAddFirst")));
+        QMetaObject::invokeMethod(todo, "add", Q_ARG(QVariant, QStringLiteral("写周报")));
+        QTRY_COMPARE(fake->answers.value(0).second, QStringLiteral("写周报"));
+        QCOMPARE(fake->answers.value(0).first, QStringLiteral("agenda/today"));
     }
 
     // the old glyph-tab header is hidden in the 1:1 frame: no glyph of it takes a tap or draws

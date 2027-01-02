@@ -148,7 +148,8 @@ target_compile_definitions(tst_kwin_script PRIVATE
     ISLAND_KWIN_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/../kwin/hx-island/contents/code/main.js")
 
 # the glyph row, the underlined glyph and the page shown stay the same card while the hub re-sorts
-island_test(tst_tab_sync ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/message_light.cpp fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp)
+island_test(tst_tab_sync ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/dz_mesh.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/message_light.cpp fake_provider.h ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_focus.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/page_registry.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/hub_access.cpp)
 add_dependencies(tst_tab_sync tst_media_click_qml)
 target_include_directories(tst_tab_sync PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(tst_tab_sync PRIVATE Qt6::Quick)

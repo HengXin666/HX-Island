@@ -1,7 +1,8 @@
 // PageRegistry: which of 岛仔's pages the island shows. A page is visible when it is on (config.json pages.enabled,
-// settings 页面管理, over 岛仔's defaults) AND it has content: data of the user's own to show (docs/providers.md,
-// "Pages with nothing to show"). visiblePages is the one list the pager, the page dots and the expanded ring read;
-// it follows the hub's rows live. A QML context property "PageRegistry" on the engine (main.cpp).
+// settings 页面管理, over 岛仔's defaults), whether or not it has content yet (#174): a page with nothing of the
+// user's own to show (docs/providers.md, "Pages with nothing to show") draws its empty state and the next step
+// (添加待办 / 设置城市 / 连接日历). visiblePages is the one list the pager, the page dots and the expanded ring read;
+// contentPages follows the hub's rows live. A QML context property "PageRegistry" on the engine (main.cpp).
 //   PageRegistry.visiblePages   ["music", "weather", ...] in page order (pages.order over 岛仔's order)
 //   PageRegistry.pages          [{ key, name, enabled, hasContent, visible }] for settings 页面管理
 //   PageRegistry.nearestVisible(key)   where the island goes when the page it shows disappears
@@ -41,7 +42,7 @@ QSet<QString> contentPages(const QVariantList &cards);
 bool pageEnabled(const QString &key, const QVariantMap &enabled);
 // every page key in the island's order: pages.order first, the rest in 岛仔's order (island.js pagePos)
 QStringList pageOrder(const QStringList &order);
-// enabled AND has content, in page order
+// the pages that are on (content or not), in page order
 QStringList visiblePages(const QVariantList &cards, const QVariantMap &enabled, const QStringList &order);
 // key itself when visible; else the visible page nearest to it in the page order (the next one on a tie), "" when
 // no page is visible

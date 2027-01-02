@@ -46,13 +46,26 @@ QVariantMap agenda(bool todo, bool event, bool water) {
 class TstPageRegistry : public QObject {
     Q_OBJECT
 private slots:
-    void nothingHasContentWithNoCards() { QCOMPARE(visiblePages({}, {}, {}), QStringList()); }
+    void nothingHasContentWithNoCards() { QVERIFY(contentPages({}).isEmpty()); }
+
+    // #174 (UX audit P0): every page that is on shows with or without content; only pages turned off stay out
+    void everyPageThatIsOnShowsEvenEmpty() {
+        QCOMPARE(visiblePages({}, {}, {}), (QStringList{"hx-apps", "music", "focus", "health", "tasks", "mail", "quota", "calendar", "weather", "time-island", "wireless"})); // 置物架 and 系统性能 are off by default
+        // the owner's page set (~/.config/hx-island/config.json): calendar / focus / quota / tasks off
+        const QVariantMap owner{{"calendar", false}, {"focus", false}, {"quota", false}, {"tasks", false}};
+        QCOMPARE(visiblePages({}, owner, {}),
+                 QStringList({"hx-apps", "music", "health", "mail", "weather", "time-island", "wireless"}));
+        QCOMPARE(visiblePages({song()}, owner, {}), visiblePages({}, owner, {}));
+        QVERIFY(visiblePages({}, {{"shelf", true}}, {}).contains("shelf"));
+    }
+
 
     void emptyCardsDoNotCount() {
         // a weather card asking for a city, a quota card with no account, a shelf with no file, no devices
         const QVariantList cards{weatherUnset(), quota(0), card("shelf/files", "shelf", "shelf"),
                                  card("bt/devices", "bluetooth", "wireless", {{"detail", QVariantMap{{"devices", QVariantList{}}}}})};
-        QCOMPARE(visiblePages(cards, {}, {}), QStringList());
+        QVERIFY(contentPages(cards).isEmpty());
+        QCOMPARE(visiblePages(cards, {}, {}), visiblePages({}, {}, {})); // still shown: their empty states
     }
 
     void cardsWithDataCount() {
@@ -60,26 +73,27 @@ private slots:
                                  card("bt/devices", "bluetooth", "wireless",
                                       {{"detail", QVariantMap{{"devices", QVariantList{QVariantMap{{"name", "耳机"}}}}}}}),
                                  card("notify/inbox", "notify", "notify")};
-        QCOMPARE(visiblePages(cards, {}, {}), QStringList({"music", "mail", "quota", "weather", "wireless"}));
+        QVERIFY(contentPages(cards) == (QSet<QString>{"music", "mail", "quota", "weather", "wireless"}));
     }
 
     void agendaFeedsFocusAndWhatItHas() {
-        QCOMPARE(visiblePages({agenda(false, false, false)}, {}, {}), QStringList({"focus"}));
-        QCOMPARE(visiblePages({agenda(true, true, true)}, {}, {}), QStringList({"focus", "health", "tasks", "calendar"}));
+        QVERIFY(contentPages({agenda(false, false, false)}) == QSet<QString>({"focus"}));
+        QVERIFY(contentPages({agenda(true, true, true)}) == (QSet<QString>{"focus", "health", "tasks", "calendar"}));
     }
 
     void offPagesStayHiddenEvenWithData() {
         const QVariantList cards{song(), weatherNow()};
-        QCOMPARE(visiblePages(cards, {{"music", false}}, {}), QStringList({"weather"}));
+        QVERIFY(!visiblePages(cards, {{"music", false}}, {}).contains("music"));
+        QVERIFY(visiblePages(cards, {{"music", false}}, {}).contains("weather"));
         // 系统性能 is off by default (daozai model.rs:575) until turned on
         const QVariantList stat{card("net/rate", "net", "stat", {{"detail", QVariantMap{{"down", 1}}}})};
-        QCOMPARE(visiblePages(stat, {}, {}), QStringList());
-        QCOMPARE(visiblePages(stat, {{"performance", true}}, {}), QStringList({"performance"}));
+        QVERIFY(!visiblePages(stat, {}, {}).contains("performance"));
+        QVERIFY(visiblePages(stat, {{"performance", true}}, {}).contains("performance"));
     }
 
     void followsThePageOrder() {
         const QVariantList cards{song(), weatherNow()};
-        QCOMPARE(visiblePages(cards, {}, {"weather"}), QStringList({"weather", "music"}));
+        QCOMPARE(visiblePages(cards, {}, {"weather"}).mid(0, 3), QStringList({"weather", "hx-apps", "music"}));
     }
 
     void osdAndPagelessCardsGiveNoPage() {
@@ -106,19 +120,22 @@ private slots:
                                 {Qt::UserRole + 4, "value"}, {Qt::UserRole + 5, "detail"}, {Qt::UserRole + 6, "items"}});
         PageRegistry reg;
         reg.setHub(&model);
-        QCOMPARE(reg.visiblePages(), QStringList());
-        QSignalSpy spy(&reg, &PageRegistry::visiblePagesChanged);
+        const QStringList on = visiblePages({}, {}, {});
+        QCOMPARE(reg.visiblePages(), on);
+        QSignalSpy spy(&reg, &PageRegistry::contentChanged);
         auto *row = new QStandardItem;
         row->setData("mpris/a", Qt::UserRole + 1);
         row->setData("media", Qt::UserRole + 2);
         row->setData("mpris", Qt::UserRole + 3);
         model.appendRow(row);
-        QCOMPARE(reg.visiblePages(), QStringList({"music"}));
+        QCOMPARE(reg.visiblePages(), on); // content never moves a page in or out
+        QCOMPARE(reg.contentPageList(), QStringList({"music"}));
         QCOMPARE(spy.count(), 1);
         QVERIFY(reg.hasContent("music"));
         QVERIFY(!reg.hasContent("weather"));
         model.removeRow(0);
-        QCOMPARE(reg.visiblePages(), QStringList());
+        QCOMPARE(reg.visiblePages(), on);
+        QVERIFY(!reg.hasContent("music"));
         QCOMPARE(spy.count(), 2);
     }
 
@@ -141,7 +158,7 @@ private slots:
         model.appendRow(row);
         PageRegistry reg;
         reg.setHub(&model);
-        QCOMPARE(reg.visiblePages(), QStringList({"music"}));
+        QCOMPARE(reg.contentPageList(), QStringList({"music"}));
         const int reads = reg.modelReads();
         for (int i = 0; i < 20; ++i)
             row->setData(i / 20.0, Qt::UserRole + 7); // the level role: nothing the pages read
@@ -151,7 +168,7 @@ private slots:
             row->setData(QString::number(i), Qt::UserRole + 4);
         QCOMPARE(reg.modelReads(), reads); // not yet: coalesced
         QTRY_COMPARE(reg.modelReads(), reads + 1);
-        QCOMPARE(reg.visiblePages(), QStringList({"music"}));
+        QCOMPARE(reg.contentPageList(), QStringList({"music"}));
     }
 
     void settingsRowsSayWhichPagesHaveData() {
@@ -162,7 +179,7 @@ private slots:
         for (const QVariant &v : pages) {
             const QVariantMap p = v.toMap();
             QCOMPARE(p.value("hasContent").toBool(), p.value("key").toString() == u"music");
-            QCOMPARE(p.value("visible").toBool(), p.value("key").toString() == u"music");
+            QCOMPARE(p.value("visible").toBool(), p.value("enabled").toBool()); // on = shown, content or not
         }
     }
 
