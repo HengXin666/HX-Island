@@ -21,7 +21,10 @@ class FixtureHub : public QAbstractListModel {
     Q_PROPERTY(QStringList scenes READ scenes CONSTANT)
     // as ProviderHub::compact: templates the collapsed pill may show, highest priority first (cards.json "compact")
     Q_PROPERTY(QStringList compact READ compact NOTIFY compactChanged)
+    // the fixture scenes show 置物架, which is off by default in a real config (设置 › 页面管理): on here
+    Q_PROPERTY(QVariantMap pagesEnabled READ pagesEnabled CONSTANT)
 public:
+    QVariantMap pagesEnabled() const { return {{QStringLiteral("shelf"), true}}; }
     enum Role { IdRole = Qt::UserRole + 1, ProviderRole, KindRole, TitleRole, SubtitleRole, IconRole, ValueRole,
                 ProgressRole, ActiveRole, UrgencyRole, LevelRole, ActionsRole, OpenAppRole, UpdatedAtRole,
                 // media, as islandcore's Card: position (ms at positionAt), duration (ms), playback rate

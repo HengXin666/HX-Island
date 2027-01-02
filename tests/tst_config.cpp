@@ -145,7 +145,7 @@ private slots:
 
     void applyConfigRebuildsOnlyWhatChanged() {
         // providers that need no bus or files: net, shelf, weather
-        const QByteArray base = R"({"order": ["net", "weather", "shelf"], "providers": {
+        const QByteArray base = R"({"order": ["net", "weather", "shelf"], "pages": {"enabled": {"shelf": true}}, "providers": {
             "mpris": {"enabled": false}, "pxy": {"enabled": false}, "voice": {"enabled": false}, "webx": {"enabled": false},
             "hako": {"enabled": false}, "top": {"enabled": false}, "dbus": {"enabled": false}, "agenda": {"enabled": false},
             "notify": {"enabled": false}, "clip": {"enabled": false}, "aiquota": {"enabled": false}, "osd": {"enabled": false},

@@ -128,7 +128,7 @@ const QList<DaozaiPage> &daozaiPages() {
         {QStringLiteral("music"), QStringLiteral("音乐")},
         {QStringLiteral("focus"), QStringLiteral("专注")},
         {QStringLiteral("health"), QStringLiteral("健康")},
-        {QStringLiteral("shelf"), QStringLiteral("置物架")},
+        {QStringLiteral("shelf"), QStringLiteral("置物架"), false}, // off until turned on (设置 › 页面管理)
         {QStringLiteral("tasks"), QStringLiteral("待办")},
         {QStringLiteral("mail"), QStringLiteral("邮箱")},
         {QStringLiteral("quota"), QStringLiteral("AI 额度")},

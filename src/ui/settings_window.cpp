@@ -59,29 +59,30 @@ int SettingsWindow::shoot(const QString &dir) {
     const qreal dpr = qApp->devicePixelRatio();
     const QString suffix = dpr > 1.5 ? QStringLiteral("@2x") : QString();
     int failures = 0;
+    // every section in both themes (shotTheme overrides general.settings_theme; the PageHost builds synchronously).
+    // 置物架 shows only while its page is on: the fixture config turns it on
+    const QStringList sections{QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("pages"),
+                               QStringLiteral("notify"),  QStringLiteral("music"),      QStringLiteral("focus"),
+                               QStringLiteral("shelf"),   QStringLiteral("quota"),      QStringLiteral("calendar"),
+                               QStringLiteral("weather"), QStringLiteral("about")};
     for (const QString &mode : {QStringLiteral("dark"), QStringLiteral("light")}) {
-    m_controller->setValue(QStringLiteral("general.settings_theme"), mode); // the fixture's temp copy
-    for (const QString &s : {QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("position"),
-                             QStringLiteral("pages"), QStringLiteral("music"), QStringLiteral("focus"),
-                             QStringLiteral("tasks"), QStringLiteral("notify"), QStringLiteral("mail"),
-                             QStringLiteral("calendar"), QStringLiteral("quota"), QStringLiteral("weather"),
-                             QStringLiteral("time-island"), QStringLiteral("performance"), QStringLiteral("wireless"),
-                             QStringLiteral("about")}) {
-        open(s);
-        if (!m_window)
-            return 1;
-        QEventLoop wait;
-        QTimer::singleShot(400, &wait, &QEventLoop::quit);
-        wait.exec();
-        const QImage img = m_window->grabWindow();
-        const QString file = QDir(dir).filePath(QStringLiteral("settings-%1-%2%3.png").arg(mode, s, suffix));
-        if (img.isNull() || !img.save(file)) {
-            qWarning("[settings] shot %s failed", qPrintable(file));
-            ++failures;
-        } else {
-            std::printf("[settings] %s %dx%d\n", qPrintable(file), img.width(), img.height());
+        for (const QString &s : sections) {
+            open(s);
+            if (!m_window)
+                return 1;
+            m_window->setProperty("shotTheme", mode);
+            QEventLoop wait;
+            QTimer::singleShot(500, &wait, &QEventLoop::quit);
+            wait.exec();
+            const QImage img = m_window->grabWindow();
+            const QString file = QDir(dir).filePath(QStringLiteral("settings-%1-%2%3.png").arg(mode, s, suffix));
+            if (img.isNull() || !img.save(file)) {
+                qWarning("[settings] shot %s failed", qPrintable(file));
+                ++failures;
+            } else {
+                std::printf("[settings] %s %dx%d\n", qPrintable(file), img.width(), img.height());
+            }
         }
-    }
     }
     return failures;
 }

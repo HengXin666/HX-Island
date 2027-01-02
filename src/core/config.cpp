@@ -108,7 +108,25 @@ QJsonObject defaultSections() {
 
 } // namespace
 
-bool Config::enabled(const QString &id) const { return section(id).value(QLatin1String("enabled")).toBool(true); }
+bool Config::enabled(const QString &id) const {
+    if (!section(id).value(QLatin1String("enabled")).toBool(true))
+        return false;
+    // a provider that only feeds one page stops with it (设置 › 页面管理): a page that is off costs nothing. 置物架's
+    // page owns the shelf (and its drop zone) and the clipboard history
+    const QString page = pageOfProvider(id);
+    return page.isEmpty() || pageEnabled(page);
+}
+
+QString Config::pageOfProvider(const QString &id) {
+    if (id == QLatin1String("shelf") || id == QLatin1String("clip"))
+        return QStringLiteral("shelf");
+    return {};
+}
+
+bool Config::pageOnByDefault(const QString &page) {
+    // 置物架 is off until turned on (the owner does not use it); 系统性能 as 岛仔 (page_registry.cpp daozaiPages)
+    return page != QLatin1String("shelf");
+}
 
 QJsonObject Config::section(const QString &id) const { return providers.value(id).toObject(); }
 
@@ -138,7 +156,8 @@ QStringList Config::pageOrder() const {
 }
 
 bool Config::pageEnabled(const QString &id) const {
-    return pages.value(QLatin1String("enabled")).toObject().value(id).toBool(true);
+    const QJsonValue v = pages.value(QLatin1String("enabled")).toObject().value(id);
+    return v.isBool() ? v.toBool() : pageOnByDefault(id);
 }
 
 bool Config::hoverSwitch() const { return general.value(QLatin1String("hover_switch")).toBool(false); }
