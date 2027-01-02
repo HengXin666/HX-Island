@@ -1,10 +1,13 @@
-// AmbientLight: 音乐氛围光 (#v1). The playing song's light along a track, in one of five styles, driven by the real
-// output (AudioLevels: 32 log bands `fine`, `level`, `bass`, `beats`) or, in the settings preview, by DemoAudio.
+// AmbientLight: 音乐氛围光 (#v1, #134). The playing song's light along a track, in one of six styles, driven by the
+// real output at 60 frames a second (AudioLevels: 32 log bands `fine`, each against its own peak, `level`, `bass`,
+// `beats` and the beat's falling `pulse`) or, in the settings preview, by DemoAudio.
 //   track "island": the 岛仔 outline of `islandBox` (dzshape.js: shoulders, walls, round bottom), light going outward,
 //                   its reach the 岛仔 message light's (daozai src/message_light.rs REACH = 15)
 //   track "line":   from `lineFrom` to `lineTo`, light going towards `inward` (a screen edge, the bottom strip);
 //                   `phaseOffset` / `phaseSpan` place this line on the whole ring so four edges flow as one
-// Styles: halo 柔光呼吸 (breathes with loudness and bass), ripple 节拍涟漪 (a ring runs outward on each beat),
+// Styles: ring 圆环频谱 (the default: 64 bars standing out of the track, mirrored, bass in the middle, and a ring
+// bursting outward on each beat, like a music visualiser around an album cover), halo 柔光呼吸 (breathes with
+// loudness, bass and the beat), ripple 节拍涟漪 (a ring runs outward on each beat, as far as the beat is strong),
 // bars 频谱线 (the 32 bands along the track, bass in the middle), ribbon 流光 (palette colours flowing along the
 // track, faster when loud), sparkle 星光粒子 (sparks leave the track on highs and beats).
 // Idle costs nothing: it asks AudioLevels for sound only while `on` and a song plays and its window is shown; with no
@@ -20,7 +23,7 @@ Item {
     property var audio: null            // AudioLevels, or DemoAudio in the settings preview
     property var card: null            // the playing song, or null
     property bool on: true
-    property string style: "halo"      // halo | ripple | bars | ribbon | sparkle
+    property string style: "ring"      // ring | halo | ripple | bars | ribbon | sparkle
     property real intensity: 0.7       // 0..1
     property var colors: ["#ffffff", "#ffffff", "#ffffff"]
     property string track: "island"    // island | line
@@ -33,7 +36,7 @@ Item {
     property real phaseOffset: 0
     property real phaseSpan: 1
     property real reach: track === "island" ? 15 : 56 // daozai src/message_light.rs:24 REACH
-    property int samples: track === "island" ? 72 : 48
+    property int samples: style === "ring" ? 64 : track === "island" ? 72 : 48
 
     readonly property bool wanted: on && !!card && !!audio && (!Window.window || Window.window.visible)
     readonly property bool live: wanted && !!audio.available && !!audio.audible
@@ -41,6 +44,7 @@ Item {
     readonly property real level: live ? audio.level : 0
     readonly property real bass: live ? audio.bass : 0
     readonly property int beats: live ? audio.beats : 0
+    readonly property real pulse: live ? audio.pulse || 0 : 0 // the last beat: jumps on it, then falls off
     readonly property real k: Math.max(0.05, Math.min(1, intensity))
     readonly property real high: {
         const f = fine, n = f.length
@@ -140,8 +144,8 @@ Item {
         anchors.fill: parent
         visible: root.style === "halo" && root.live && root.track === "island"
         preferredRendererType: Shape.CurveRenderer
-        readonly property real breath: Math.min(1, (0.2 + 0.45 * root.level + 0.75 * root.bass) * (0.45 + root.k))
-        readonly property real sc: root.reach / 15
+        readonly property real breath: root.breath
+        readonly property real sc: root.reach / 15 // fixed: a frame only fades the strokes, it never re-tessellates them
         opacity: breath
         ShapePath { strokeWidth: 6 * halo.sc; strokeColor: root.tint(0.0, 0.10); fillColor: "transparent"; joinStyle: ShapePath.RoundJoin
                     PathPolyline { path: halo.visible ? root.offsetPath(10 * halo.sc) : [] } }
@@ -155,61 +159,76 @@ Item {
 
     // ---- ripple 节拍涟漪: each beat sends a ring outward from the track ----
     property int rippleNext: 0
+    property real rippleStrength: 1 // the beat that started the newest ring: a harder hit runs further and brighter
+    readonly property bool rippling: (style === "ripple" || style === "ring") && live
     onBeatsChanged: {
         if (!live)
             return
-        if (style === "ripple") {
+        if (style === "ripple" || style === "ring") {
+            rippleStrength = Math.max(0.35, pulse)
             rippleNext++ // ring (rippleNext - 1) % 4 runs
         } else if (style === "sparkle") {
-            sparks.burst(10)
+            sparks.burst(Math.round(6 + 14 * pulse))
         }
     }
     Repeater {
         id: ripples
-        model: root.style === "ripple" && root.live && root.track === "island" ? 4 : 0
+        model: root.rippling && root.track === "island" ? 4 : 0
         Shape {
             id: ring
             required property int index
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
             property real d: 0
+            property real hit: 1
             visible: run.running
             Connections {
                 target: root
-                function onRippleNextChanged() { if ((root.rippleNext - 1) % 4 === ring.index) run.restart() }
+                function onRippleNextChanged() {
+                    if ((root.rippleNext - 1) % 4 === ring.index) {
+                        ring.hit = root.rippleStrength
+                        run.restart()
+                    }
+                }
             }
             ParallelAnimation {
                 id: run
-                NumberAnimation { target: ring; property: "d"; from: 0; to: root.reach * (1.2 + root.k); duration: 900; easing.type: Easing.OutCubic }
-                NumberAnimation { target: ring; property: "opacity"; from: 0.35 + 0.65 * root.k; to: 0; duration: 900; easing.type: Easing.InQuad }
+                NumberAnimation { target: ring; property: "d"; from: root.style === "ring" ? root.reach * 0.35 : 0
+                                  to: root.reach * (0.8 + root.k) * (0.6 + 0.8 * ring.hit); duration: 700; easing.type: Easing.OutCubic }
+                NumberAnimation { target: ring; property: "opacity"; from: Math.min(1, (0.45 + 0.55 * root.k) * (0.5 + 0.7 * ring.hit)); to: 0; duration: 700; easing.type: Easing.InQuad }
             }
-            ShapePath { strokeWidth: 2; strokeColor: root.tint(ring.index / 4, 0.9); fillColor: "transparent"
+            ShapePath { strokeWidth: 1.2 + 1.6 * ring.hit; strokeColor: root.tint(ring.index / 4, 0.95); fillColor: "transparent"
                         PathPolyline { path: ring.visible ? root.offsetPath(ring.d) : [] } }
         }
     }
-    Shape { // the track itself glows faintly between beats
+    Shape { // the track itself glows between beats and flashes on one
         anchors.fill: parent
-        visible: root.style === "ripple" && root.live && root.track === "island"
+        visible: root.rippling && root.track === "island"
         preferredRendererType: Shape.CurveRenderer
-        opacity: 0.25 + 0.5 * root.bass * root.k
-        ShapePath { strokeWidth: 1.6; strokeColor: root.tint(0, 0.8); fillColor: "transparent"
-                    PathPolyline { path: root.style === "ripple" && root.live ? root.offsetPath(0.8) : [] } }
+        opacity: Math.min(1, 0.2 + (0.3 * root.bass + 0.7 * root.pulse) * (0.4 + root.k))
+        ShapePath { strokeWidth: 1.4 + 1.6 * root.pulse; strokeColor: root.tint(0, 0.85); fillColor: "transparent"
+                    PathPolyline { path: root.rippling && root.track === "island" ? root.offsetPath(0.8) : [] } }
     }
 
-    // ---- bars 频谱线: one bar per point, its band's level, standing out of the track ----
+    // ---- bars 频谱线 / ring 圆环频谱: one bar per point, its band's level, standing out of the track. The ring's bars
+    // are mirrored (bass in the middle, highs at both ends), coloured by band, and kick up with the beat ----
     Repeater {
-        model: root.style === "bars" && root.live ? root.points.length : 0
+        model: (root.style === "bars" || root.style === "ring") && root.live ? root.points.length : 0
         Rectangle {
             required property int index
             readonly property var p: root.points[index] || ({ x: 0, y: 0, nx: 0, ny: 1, u: 0 })
-            width: root.track === "island" ? 2 : 4
-            height: 1.5 + root.bandAt(p.u) * root.reach * (0.6 + root.k)
+            readonly property real side: Math.abs(2 * p.u - 1) // 0 in the middle (bass) .. 1 at the ends (air)
+            readonly property bool ring: root.style === "ring"
+            readonly property real v: root.bandAt(p.u) * (ring ? 0.75 + 0.5 * root.pulse * (1 - side) : 1)
+            width: root.track === "island" ? (ring ? 2.4 : 2) : 4
+            height: (ring ? 2 : 1.5) + Math.min(1.3, v) * root.reach * (0.6 + root.k)
             radius: width / 2
             x: p.x - width / 2
             y: p.y
             transformOrigin: Item.Top
             rotation: Math.atan2(p.ny, p.nx) * 180 / Math.PI - 90
-            color: root.tint(root.phaseOffset + p.u * root.phaseSpan, 0.9)
+            opacity: ring ? 0.55 + 0.45 * Math.min(1, v) : 0.9 // an opacity change keeps the bar's colour (material)
+            color: root.tint(root.phaseOffset + (ring ? side * 0.66 : p.u) * root.phaseSpan, 1)
             antialiasing: true
         }
     }
@@ -222,7 +241,7 @@ Item {
         duration: 6000
         running: root.style === "ribbon" && root.live
     }
-    readonly property real breath: Math.min(1, (0.2 + 0.45 * level + 0.75 * bass) * (0.45 + k))
+    readonly property real breath: Math.min(1, (0.12 + 0.25 * level + 0.45 * bass + 0.8 * pulse) * (0.45 + k))
 
     // ---- a straight track (a screen edge, the bottom strip): one strip along it, local +y pointing inward. The line
     // runs so that its left-hand side is the inside (top edge left to right, bottom edge right to left) ----
@@ -274,11 +293,12 @@ Item {
         Along { visible: root.style === "halo"; width: parent.width; height: 2; alpha: 0.35 + 0.6 * root.breath }
         // ripple 节拍涟漪: a soft band runs inward on each beat
         Repeater {
-            model: root.style === "ripple" && strip.shown ? 4 : 0
+            model: root.rippling && strip.shown ? 4 : 0
             Falloff {
                 id: band
                 required property int index
                 property real d: 0
+                property real hit: 1
                 width: strip.width
                 height: root.reach * 0.6
                 y: d
@@ -287,27 +307,32 @@ Item {
                 alpha: 0.75
                 Connections {
                     target: root
-                    function onRippleNextChanged() { if ((root.rippleNext - 1) % 4 === band.index) bandRun.restart() }
+                    function onRippleNextChanged() {
+                        if ((root.rippleNext - 1) % 4 === band.index) {
+                            band.hit = root.rippleStrength
+                            bandRun.restart()
+                        }
+                    }
                 }
                 ParallelAnimation {
                     id: bandRun
-                    NumberAnimation { target: band; property: "d"; from: 0; to: root.reach * (0.5 + 0.6 * root.k); duration: 900; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: band; property: "opacity"; from: 0.35 + 0.65 * root.k; to: 0; duration: 900; easing.type: Easing.InQuad }
+                    NumberAnimation { target: band; property: "d"; from: 0; to: root.reach * (0.3 + 0.6 * root.k) * (0.6 + 0.8 * band.hit); duration: 700; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: band; property: "opacity"; from: Math.min(1, (0.45 + 0.55 * root.k) * (0.5 + 0.7 * band.hit)); to: 0; duration: 700; easing.type: Easing.InQuad }
                 }
             }
         }
-        Along { visible: root.style === "ripple"; width: parent.width; height: 1.5; alpha: 0.3 + 0.6 * root.bass * root.k }
+        Along { visible: root.rippling; width: parent.width; height: 1.5 + 2 * root.pulse; alpha: Math.min(1, 0.3 + (0.3 * root.bass + 0.6 * root.pulse) * root.k) }
         // ribbon 流光: the palette flowing along the edge, thicker when loud
         Along {
             visible: root.style === "ribbon"
             width: parent.width
-            height: Math.max(2, (0.3 * root.level + 0.7 * root.bass) * root.reach * 0.35 * (0.5 + root.k)) * 2.6
+            height: Math.max(2, (0.2 * root.level + 0.4 * root.bass + 0.7 * root.pulse) * root.reach * 0.35 * (0.5 + root.k)) * 2.6
             alpha: 0.18; shift: root.flow
         }
         Along {
             visible: root.style === "ribbon"
             width: parent.width
-            height: Math.max(1.5, (0.3 * root.level + 0.7 * root.bass) * root.reach * 0.35 * (0.5 + root.k))
+            height: Math.max(1.5, (0.2 * root.level + 0.4 * root.bass + 0.7 * root.pulse) * root.reach * 0.35 * (0.5 + root.k))
             alpha: 0.9; shift: root.flow
         }
     }
@@ -319,7 +344,7 @@ Item {
             required property int index
             readonly property var a: root.points[2 * index]
             readonly property var b: root.points[Math.min(root.points.length - 1, 2 * index + 2)]
-            readonly property real thick: 2 + (0.3 * root.level + 0.7 * root.bass) * root.reach * 0.55 * (0.5 + root.k)
+            readonly property real thick: 2 + (0.2 * root.level + 0.4 * root.bass + 0.7 * root.pulse) * root.reach * 0.55 * (0.5 + root.k)
             readonly property real t: root.phaseOffset + a.u * root.phaseSpan - root.flow
             x: a.x
             y: a.y
@@ -374,7 +399,7 @@ Item {
             running: sparks.visible
             onTriggered: {
                 const dt = Math.min(0.05, frameTime)
-                sparks.carry += dt * (2 + 30 * root.high * root.k)
+                sparks.carry += dt * (2 + 30 * root.high * root.k + 40 * root.pulse * root.k)
                 while (sparks.carry >= 1) { sparks.spawn(); sparks.carry -= 1 }
                 for (let i = 0; i < sparkItems.count; ++i) {
                     const s = sparks.sparkState[i], it = sparkItems.itemAt(i)

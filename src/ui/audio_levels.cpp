@@ -27,6 +27,9 @@ namespace {
 constexpr int kRate = 48000;
 constexpr int kStopDelayMs = 800; // compact bars hand over to the page's bars without a restart
 constexpr int kLogForMs = 3000;   // the first seconds of each run are logged once a second
+// HX_ISLAND_AUDIOLOG=1: one line per analysed frame (time, level, bass, pulse, flux / threshold, beat), to line the
+// light up against the drum (#134)
+const bool kFrameLog = qEnvironmentVariableIntValue("HX_ISLAND_AUDIOLOG") > 0;
 } // namespace
 
 #ifdef HAS_PIPEWIRE
@@ -72,6 +75,10 @@ struct AudioLevels::Stream {
                 last = f;
                 have = true;
                 beat = beat || f.beat;
+                if (kFrameLog)
+                    qInfo("[audiolog] %lld level %.2f bass %.2f pulse %.2f flux %.2f thr %.2f%s",
+                          static_cast<long long>(QDateTime::currentMSecsSinceEpoch() % 100000), f.level, f.bass,
+                          f.pulse, f.flux, f.threshold, f.beat ? " BEAT" : "");
             });
             if (have || !s->announced) {
                 s->announced = true;
@@ -80,11 +87,12 @@ struct AudioLevels::Stream {
                 const qreal level = last.level, bass = last.bass;
                 const std::array<float, 3> light = last.light;
                 const QList<qreal> fine = have ? QList<qreal>(last.fine.begin(), last.fine.end()) : QList<qreal>();
+                const qreal pulse = last.pulse;
                 QMetaObject::invokeMethod(
                     s->owner,
-                    [o = s->owner, bands, level, bass, light, audible, fine, beat] {
+                    [o = s->owner, bands, level, bass, light, audible, fine, pulse, beat] {
+                        o->deliverFine(fine, pulse, beat);
                         o->deliver(bands, level, bass, light, audible);
-                        o->deliverFine(fine, beat);
                     },
                     Qt::QueuedConnection);
             }
@@ -172,7 +180,7 @@ struct AudioLevels::Stream {
                                                  PW_KEY_STREAM_CAPTURE_SINK, "true", PW_KEY_NODE_PASSIVE, "true",
                                                  PW_KEY_NODE_NAME, "hx-island-levels", PW_KEY_NODE_DESCRIPTION,
                                                  "HX-Island song bars", PW_KEY_APP_NAME, "HX-Island",
-                                                 PW_KEY_NODE_LATENCY, "1024/48000", nullptr);
+                                                 PW_KEY_NODE_LATENCY, "512/48000", nullptr);
         if (!target.isEmpty())
             pw_properties_set(props, PW_KEY_TARGET_OBJECT, target.toUtf8().constData());
         stream = pw_stream_new(core, "hx-island-levels", props);
@@ -273,11 +281,12 @@ AudioLevels::AudioLevels(QObject *parent)
 
 AudioLevels::~AudioLevels() = default;
 
-void AudioLevels::deliverFine(const QList<qreal> &fine, bool hit) {
+void AudioLevels::deliverFine(const QList<qreal> &fine, qreal pulse, bool hit) {
     if (!m_stream)
         return;
     if (!fine.isEmpty())
         m_fine = fine;
+    m_pulse = pulse;
     if (hit) {
         ++m_beats;
         emit beat();
@@ -363,6 +372,7 @@ void AudioLevels::stop() {
     m_stream.reset();
     emit capturingChanged();
     m_fine = QList<qreal>(kFineBands, 0.0);
+    m_pulse = 0;
     const double secs = (QDateTime::currentMSecsSinceEpoch() - m_startedAt) / 1000.0;
     // no buffers: the stream never got linked to an output; buffers but no frames: the output was silent
     qInfo("[levels] stop after %.1f s, %d buffers, %d frames drawn", secs, buffers, m_frames);
@@ -388,6 +398,7 @@ void AudioLevels::showStill(qreal level, qreal bass, const std::array<float, 3> 
     m_still = true;
     m_available = m_audible = true;
     m_bands = {0.55, 0.8, 0.6, 0.4, 0.25};
+    m_pulse = 0.8;
     for (int i = 0; i < kFineBands; ++i)
         m_fine[i] = 0.25 + 0.5 * std::abs(std::sin(0.45 * i)) * (1.0 - double(i) / (2 * kFineBands));
     setFrame(level, bass, light);

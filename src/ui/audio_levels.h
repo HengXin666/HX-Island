@@ -1,7 +1,7 @@
 // AudioLevels: the real level of what is playing, for the song bars. A passive PipeWire capture stream (it never keeps
 // a suspended output awake) on the monitor of the output the song's player plays to, found in PipeWire's graph from the
 // player's pid (audio_route.h) and followed when the player moves; the default output while that is unknown. A Spectrum
-// of it gives 30 smoothed frames a second while sound comes out: band levels for the bars, loudness and bass, and the
+// of it gives 60 frames a second while sound comes out: band levels for the bars, loudness and bass, and the
 // ambient light's halos (ambient.h, from the per-band light envelopes) as glow = [opacity, dx, dy, grow] x kGlowLayers. The stream exists only while some bars on screen ask for
 // it (request) and a song plays; with nothing asking it is torn down after a short delay, so a paused or hidden player
 // costs no thread, no wakeup, no redraw. Built without libpipewire, or with no PipeWire daemon, `available` stays
@@ -35,6 +35,7 @@ class AudioLevels : public QObject {
     // whether a capture stream exists at all (none while nothing asks: paused, hidden, effect off)
     Q_PROPERTY(QList<qreal> fine READ fine NOTIFY frameChanged)
     Q_PROPERTY(int beats READ beats NOTIFY beat)
+    Q_PROPERTY(qreal pulse READ pulse NOTIFY frameChanged) // 0..1: the last beat's strength, falling off (Spectrum::kPulseMs)
     Q_PROPERTY(bool capturing READ capturing NOTIFY capturingChanged)
 public:
     explicit AudioLevels(QObject *parent = nullptr);
@@ -48,6 +49,7 @@ public:
     QList<qreal> glow() const { return m_glow; }
     QList<qreal> fine() const { return m_fine; }
     int beats() const { return m_beats; }
+    qreal pulse() const { return m_pulse; }
     bool capturing() const { return m_stream != nullptr; }
     int viewers() const { return int(m_viewers.size()); }
 
@@ -77,7 +79,7 @@ private:
     void deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light, bool audible);
     void setFrame(qreal level, qreal bass, const std::array<float, 3> &light);
     void failed();
-    void deliverFine(const QList<qreal> &fine, bool hit);
+    void deliverFine(const QList<qreal> &fine, qreal pulse, bool hit);
 
     QHash<QObject *, QString> m_viewers; // viewer -> its song's card id
     PlayerHint m_player;
@@ -91,6 +93,7 @@ private:
     QList<qreal> m_glow;
     QList<qreal> m_fine;
     int m_beats = 0;
+    qreal m_pulse = 0;
     bool m_still = false;
     qint64 m_startedAt = 0;
     int m_frames = 0;

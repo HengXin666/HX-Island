@@ -349,7 +349,8 @@ Item {
         return c && Island.template(c) === "media" && !Island.video(c) && c.active ? c : null
     }
     // 音乐 > 氛围光 (music.ambient.*, live from the settings window): "glow" is the three-colour halo below; the
-    // other styles are AmbientLight around the outline, or AmbientEdges on the screen's edges / bottom
+    // default "ring" (圆环频谱) and the other styles are AmbientLight around the outline, or AmbientEdges on the
+    // screen's edges / bottom
     property QtObject prefs: null
     function pref(key, fallback) {
         if (!prefs)
@@ -360,7 +361,7 @@ Item {
     }
     readonly property bool ambientOn: pref("music.ambient.enabled", true)
     readonly property string ambientPlace: pref("music.ambient.placement", "island")
-    readonly property string ambientStyle: pref("music.ambient.style", "glow")
+    readonly property string ambientStyle: pref("music.ambient.style", "ring")
     readonly property real ambientIntensity: pref("music.ambient.intensity", 0.7)
     readonly property string ambientScreen: Screen.name // the edge strips go on this island's screen
     readonly property size ambientScreenSize: Qt.size(Screen.width, Screen.height)
