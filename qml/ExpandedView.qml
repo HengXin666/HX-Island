@@ -642,7 +642,7 @@ Item {
             Component { id: stat; StatPage { card: host.pageCard || ({}); hub: root.hub } }
             Component { id: agenda; AgendaPage { card: host.drawCard || ({}); hub: root.hub } }
             Component { id: focusRun; FocusPage { card: host.drawCard || ({}); hub: root.hub } }
-            Component { id: weather; WeatherPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: weather; WeatherPage { card: host.pageCard || ({}) } }
             Component { id: notify; NotifyPage { card: host.pageCard || ({}); hub: root.hub } }
             Component { id: otp; OtpPage { card: host.pageCard || ({}); hub: root.hub } }
             Component {
