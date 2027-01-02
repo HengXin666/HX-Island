@@ -28,12 +28,12 @@ std::vector<int> logBandEdges(int rate, int fftSize, int bands, float loHz, floa
 float AutoGain::push(float db, float lowest, float dt) {
     // silence (a gap between hits) leaves the average alone; a band coming in from silence starts at its own level
     if (db <= kSilentDb) {
-        peak = std::max(peak, lowest);
+        average = std::max(average, lowest);
         return 0.f;
     }
-    peak = peak <= kSilentDb ? db : peak + (db - peak) * (1.f - std::exp(-dt / kAverageS));
-    peak = std::max(peak, lowest);
-    const float u = std::clamp((db - (peak + kHeadroomDb - kRangeDb)) / kRangeDb, 0.f, 1.f);
+    average = average <= kSilentDb ? db : average + (db - average) * (1.f - std::exp(-dt / kAverageS));
+    average = std::max(average, lowest);
+    const float u = std::clamp((db - (average + kHeadroomDb - kRangeDb)) / kRangeDb, 0.f, 1.f);
     return u * u; // the top of the range, where the hits are, gets most of the height
 }
 

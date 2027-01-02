@@ -26,7 +26,7 @@ struct AutoGain {
     static constexpr float kHeadroomDb = 8.f;  // of which this much over the average
     static constexpr float kAverageS = 1.5f;   // the average's time constant
     static constexpr float kSilentDb = -70.f;
-    float peak = -120.f; // the running average, in dB
+    float average = -120.f; // in dB
     // db: this frame's band level; lowest: the average never sits below this (the loudest band's average minus a
     // margin, so a band with only noise stays dark); dt in seconds
     float push(float db, float lowest, float dt);

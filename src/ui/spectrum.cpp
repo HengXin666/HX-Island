@@ -16,7 +16,7 @@ constexpr float kTopDb = -6.f;    // full bar
 constexpr float kLevelFloorDb = -50.f; // loudness of the whole window: quiet passage .. mastered pop chorus
 constexpr float kLevelTopDb = -10.f;
 constexpr float kQuietDb = -50.f;   // a band under this is not sound (room noise, dither)
-constexpr float kBandSpreadDb = 30.f; // a fine band's peak never sits further than this under the loudest band's
+constexpr float kBandSpreadDb = 30.f; // a fine band's average never sits further than this under the loudest one's
 constexpr float kLightSpreadDb = 15.f; // nor a halo's (wide bands: a click's splatter must not light them)
 constexpr float kBinFloorDb = -60.f;  // the flux ignores a bin this far under the frame's loudest
 constexpr float kRestWeight = 0.3f;   // the bins over the kick's count this much in the flux (hats, snares)
@@ -114,19 +114,19 @@ void Spectrum::analyse() {
     const float rmsDb = 10.f * std::log10(sumSquares / float(kSize) + 1e-12f) + 3.f;
     m_frame.level = m_levelBar.push(toUnit(rmsDb, kLevelFloorDb, kLevelTopDb), dt);
 
-    // the ambient light: each band against its own peak, held near the loudest band's
+    // the ambient light: each band against its own average, held near the loudest band's
     std::array<float, kFineBands> fineDb{};
     std::array<float, kLights> lightDb{};
-    float loudestPeak = -120.f, loudestLight = -120.f;
+    float loudestFine = -120.f, loudestLight = -120.f;
     for (int g = 0; g < kLights; ++g) {
         lightDb[g] = bandDb(bin(kLightHz[g], m_rate), bin(kLightHz[g + 1], m_rate));
-        loudestLight = std::max(loudestLight, m_lightGain[g].peak);
+        loudestLight = std::max(loudestLight, m_lightGain[g].average);
     }
     for (int b = 0; b < kFineBands; ++b) {
         fineDb[b] = bandDb(m_fineEdges[b], m_fineEdges[b + 1]);
-        loudestPeak = std::max(loudestPeak, m_fineGain[b].peak);
+        loudestFine = std::max(loudestFine, m_fineGain[b].average);
     }
-    const float lowest = loudestPeak - kBandSpreadDb;
+    const float lowest = loudestFine - kBandSpreadDb;
     for (int b = 0; b < kFineBands; ++b) {
         m_frame.fine[b] = m_fineBars[b].push(m_fineGain[b].push(fineDb[b], lowest, dt), dt);
         lit = lit || m_frame.fine[b] > kShown;
