@@ -55,10 +55,11 @@ Item {
         return null
     }
     // HX 应用 (slot 12, 岛仔's 工作台): the owner's running HX apps with all their cards, whichever page each card feeds
-    readonly property var hxRows: shownSlot === 12 ? Island.hxAppRows(Object.keys(cardById).map(k => cardById[k])) : []
-    readonly property var otpCard: shownSlot === 5 ? sideCard("otp") : null
-    readonly property var clipCard: shownSlot === 3 ? sideCard("clip") : null
-    readonly property var shelfCard: shownSlot === 3 ? sideCard("shelf") : null
+    // read while their page exists (kept pages, below): a hidden page keeps the values it had when it was left
+    readonly property var hxRows: keptSlots[12] ? Island.hxAppRows(Object.keys(cardById).map(k => cardById[k])) : []
+    readonly property var otpCard: keptSlots[5] ? sideCard("otp") : null
+    readonly property var clipCard: keptSlots[3] ? sideCard("clip") : null
+    readonly property var shelfCard: keptSlots[3] ? sideCard("shelf") : null
     // config.json general.hover_switch, live through the hub (the fixture hub has none: off)
     readonly property bool hoverSwitch: !!hub && hub.hoverSwitch === true
     // a page whose card left while open keeps its last card (a stand-in) and its page item: the Loader below must not
@@ -68,9 +69,18 @@ Item {
     onLiveCardChanged: if (liveCard) heldCard = liveCard
     readonly property var card: focusCard ? focusCard : liveCard || (heldCard && heldCard.id === shownId ? heldCard : null)
     readonly property string liveKind: shownId === "" ? "" : shownId === "tray" ? "tray" : Island.template(card)
+    // the held kind is the shown page's own (its card left while open): a card-less page (dz:music after the tray)
+    // must not take the kind of the page before it, or its key became "tray" and the tray page showed in its place
     property string heldKind: ""
-    onLiveKindChanged: if (liveKind !== "") heldKind = liveKind
-    readonly property string kind: shownId === "" ? "" : liveKind || heldKind
+    property string heldKindId: ""
+    function holdKind() {
+        if (liveKind !== "") {
+            heldKind = liveKind
+            heldKindId = shownId
+        }
+    }
+    onLiveKindChanged: holdKind()
+    readonly property string kind: shownId === "" ? "" : liveKind || (heldKindId === shownId ? heldKind : "")
     readonly property bool multi: !focusCard && ring.length > 1
     signal pageRequested(string id)
     signal pinRequested(string id) // toggles: the pinned page unpins
@@ -90,7 +100,7 @@ Item {
     // a page sizes itself by implicitHeight, or (the 岛仔 page contract, ROUTE.md) by pageHeight / a fixed height: an
     // Item with only height: set has implicitHeight 0, and a 0-tall body hid the page (and its Shapes leaked out)
     readonly property real bodyH: {
-        const it = content.item
+        const it = root.pageItem
         if (!it)
             return 0
         const h = it.implicitHeight > 0 ? it.implicitHeight : it.pageHeight > 0 ? it.pageHeight : it.height
@@ -105,6 +115,8 @@ Item {
     // back bottom-up, so polish both ways until the height stops moving
     function settle() {
         const walk = (item, topDown) => {
+            if (item.objectName === "pageKept")
+                return // a hidden kept page: nothing of it lays out the frame
             if (topDown)
                 item.ensurePolished()
             for (let i = 0; i < item.children.length; ++i)
@@ -140,6 +152,7 @@ Item {
     property real turnE: A.PAGE_TURN_DURATION // page_e(): seconds since the turn
     readonly property bool turning: turnE < A.PAGE_TURN_DURATION
     onShownIdChanged: {
+        activate()
         turnTo = index === lastIndex ? 0 : turnDir !== 0 ? (turnDir > 0 ? A.PAGE_SLIDE : -A.PAGE_SLIDE)
                                               : index > lastIndex ? A.PAGE_SLIDE : -A.PAGE_SLIDE
         turnDir = 0
@@ -168,7 +181,7 @@ Item {
     }
 
     // ---- 岛仔 frame: top bar, ‹ › arrows, dots, wheel (BASELINE §1.4/1.5; daozai src/app.rs:5708-6330) ----
-    readonly property var pageItem: content.item
+    readonly property var pageItem: activeHost ? activeHost.item : null
     readonly property string pageTitle: pageItem && pageItem.pageTitle !== undefined ? pageItem.pageTitle : ""
     readonly property string pageTitleAccent: pageItem && pageItem.pageTitleAccent !== undefined ? pageItem.pageTitleAccent : ""
     readonly property color pageTitleAccentColor: pageItem && pageItem.pageTitleAccentColor !== undefined ? pageItem.pageTitleAccentColor : Dz.kCYAN
@@ -443,25 +456,7 @@ Item {
         interactive: root.overflowing
         flickableDirection: Flickable.VerticalFlick
         boundsBehavior: Flickable.StopAtBounds
-        Loader {
-            id: content
-            objectName: "pageContent"
-            width: body.width
-            transform: Translate { id: shift; x: root.turning ? A.pageSlideOffset(root.turnTo, root.turnE) : 0 }
-            opacity: root.turnBodyOpacity
-            // 岛仔 pages by slot (also card-less: the page's own empty state); the pages other lanes add are loaded by file
-            readonly property int slot: root.shownSlot
-            readonly property string named: !root.focusCard && [2, 4, 5, 9, 11, 12].indexOf(slot) >= 0 ? Island.daozaiPages[slot].file : ""
-            sourceComponent: named !== "" ? namedPage : root.kind === "tray" ? trayPage
-                           : slot === 0 ? media : slot === 1 ? focusRun : slot === 3 ? shelf : slot === 6 ? quota
-                           : slot === 7 ? agenda : slot === 8 ? weather : slot === 10 ? stat
-                           : root.kind === "media" ? media
-                           : root.kind === "proxy" ? proxy : root.kind === "approval" ? approval
-                           : root.kind === "reminder" ? reminder : root.kind === "voice" ? voice
-                           : root.kind === "notify" ? notify : root.kind === "otp" ? otp
-                           : root.kind === "clip" ? clip
-                           : root.kind !== "" ? stat : null
-        }
+        // the page hosts (pageDelegate below) live in here, made by keep(): one per page visited or made ahead
     }
     // the outgoing page (daozai src/app.rs:6045-6062): it stays where it was and fades out on smoothstep 0..0.20 s while
     // the new page slides and fades in. The copy follows the page while nothing turns and freezes the moment a turn
@@ -496,74 +491,210 @@ Item {
         onActiveChanged: if (!active && Math.abs(translation.x) > 60) root.step(translation.x < 0 ? 1 : -1)
     }
 
-    Component { id: media; MediaPage { card: root.card || ({}); hub: root.hub } }
-    Component { id: proxy; ProxyPage { card: root.card || ({}); hub: root.hub } }
-    Component { id: voice; VoicePage { card: root.card || ({}); hub: root.hub } }
-    Component { id: stat; StatPage { card: root.card || ({}); hub: root.hub } }
-    Component { id: agenda; AgendaPage { card: root.card || ({}); hub: root.hub } }
-    Component { id: focusRun; FocusPage { card: root.card || ({}); hub: root.hub } }
-    Component { id: weather; WeatherPage { card: root.card || ({}) } }
-    Component { id: notify; NotifyPage { card: root.card || ({}); hub: root.hub } }
-    Component { id: otp; OtpPage { card: root.card || ({}); hub: root.hub } }
-    Component {
-        id: shelf
-        ShelfPage {
-            card: root.shelfCard || ({})
-            clipCard: root.clipCard || ({})
-            tab: root.kind === "clip" ? 1 : 0
-            hub: root.hub
-            keepOpen: root.keepOpen
-            onKeepOpenToggled: root.keepOpen = !root.keepOpen
-            onDraggingChanged: root.dragging = dragging
-            Component.onDestruction: root.dragging = false
-        }
+    // ---- kept pages (#54): a page is made once, on its first visit or ahead of it (the ring's neighbours, incubated
+    // a few frames at a time once a turn settles), and stays while the island is open. A turn only changes which host
+    // is active: the active one slides and fades in, the rest are visible: false, so their timers (running: visible)
+    // and animations stop and nothing of them draws. A hidden page keeps the card it had when it was left, so the
+    // hub's ticks do not re-lay it out; it takes the live card again when it is shown. Focus pages are not kept
+    property string activeKey: ""
+    property Item activeHost: null
+    property var keptSlots: ({}) // slot -> true for the slot pages that exist (the side cards above read only then)
+    // a page's host key: its 岛仔 slot, else its card template; "" shows nothing
+    function pageKey(slot, kind, focus) {
+        if (focus)
+            return kind !== "" ? "focus:" + kind : ""
+        if (slot === 98)
+            return "tray"
+        if ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].indexOf(slot) >= 0)
+            return "s:" + slot
+        return kind !== "" ? "k:" + kind : ""
     }
-    Component {
-        id: clip
-        ClipPage { card: root.card || ({}); hub: root.hub; keepOpen: root.keepOpen; onKeepOpenToggled: root.keepOpen = !root.keepOpen }
-    }
-    Component { id: quota; QuotaPage { card: root.card || ({}) } }
-    Component {
-        id: approval
-        ApprovalPage {
-            card: root.card || ({})
-            busy: root.focusBusy
-            onAct: id => root.act(root.card, id)
-            onAnswer: text => root.answer(root.card, text)
-        }
-    }
-    Component {
-        id: reminder
-        ReminderPage { card: root.card || ({}); busy: root.focusBusy; onAct: id => root.act(root.card, id) }
-    }
-    Component {
-        id: trayPage
-        TrayPage {
-            tray: root.tray
-            onMenuRequested: (key, x, y) => root.menuRequested(key, x, y)
-            onSettingsRequested: if (root.hub) root.hub.activate("tray", "settings:general")
-        }
-    }
-    Component {
-        id: namedPage
-        Loader { // a missing file only logs a warning; the frame stays up
-            property var card: root.card
-            source: Qt.resolvedUrl(content.named)
-            onLoaded: {
-                if (!item) return
-                // "in", not !== undefined: a page's own `property var card` starts undefined, so the old test never bound it
-                if ("card" in item) item.card = Qt.binding(() => content.slot === 5 && root.otpCard === root.card ? null : root.card)
-                if ("otpCard" in item) item.otpCard = Qt.binding(() => root.otpCard)
-                if ("hub" in item) item.hub = root.hub
-                if ("cards" in item) item.cards = Qt.binding(() => root.hxRows) // HX 应用: every running HX app
+    // key -> host, made synchronously with createObject (a Repeater made its delegates later when nested in the
+    // island's own incubation, so the page shown was missing)
+    property var hosts: ({})
+    function keep(key, slot, kind, pid) {
+        let h = hosts[key]
+        if (!h) {
+            if (slot >= 0 && slot < 98 && !keptSlots[slot]) {
+                const k = Object.assign({}, keptSlots)
+                k[slot] = true
+                keptSlots = k
             }
-            onStatusChanged: if (status === Loader.Error) console.warn("[page] missing", content.named)
-            property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
-            property string pageTitleAccent: item && item.pageTitleAccent !== undefined ? item.pageTitleAccent : ""
-            property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.kCYAN
-            property bool drawsUnderHeader: !!(item && item.drawsUnderHeader)
-            property var headerActions: item && item.headerActions !== undefined ? item.headerActions : null
-            property var headerTitle: item && item.headerTitle !== undefined ? item.headerTitle : null
+            h = pageDelegate.createObject(body.contentItem, { key: key, slot: slot, kind: kind, pid: pid })
+            if (!h)
+                return null
+            h.freeze()
+            hosts[key] = h
+        }
+        return h
+    }
+    // show the page of shownId: the host it had, else a new one; the host left keeps its card (a focus page goes)
+    // worked out from shownId here, not read from shownSlot / kind: onShownIdChanged runs before those bindings have
+    // caught up, so they still named the page before (dz:music after the tray got the key "tray" and showed the tray)
+    function activate() {
+        const sid = shownId
+        const slot = focusCard ? 99 : slotFor(sid)
+        const c = focusCard ? focusCard : cardById[sid] || (heldCard && heldCard.id === sid ? heldCard : null)
+        const kind = sid === "" ? "" : sid === "tray" ? "tray" : Island.template(c) || (heldKindId === sid ? heldKind : "")
+        const key = pageKey(slot, kind, !!focusCard)
+        if (key === activeKey) {
+            if (activeHost)
+                activeHost.pid = shownId // the page's card came (dz:music -> the player) or changed
+            return
+        }
+        const old = activeHost
+        if (old) {
+            old.freeze()
+            if (old.key.indexOf("focus:") === 0) {
+                delete hosts[old.key]
+                old.destroy()
+            }
+        }
+        const h = key === "" ? null : keep(key, slot, kind, sid)
+        if (h) {
+            h.pid = shownId
+            h.shownKind = kind
+        }
+        activeHost = h
+        activeKey = key
+    }
+    onFocusCardChanged: activate()
+    onKindChanged: {
+        activate()
+        if (activeHost)
+            activeHost.shownKind = kind
+    }
+    // the pages one turn away, made ahead (asynchronously, while hidden) so the next wheel turn only shows them
+    function prewarm() {
+        if (focusCard || !multi)
+            return
+        for (const d of [1, -1]) {
+            const id = ring[Island.ringStep(ring.length, index, d)]
+            const s = slotFor(id)
+            const k = id === "tray" ? "tray" : Island.template(cardById[id] || null)
+            const key = pageKey(s, k, false)
+            if (key !== "" && !hosts[key])
+                keep(key, s, k, id)
+        }
+    }
+    onTurningChanged: if (!turning) prewarmTimer.restart()
+    Timer { id: prewarmTimer; interval: 120; onTriggered: root.prewarm() } // after the turn / the open morph
+    Component.onCompleted: { activate(); prewarmTimer.interval = 450; prewarmTimer.restart() }
+    Component {
+        id: pageDelegate
+        Loader {
+            id: host
+            required property string key
+            required property int slot
+            required property string kind
+            readonly property bool isActive: key === root.activeKey
+            required property string pid    // the ring id it shows (or last showed)
+            property string shownKind: kind // the template shown (置物架 | 剪贴板 tab)
+            property var held: null
+            property var heldOtp: null
+            property var heldClip: null
+            property var heldShelf: null
+            property var heldHx: []
+            readonly property var pageCard: isActive ? root.card : held
+            readonly property var otpCard: isActive ? root.otpCard : heldOtp
+            readonly property var clipCard: isActive ? root.clipCard : heldClip
+            readonly property var shelfCard: isActive ? root.shelfCard : heldShelf
+            readonly property var hxRows: isActive ? root.hxRows : heldHx
+            function freeze() {
+                held = key.indexOf("focus:") === 0 ? root.focusCard : root.cardById[pid] || null
+                heldOtp = root.otpCard
+                heldClip = root.clipCard
+                heldShelf = root.shelfCard
+                heldHx = root.hxRows
+            }
+            objectName: isActive ? "pageContent" : "pageKept"
+            width: body.width
+            visible: isActive
+            asynchronous: !isActive // made ahead a few frames at a time; shown before it is done: finished at once
+            transform: Translate { x: host.isActive && root.turning ? A.pageSlideOffset(root.turnTo, root.turnE) : 0 }
+            opacity: isActive ? root.turnBodyOpacity : 1
+            // 岛仔 pages by slot (also card-less: the page's own empty state); the pages other lanes add are loaded by file
+            readonly property string named: key.indexOf("s:") === 0 && [2, 4, 5, 9, 11, 12].indexOf(slot) >= 0 ? Island.daozaiPages[slot].file : ""
+            sourceComponent: named !== "" ? namedPage : slot === 98 ? trayPage
+                           : slot === 0 ? media : slot === 1 ? focusRun : slot === 3 ? shelf : slot === 6 ? quota
+                           : slot === 7 ? agenda : slot === 8 ? weather : slot === 10 ? stat
+                           : kind === "media" ? media
+                           : kind === "proxy" ? proxy : kind === "approval" ? approval
+                           : kind === "reminder" ? reminder : kind === "voice" ? voice
+                           : kind === "notify" ? notify : kind === "otp" ? otp
+                           : kind === "clip" ? clip
+                           : kind !== "" ? stat : null
+
+            Component { id: media; MediaPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: proxy; ProxyPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: voice; VoicePage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: stat; StatPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: agenda; AgendaPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: focusRun; FocusPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: weather; WeatherPage { card: host.pageCard || ({}) } }
+            Component { id: notify; NotifyPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component { id: otp; OtpPage { card: host.pageCard || ({}); hub: root.hub } }
+            Component {
+                id: shelf
+                ShelfPage {
+                    card: host.shelfCard || ({})
+                    clipCard: host.clipCard || ({})
+                    tab: host.shownKind === "clip" ? 1 : 0
+                    hub: root.hub
+                    keepOpen: root.keepOpen
+                    onKeepOpenToggled: root.keepOpen = !root.keepOpen
+                    onDraggingChanged: root.dragging = dragging
+                    Component.onDestruction: root.dragging = false
+                }
+            }
+            Component {
+                id: clip
+                ClipPage { card: host.pageCard || ({}); hub: root.hub; keepOpen: root.keepOpen; onKeepOpenToggled: root.keepOpen = !root.keepOpen }
+            }
+            Component { id: quota; QuotaPage { card: host.pageCard || ({}) } }
+            Component {
+                id: approval
+                ApprovalPage {
+                    card: host.pageCard || ({})
+                    busy: root.focusBusy
+                    onAct: id => root.act(host.pageCard, id)
+                    onAnswer: text => root.answer(host.pageCard, text)
+                }
+            }
+            Component {
+                id: reminder
+                ReminderPage { card: host.pageCard || ({}); busy: root.focusBusy; onAct: id => root.act(host.pageCard, id) }
+            }
+            Component {
+                id: trayPage
+                TrayPage {
+                    tray: root.tray
+                    onMenuRequested: (key, x, y) => root.menuRequested(key, x, y)
+                    onSettingsRequested: if (root.hub) root.hub.activate("tray", "settings:general")
+                }
+            }
+            Component {
+                id: namedPage
+                Loader { // a missing file only logs a warning; the frame stays up
+                    property var card: host.pageCard
+                    source: Qt.resolvedUrl(host.named)
+                    onLoaded: {
+                        if (!item) return
+                        // "in", not !== undefined: a page's own `property var card` starts undefined, so the old test never bound it
+                        if ("card" in item) item.card = Qt.binding(() => host.slot === 5 && host.otpCard === host.pageCard ? null : host.pageCard)
+                        if ("otpCard" in item) item.otpCard = Qt.binding(() => host.otpCard)
+                        if ("hub" in item) item.hub = root.hub
+                        if ("cards" in item) item.cards = Qt.binding(() => host.hxRows) // HX 应用: every running HX app
+                    }
+                    onStatusChanged: if (status === Loader.Error) console.warn("[page] missing", host.named)
+                    property string pageTitle: item && item.pageTitle !== undefined ? item.pageTitle : ""
+                    property string pageTitleAccent: item && item.pageTitleAccent !== undefined ? item.pageTitleAccent : ""
+                    property color pageTitleAccentColor: item && item.pageTitleAccentColor !== undefined ? item.pageTitleAccentColor : Dz.kCYAN
+                    property bool drawsUnderHeader: !!(item && item.drawsUnderHeader)
+                    property var headerActions: item && item.headerActions !== undefined ? item.headerActions : null
+                    property var headerTitle: item && item.headerTitle !== undefined ? item.headerTitle : null
+                }
+            }
         }
     }
 }
