@@ -41,6 +41,16 @@ ScreenManager::ScreenManager(QQmlEngine *engine, QVariantMap props, ReminderCont
         hideFullscreen_ = hide;
         syncShown();
     });
+    // 位置 › 显示屏 (position.display): "primary" pins the island to the primary screen; else it follows the focus
+    hub::onProperty(hub_, "position", this, [this](const QVariant &position) {
+        const bool pin = position.toMap().value(QStringLiteral("display")).toString() == QLatin1String("primary");
+        if (pin == pinPrimary_)
+            return;
+        pinPrimary_ = pin;
+        qInfo("[screens] display: %s", pin ? "primary" : "follow focus");
+        if (!slots_.isEmpty()) // before start() the first addScreen picks with it
+            syncActive();
+    });
     hub::onProperty(hub_, "fullscreenOutputs", this, [this](const QVariant &names) {
         fullscreen_ = names.toStringList();
         syncShown();
@@ -127,7 +137,8 @@ void ScreenManager::syncActive() {
     for (QScreen *s : screens)
         names << s->name();
     QScreen *primary = QGuiApplication::primaryScreen();
-    const QString active = pickActiveOutput({names, reported_, hovered_, primary ? primary->name() : QString()});
+    const QString active = pickActiveOutput({names, pinPrimary_ ? QString() : reported_, pinPrimary_ ? QString() : hovered_,
+                                             primary ? primary->name() : QString()});
     if (active != active_) {
         active_ = active;
         const char *why = names.contains(reported_) && reported_ == active ? "kwin"

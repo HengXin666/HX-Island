@@ -59,7 +59,12 @@ QJsonObject defaultSections() {
                                        {QStringLiteral("water_goal"), 8},
                                        {QStringLiteral("water_interval_min"), 40},
                                        {QStringLiteral("water_from"), QStringLiteral("09:00")},
-                                       {QStringLiteral("water_to"), QStringLiteral("22:00")}})},
+                                       {QStringLiteral("water_to"), QStringLiteral("22:00")},
+                                       {QStringLiteral("sit_enabled"), false},
+                                       {QStringLiteral("sit_min"), 60},
+                                       {QStringLiteral("nap_quiet"), true},
+                                       {QStringLiteral("nap_from"), 12 * 60},
+                                       {QStringLiteral("nap_to"), 13 * 60 + 30}})},
         // where: lat / lon (written with city by the settings window's search) > city geocoded by Open-Meteo
         // (中文可) > the IP's place only when ip_locate is true (off: behind a proxy it is the exit's city). None of
         // them: no request at all, the card says 未设置城市. units: celsius | fahrenheit. pill: icon + temperature
@@ -77,6 +82,7 @@ QJsonObject defaultSections() {
         // it to the server; takeover: own org.freedesktop.Notifications when it is free (Plasma's popups off);
         // dnd: banners only for critical ones (history keeps all)
         {QStringLiteral("notify"), on({{QStringLiteral("show_body"), false},
+                                       {QStringLiteral("otp"), true},
                                        {QStringLiteral("otp_hide_s"), 60},
                                        {QStringLiteral("banner"), QStringLiteral("auto")},
                                        {QStringLiteral("banner_s"), 4.5},
@@ -143,7 +149,7 @@ QString Config::islandShape() const {
 
 bool operator==(const Config &a, const Config &b) {
     return a.order == b.order && a.compact == b.compact && a.providers == b.providers && a.pages == b.pages &&
-           a.general == b.general && a.appearance == b.appearance;
+           a.general == b.general && a.appearance == b.appearance && a.position == b.position;
 }
 
 QString Config::defaultPath() {
@@ -190,6 +196,7 @@ Config Config::fromJson(const QByteArray &json) {
     c.pages = root.value(QLatin1String("pages")).toObject();
     c.general = root.value(QLatin1String("general")).toObject();
     c.appearance = root.value(QLatin1String("appearance")).toObject();
+    c.position = root.value(QLatin1String("position")).toObject();
     const auto given = root.value(QLatin1String("providers")).toObject();
     for (auto it = given.begin(); it != given.end(); ++it) {
         QJsonObject merged = c.providers.value(it.key()).toObject();

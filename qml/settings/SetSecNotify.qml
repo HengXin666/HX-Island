@@ -57,9 +57,23 @@ SetSection {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
                 SetText { px: 13; text: "QQ 与其他应用" }
-                SetText { px: 11.5; color: SetPal.rowDesc; text: sec.s.val("providers.notify.enabled", true) ? "已接入系统通知" : "尚未连接" }
+                // the provider as it is (SettingsController.notifyState), not the config key
+                SetText {
+                    px: 11.5; color: SetPal.rowDesc
+                    readonly property string st: sec.s.controller.notifyState
+                    text: st === "serving" ? "已接管：岛是系统通知服务"
+                        : st === "mirror" ? "镜像中：读取 Plasma 的通知"
+                        : st === "none" ? "未连接：没能读到系统通知"
+                        : st === "off" || !sec.s.val("providers.notify.enabled", true) ? "已关闭"
+                        : "状态未知"
+                }
             }
-            SetButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "连接…"; onClicked: sec.s.put("providers.notify.enabled", true) }
+            SetButton {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                readonly property bool on: sec.s.val("providers.notify.enabled", true)
+                text: on ? "断开" : "连接"
+                onClicked: sec.s.put("providers.notify.enabled", !on)
+            }
         }
         SetRow { indent: 22; title: "显示通知正文"; description: "适用于 QQ、系统通知和本机接入；屏幕共享时建议关闭"; checked: sec.s.val("providers.notify.show_body", false); onToggled: v => sec.s.put("providers.notify.show_body", v) }
         SetControlRow {

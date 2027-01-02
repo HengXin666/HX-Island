@@ -90,6 +90,7 @@ NotifySettings NotifySettings::from(const Config &cfg) {
     NotifySettings s;
     s.showBody = cfg.boolean(QStringLiteral("notify"), QStringLiteral("show_body"), false);
     s.otpHideMs = qBound(5, cfg.integer(QStringLiteral("notify"), QStringLiteral("otp_hide_s"), 60), 3600) * 1000;
+    s.otp = cfg.boolean(QStringLiteral("notify"), QStringLiteral("otp"), true);
     for (const QJsonValue &v : cfg.section(QStringLiteral("notify")).value(QLatin1String("ignore")).toArray())
         s.ignore.append(v.toString().toLower());
     const QJsonValue banner = cfg.section(QStringLiteral("notify")).value(QLatin1String("banner"));
@@ -249,7 +250,9 @@ std::optional<NotifyProvider::Pending> NotifyProvider::prepare(const NotifyCall 
     // an OSD-like message (volume, a finished copy): a banner at most, not something to read later
     p.transient = call.hints.value(QStringLiteral("transient")).toBool();
     p.replaces = call.replacesId;
-    p.otp = findOtp(call.summary, call.body);
+    // 验证码高亮 off: a code is an ordinary notification (no 复制 card, the text is not masked)
+    if (m_settings.otp)
+        p.otp = findOtp(call.summary, call.body);
     const QString code = p.otp ? p.otp->code : QString();
     p.notice.summary = maskIn(plainText(call.summary), code);
     p.notice.body = maskIn(plainText(call.body), code);

@@ -13,7 +13,7 @@ ColumnLayout {
     property QtObject tray
     property string hoveredTip: ""
     property string shotHoverKey: "" // screenshots only: the item drawn as if the pointer were on it
-    readonly property int cell: 48
+    readonly property int cell: 56
     readonly property int columns: Math.max(1, Math.floor(width / cell))
     signal menuRequested(string key, real sceneX, real sceneY)
     signal settingsRequested()
@@ -38,7 +38,7 @@ ColumnLayout {
             model: root.tray
             TrayIcon {
                 width: root.cell
-                height: 44
+                height: 58 // icon, then its name (10.5 px)
                 forceHover: key === root.shotHoverKey
                 onHoveredChanged: root.hoveredTip = hovered ? tooltip : (root.hoveredTip === tooltip ? "" : root.hoveredTip)
                 onActivated: (x, y) => root.tray.activate(key, x, y)

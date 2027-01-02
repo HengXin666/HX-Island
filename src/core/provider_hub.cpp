@@ -139,6 +139,13 @@ void ProviderHub::setGeneral(const QVariantMap &general) {
     emit generalChanged();
 }
 
+void ProviderHub::setPosition(const QVariantMap &position) {
+    if (m_position == position)
+        return;
+    m_position = position;
+    emit positionChanged();
+}
+
 void ProviderHub::setHoverSwitch(bool on) {
     if (m_hoverSwitch == on)
         return;

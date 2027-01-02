@@ -31,6 +31,8 @@ struct Reminder {
     qint64 at = -1;      // >= 0: due once at this wall time instead of every interval; the owner moves it on after it fired
     int windowFrom = -1; // interval reminders fire only inside [windowFrom, windowTo) local minutes of the day; -1 all day
     int windowTo = -1;
+    int quietFrom = -1;  // ... and never inside [quietFrom, quietTo) (午休不提醒); -1 none
+    int quietTo = -1;
     qint64 notBefore = 0; // never due before this (the day's water goal is met: tomorrow's window)
     QString label;        // the card's small kind line (待办, 会议 10:00); empty = 提醒
     QString url;          // a meeting's join link: the card's primary action is 加入会议
@@ -46,6 +48,9 @@ QList<Reminder> remindersFromJson(const QJsonArray &items, const QString &source
 // The first moment at or after ms inside the local window [from, to) (minutes of the day, to < from wraps past
 // midnight); ms itself when the window is unset
 qint64 fitWindow(qint64 ms, int from, int to);
+// The first moment at or after ms outside the local quiet span [from, to) (to < from wraps past midnight); ms itself
+// when it is outside or the span is unset
+qint64 skipQuiet(qint64 ms, int from, int to);
 
 class ReminderScheduler {
 public:

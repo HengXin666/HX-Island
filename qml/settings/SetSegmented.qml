@@ -13,6 +13,19 @@ Rectangle {
     // wraps after this many items (egui horizontal_wrapped in a narrow card); 0 = one line
     property int columns: 0
     signal picked(var value)
+    // keyboard: Tab focuses the picker, ←/→ pick the neighbour; a screen reader sees a group of radio buttons
+    readonly property int curIndex: options.findIndex(o => o.value === value)
+    function step(d) {
+        const i = Math.max(0, Math.min(options.length - 1, curIndex + d))
+        if (enabled && i !== curIndex && options[i]) picked(options[i].value)
+    }
+    activeFocusOnTab: enabled && options.length > 1
+    Accessible.role: Accessible.Grouping
+    Accessible.name: options[curIndex] ? options[curIndex].label : ""
+    Keys.onLeftPressed: step(-1)
+    Keys.onRightPressed: step(1)
+    border.width: activeFocus ? 2 : 0
+    border.color: SetPal.accent
     implicitWidth: flow.implicitWidth + 6
     implicitHeight: flow.implicitHeight + 6
     radius: 8
@@ -29,6 +42,11 @@ Rectangle {
                 id: it
                 required property var modelData
                 readonly property bool selected: seg.value === modelData.value
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: modelData.label
+                Accessible.checkable: true
+                Accessible.checked: selected
+                Accessible.onPressAction: if (seg.enabled && !selected) seg.picked(modelData.value)
                 width: Math.max(seg.itemWidth, lbl.implicitWidth + 20)
                 height: 28
                 Rectangle { // shadow (offset 0,1 blur 4)

@@ -1,17 +1,11 @@
-// 外观 (daozai src/extras.rs:4086-4180). HX-Island draws only 经典 (BASELINE §5: no skin plugins, no mascot), so 皮肤
-// offers 经典 alone and 岛仔吉祥物 is left out; 形状 / 大小 / 极简刘海 are kept in appearance.* for the frame lane.
+// 外观 (daozai src/extras.rs:4086-4180). HX-Island draws only 经典 (BASELINE §5: no skin plugins, no mascot), so the
+// one-option 皮肤 row and 岛仔吉祥物 are left out (#119 item 9); 形状 / 大小 / 极简刘海 are kept in appearance.* for the frame lane.
 import QtQuick
 
 SetSection {
     id: sec
     SetLabel { text: "岛体外观" }
     SetCard {
-        SetControlRow {
-            title: "皮肤"
-            SetSegmented { itemWidth: 64; value: "classic"; options: [{ value: "classic", label: "经典" }] }
-        }
-        SetHint { text: "纯黑岛体，与屏幕刘海融为一体，资源占用最低。" }
-        SetSeparator {}
         SetControlRow {
             title: "形状"
             SetSegmented { itemWidth: 64; value: sec.s.val("appearance.shape", "notch"); options: [{ value: "notch", label: "刘海" }, { value: "capsule", label: "胶囊" }]; onPicked: v => sec.s.put("appearance.shape", v) }
