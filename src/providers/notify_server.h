@@ -9,6 +9,7 @@
 #include <QDBusConnection>
 #include <QDBusContext>
 #include <QObject>
+#include <QList>
 #include <QSet>
 #include <functional>
 
@@ -22,8 +23,12 @@ class NotifyServer : public QObject, protected QDBusContext {
 public:
     explicit NotifyServer(QDBusConnection bus, QObject *parent = nullptr);
     ~NotifyServer() override;
-    // exports the object and takes the name when nobody owns it; false (and nothing held) otherwise
-    bool tryRegister();
+    // exports the object and asks for the name without queueing or replacing anyone (RequestName with
+    // DO_NOT_QUEUE, asynchronously: the GUI never waits on the bus, #117 row 9). done(true) once the name is ours,
+    // done(false) with nothing held when someone owns it or the bus refused. A second call while one is pending
+    // only adds its callback
+    void tryRegister(std::function<void(bool)> done);
+    bool registering() const { return !m_waiting.isEmpty(); }
     void release();
     bool registered() const { return m_registered; }
     static constexpr int kMaxOpen = 256;
@@ -31,7 +36,9 @@ public:
     bool isOpen(quint32 id) const { return m_open.contains(id); }
     // the user pressed an action on the island: ActionInvoked to the app, then the notification is closed (2)
     // unless it is resident
-    void invoke(quint32 id, const QString &key);
+    // token: an xdg-activation token for the app's window (spec 1.2 ActivationToken, sent before ActionInvoked), so
+    // KWin's focus-stealing prevention lets the app raise itself; empty when none could be had
+    void invoke(quint32 id, const QString &key, const QString &token = {});
     // expired (1), dismissed by the user (2)
     void close(quint32 id, quint32 reason);
     // not on the bus (plain callbacks, so QtDBus never tries to relay them): a notification the island now owns,
@@ -49,10 +56,13 @@ public slots: // on the bus (scriptable ones only)
 signals:
     Q_SCRIPTABLE void NotificationClosed(uint id, uint reason);
     Q_SCRIPTABLE void ActionInvoked(uint id, const QString &actionKey);
+    Q_SCRIPTABLE void ActivationToken(uint id, const QString &activationToken);
 
 private:
+    void finishRegister(bool ok);
     QDBusConnection m_bus;
     bool m_registered = false;
+    QList<std::function<void(bool)>> m_waiting; // tryRegister callbacks while RequestName is in flight
     quint32 m_next = 0;
     QSet<quint32> m_open;     // shown and not closed (at most kMaxOpen)
     QSet<quint32> m_resident; // the "resident" hint: stays after an action

@@ -68,6 +68,7 @@ qt_add_executable(hx-island
     src/ui/art_palette.cpp src/ui/art_palette.h
     src/ui/glow_provider.cpp src/ui/glow_provider.h
     src/ui/layer_shell.cpp src/ui/layer_shell.h
+    src/ui/xdg_activation.cpp src/ui/xdg_activation.h
     src/ui/im_env.cpp src/ui/im_env.h
     src/ui/edge_light_window.cpp src/ui/edge_light_window.h
     src/ui/surface_window.cpp src/ui/surface_window.h
@@ -143,6 +144,33 @@ if(PIPEWIRE_FOUND)
     message(STATUS "hx-island: libpipewire ${PIPEWIRE_VERSION} found, song bars follow the real output level")
 else()
     message(STATUS "hx-island: no libpipewire-0.3, song bars hidden")
+endif()
+
+# xdg-activation tokens for the apps a notification click hands focus to (src/ui/xdg_activation.h): wayland-client,
+# wayland-scanner and Qt's private Gui headers (the island surface's wl_surface). Without them clicks carry no token
+find_package(Qt6 QUIET COMPONENTS GuiPrivate) # its own package from Qt 6.9; part of Gui before
+if(PkgConfig_FOUND)
+    pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
+endif()
+find_program(WAYLAND_SCANNER wayland-scanner)
+if(NOT ISLAND_FAKE_HUB AND TARGET Qt6::GuiPrivate AND WAYLAND_CLIENT_FOUND AND WAYLAND_SCANNER)
+    enable_language(C)
+    set(_xdga_xml ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/protocols/xdg-activation-v1.xml)
+    set(_xdga_dir ${CMAKE_CURRENT_BINARY_DIR}/wayland-protocols)
+    file(MAKE_DIRECTORY ${_xdga_dir})
+    add_custom_command(OUTPUT ${_xdga_dir}/xdg-activation-v1-client-protocol.h
+        COMMAND ${WAYLAND_SCANNER} client-header ${_xdga_xml} ${_xdga_dir}/xdg-activation-v1-client-protocol.h
+        DEPENDS ${_xdga_xml} VERBATIM)
+    add_custom_command(OUTPUT ${_xdga_dir}/xdg-activation-v1-protocol.c
+        COMMAND ${WAYLAND_SCANNER} private-code ${_xdga_xml} ${_xdga_dir}/xdg-activation-v1-protocol.c
+        DEPENDS ${_xdga_xml} VERBATIM)
+    target_sources(hx-island PRIVATE ${_xdga_dir}/xdg-activation-v1-client-protocol.h ${_xdga_dir}/xdg-activation-v1-protocol.c)
+    target_include_directories(hx-island PRIVATE ${_xdga_dir})
+    target_link_libraries(hx-island PRIVATE Qt6::GuiPrivate PkgConfig::WAYLAND_CLIENT)
+    target_compile_definitions(hx-island PRIVATE HAS_XDG_ACTIVATION)
+    message(STATUS "hx-island: xdg-activation tokens for notification clicks")
+else()
+    message(STATUS "hx-island: no wayland-client/wayland-scanner/Qt private Gui headers, notification clicks carry no activation token")
 endif()
 
 if(NOT ISLAND_FAKE_HUB)

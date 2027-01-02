@@ -77,6 +77,7 @@ private:
         bool own = false; // sent by this process
     };
     void watchServer(const QString &owner);
+    void startMonitor(const QString &owner);
     void askOwner(); // GetNameOwner, then watchServer
     void onCall(const NotifyCall &call);
     std::optional<Pending> prepare(const NotifyCall &call);
@@ -85,6 +86,7 @@ private:
     // the banner leaves: reason 1 expired, 2 dismissed (told to the app when the island is the server), 0 silent
     void hideBanner(quint32 reason);
     void invokeAction(quint32 id, const QString &key, const QString &desktopEntry);
+    void launchWithToken(const QString &command); // the desktop entry, with an xdg-activation token when there is one
     void watchInhibited();
 private slots:
     void onServerProps(const QString &iface, const QVariantMap &changed, const QStringList &);
@@ -99,6 +101,7 @@ private:
     NotifySettings m_settings;
     std::unique_ptr<NotifyMonitor> m_monitor;
     std::unique_ptr<NotifyServer> m_server;
+    quint64 m_watchGen = 0;
     std::optional<Banner> m_banner;
     QList<Banner> m_queue; // waiting behind a critical banner
     bool m_inhibited = false;

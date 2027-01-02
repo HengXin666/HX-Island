@@ -54,6 +54,28 @@ private slots:
         QCOMPARE(e.value(QStringLiteral("QT_IM_MODULE")), QStringLiteral("fcitx"));
         QVERIFY(!e.contains(QStringLiteral("QSG_RENDER_LOOP")));
     }
+
+    // a click handed over with an xdg-activation token: the child gets exactly that token, never the island's own
+    void activationTokenReachesTheChild() {
+        QProcessEnvironment start = QProcessEnvironment::systemEnvironment();
+        start.insert(QStringLiteral("XDG_ACTIVATION_TOKEN"), QStringLiteral("spent-start-token"));
+        captureLaunchEnvironment(start);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto run = [&](const QString &name, const QString &token, QString &env) {
+            const QString out = dir.filePath(name);
+            QVERIFY(launchDetached(QStringLiteral("sh -c \"env > '%1.tmp' && mv '%1.tmp' '%1'\"").arg(out), token));
+            QFile f(out);
+            QTRY_VERIFY_WITH_TIMEOUT(f.exists(), 5000);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            env = QString::fromLocal8Bit(f.readAll());
+        };
+        QString with, without;
+        run(QStringLiteral("with.env"), QStringLiteral("tok-42"), with);
+        run(QStringLiteral("without.env"), QString(), without);
+        QVERIFY(with.contains(QLatin1String("XDG_ACTIVATION_TOKEN=tok-42\n")));
+        QVERIFY(!without.contains(QLatin1String("XDG_ACTIVATION_TOKEN=")));
+    }
 };
 
 QTEST_GUILESS_MAIN(TstLaunchEnv)

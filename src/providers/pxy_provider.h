@@ -27,6 +27,8 @@ public:
 
     // Feeds raw stream bytes as if they came from hx-pxyd; returns how many events were handled
     int ingest(const QByteArray &chunk);
+    // the stream to hx-pxyd ended: no card until it is back (also what tests call)
+    void disconnected();
 
 private:
     void discover(int index);

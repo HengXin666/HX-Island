@@ -17,6 +17,7 @@
 #include <QMimeData>
 #include <QStandardPaths>
 
+#include "../core/activation.h"
 #include "../core/app_lookup.h"
 
 namespace island {
@@ -151,10 +152,19 @@ void NotifyProvider::askOwner() {
 
 void NotifyProvider::watchServer(const QString &owner) {
     m_pending.clear();
-    if (owner.isEmpty() && m_server && m_server->tryRegister()) {
-        // the name was free and is ours now; the owner-change signal follows, but do not wait for it
-        m_monitor.reset();
-        emit monitoringChanged();
+    const quint64 gen = ++m_watchGen; // a newer owner change wins over an answer still on its way
+    if (owner.isEmpty() && m_server && !m_server->registered()) {
+        // the name is free: ask for it (asynchronously); the owner-change signal follows a success, but do not wait
+        m_server->tryRegister([this, gen](bool ok) {
+            if (gen != m_watchGen)
+                return;
+            if (ok) {
+                m_monitor.reset();
+                emit monitoringChanged();
+            } else {
+                startMonitor(QString()); // someone was faster: mirror whoever it is
+            }
+        });
         return;
     }
     if (m_server && m_server->registered() && (owner.isEmpty() || owner == m_bus.baseService())) {
@@ -162,16 +172,25 @@ void NotifyProvider::watchServer(const QString &owner) {
         emit monitoringChanged();
         return;
     }
+    startMonitor(owner);
+}
+
+void NotifyProvider::startMonitor(const QString &owner) {
     if (m_address.isEmpty())
         return;
     watchInhibited();
+    // connecting happens off the GUI thread (#117 row 9): monitoring() turns true on ready()
     m_monitor = std::make_unique<NotifyMonitor>(m_address, owner);
-    if (!m_monitor->isActive()) {
-        qWarning("[notify] cannot monitor notifications: %s", qPrintable(m_monitor->error()));
-        m_monitor.reset();
-        emit monitoringChanged();
-        return;
-    }
+    connect(m_monitor.get(), &NotifyMonitor::ready, this, &NotifyProvider::monitoringChanged);
+    connect(m_monitor.get(), &NotifyMonitor::failed, this, [this, failed = m_monitor.get()](const QString &error) {
+        qWarning("[notify] cannot monitor notifications: %s", qPrintable(error));
+        QTimer::singleShot(0, this, [this, failed] {
+            if (m_monitor.get() != failed)
+                return;
+            m_monitor.reset();
+            emit monitoringChanged();
+        });
+    });
     // the monitor's connection dropped (#117): say so, then look for the server again a moment later
     connect(m_monitor.get(), &NotifyMonitor::lost, this, [this, lost = m_monitor.get()] {
         QTimer::singleShot(0, this, [this, lost] {
@@ -206,7 +225,7 @@ void NotifyProvider::watchServer(const QString &owner) {
         if (changed)
             emit cardsChanged();
     });
-    emit monitoringChanged();
+    emit monitoringChanged(); // the old one (if any) is gone; ready() follows once this one is up
 }
 
 void NotifyProvider::resolveApp(Notice &n, const NotifyCall &call) {
@@ -348,7 +367,12 @@ void NotifyProvider::hideBanner(quint32 reason) {
 
 void NotifyProvider::invokeAction(quint32 id, const QString &key, const QString &desktopEntry) {
     if (serving()) {
-        m_server->invoke(id, key);
+        // ActivationToken before ActionInvoked (#117 row 8): the app may raise its window under KWin's
+        // focus-stealing prevention. The token comes from the island surface the user just clicked
+        requestActivationToken(this, [this, id, key](const QString &token) {
+            if (m_server)
+                m_server->invoke(id, key, token);
+        });
         return;
     }
     // mirror: the server (Plasma) owns the notification, so the action goes through it and it tells the app
@@ -359,11 +383,19 @@ void NotifyProvider::invokeAction(quint32 id, const QString &key, const QString 
                                                       QStringLiteral("org.kde.NotificationManager"), QStringLiteral("InvokeAction"));
     msg << id << key;
     auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(msg, 2000), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [launch](QDBusPendingCallWatcher *call) {
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, launch](QDBusPendingCallWatcher *call) {
         call->deleteLater();
         if (call->isError() && !launch.isEmpty())
-            launchDetached(launch);
+            launchWithToken(launch);
     });
+}
+
+void NotifyProvider::launchWithToken(const QString &command) {
+    // Plasma's InvokeAction (org.kde.NotificationManager) takes no token, so in mirror mode only an app the island
+    // starts itself can get one: as XDG_ACTIVATION_TOKEN (#117 row 8)
+    if (command.isEmpty())
+        return;
+    requestActivationToken(this, [command](const QString &token) { launchDetached(command, token); });
 }
 
 void NotifyProvider::watchInhibited() {
@@ -489,7 +521,11 @@ void NotifyProvider::openGroup(const QString &app) {
     QList<quint32> ids = noticeIds(*g);
     const auto last = std::find_if(g->notices.cbegin(), g->notices.cend(), [](const Notice &n) { return n.hasDefault && n.id; });
     if (last != g->notices.cend() && serving()) {
-        m_server->invoke(last->id, QStringLiteral("default")); // ActionInvoked, then closed (2) unless resident
+        // ActivationToken + ActionInvoked, then closed (2) unless resident
+        requestActivationToken(this, [this, id = last->id](const QString &token) {
+            if (m_server)
+                m_server->invoke(id, QStringLiteral("default"), token);
+        });
         ids.removeAll(last->id);
     } else if (last != g->notices.cend()) {
         // the newest notification's own click (the chat it is about), through Plasma's InvokeAction; servers that
@@ -498,13 +534,13 @@ void NotifyProvider::openGroup(const QString &app) {
                                                           QStringLiteral("org.kde.NotificationManager"), QStringLiteral("InvokeAction"));
         msg << last->id << QStringLiteral("default");
         auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(msg, 2000), this);
-        connect(w, &QDBusPendingCallWatcher::finished, this, [launch](QDBusPendingCallWatcher *call) {
+        connect(w, &QDBusPendingCallWatcher::finished, this, [this, launch](QDBusPendingCallWatcher *call) {
             call->deleteLater();
             if (call->isError())
-                launchDetached(launch);
+                launchWithToken(launch);
         });
     } else {
-        launchDetached(launch);
+        launchWithToken(launch);
     }
     m_book.clear(app);
     emit cardsChanged();

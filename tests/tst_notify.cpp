@@ -2,6 +2,7 @@
 #include <QTest>
 
 #include "providers/notify_parse.h"
+#include "core/activation.h"
 #include "providers/notify_server.h"
 #include "providers/notify_provider.h"
 
@@ -50,6 +51,38 @@ private slots:
         server.close(last, 2);
         QVERIFY(!server.isOpen(last));
         QCOMPARE(server.openCount(), island::NotifyServer::kMaxOpen - 1);
+    }
+    // spec 1.2: the xdg-activation token goes out before ActionInvoked, and only when there is one (#117 row 8)
+    void activationTokenBeforeActionInvoked() {
+        island::NotifyServer server(QDBusConnection(QStringLiteral("none")));
+        QStringList heard;
+        connect(&server, &island::NotifyServer::ActivationToken, this,
+                [&](uint id, const QString &t) { heard << QStringLiteral("token %1 %2").arg(id).arg(t); });
+        connect(&server, &island::NotifyServer::ActionInvoked, this,
+                [&](uint id, const QString &k) { heard << QStringLiteral("action %1 %2").arg(id).arg(k); });
+        const uint a = server.Notify(QStringLiteral("app"), 0, QString(), QStringLiteral("s"), QString(), {}, {}, 0);
+        const uint b = server.Notify(QStringLiteral("app"), 0, QString(), QStringLiteral("s"), QString(), {}, {}, 0);
+        server.invoke(a, QStringLiteral("default"), QStringLiteral("kwin-7"));
+        server.invoke(b, QStringLiteral("reply"));
+        QCOMPARE(heard, (QStringList{QStringLiteral("token %1 kwin-7").arg(a), QStringLiteral("action %1 default").arg(a),
+                                     QStringLiteral("action %1 reply").arg(b)}));
+    }
+    // the token hook: "" at once without a source; a source's answer reaches a live context only
+    void activationTokenSource() {
+        QString got = QStringLiteral("unset");
+        island::requestActivationToken(this, [&](const QString &t) { got = t; });
+        QCOMPARE(got, QString());
+        island::ActivationTokenDone held;
+        island::setActivationTokenSource([&](island::ActivationTokenDone done) { held = std::move(done); });
+        auto *ctx = new QObject;
+        island::requestActivationToken(ctx, [&](const QString &t) { got = t; });
+        held(QStringLiteral("tok"));
+        QCOMPARE(got, QStringLiteral("tok"));
+        island::requestActivationToken(ctx, [&](const QString &t) { got = t; });
+        delete ctx;
+        held(QStringLiteral("late"));
+        QCOMPARE(got, QStringLiteral("tok")); // the context died first: dropped
+        island::setActivationTokenSource({});
     }
     void safeRichTextKeepsOnlySafeMarkup() {
         using island::safeRichText;

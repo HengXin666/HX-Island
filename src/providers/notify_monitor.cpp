@@ -1,6 +1,10 @@
 // NotifyMonitor: private libdbus connection, BecomeMonitor, and decoding of the few messages it asks for
 #include "notify_monitor.h"
 
+#include <QMutex>
+#include <thread>
+#include <utility>
+
 #include <dbus/dbus.h>
 
 namespace island {
@@ -142,20 +146,37 @@ bool decodeNotify(DBusMessage *msg, NotifyCall &call) {
 
 } // namespace
 
-NotifyMonitor::NotifyMonitor(const QByteArray &address, const QString &server, QObject *parent)
-    : QObject(parent), m_server(server) {
+// what the connecting thread leaves for the monitor; whichever side comes last closes a connection nobody took
+struct NotifyMonitor::Handoff {
+    QMutex mutex;
+    DBusConnection *conn = nullptr;
+    QString error;
+    bool done = false;
+    bool abandoned = false; // the monitor was destroyed first
+};
+
+namespace {
+
+void dropConnection(DBusConnection *conn) {
+    if (!conn)
+        return;
+    dbus_connection_close(conn);
+    dbus_connection_unref(conn);
+}
+
+// blocking: open a private connection, Hello, BecomeMonitor(rules); runs off the GUI thread
+DBusConnection *connectMonitor(const QByteArray &address, const QString &server, QString &error) {
     DBusError err;
     dbus_error_init(&err);
     DBusConnection *conn = address.isEmpty() ? nullptr : dbus_connection_open_private(address.constData(), &err);
     if (conn && !dbus_bus_register(conn, &err)) {
-        dbus_connection_close(conn);
-        dbus_connection_unref(conn);
+        dropConnection(conn);
         conn = nullptr;
     }
     if (!conn) {
-        m_error = address.isEmpty() ? QStringLiteral("no session bus") : QString::fromUtf8(err.message);
+        error = address.isEmpty() ? QStringLiteral("no session bus") : QString::fromUtf8(err.message);
         dbus_error_free(&err);
-        return;
+        return nullptr;
     }
     dbus_connection_set_exit_on_disconnect(conn, false);
 
@@ -181,27 +202,80 @@ NotifyMonitor::NotifyMonitor(const QByteArray &address, const QString &server, Q
     DBusMessage *reply = dbus_connection_send_with_reply_and_block(conn, call, 2000, &err);
     dbus_message_unref(call);
     if (!reply) {
-        m_error = QString::fromUtf8(err.message);
+        error = QString::fromUtf8(err.message);
         dbus_error_free(&err);
-        dbus_connection_close(conn);
-        dbus_connection_unref(conn);
-        return;
+        dropConnection(conn);
+        return nullptr;
     }
     dbus_message_unref(reply);
     int fd = -1;
     if (!dbus_connection_get_unix_fd(conn, &fd) || fd < 0) {
-        m_error = QStringLiteral("no fd for the monitor connection");
-        dbus_connection_close(conn);
-        dbus_connection_unref(conn);
+        error = QStringLiteral("no fd for the monitor connection");
+        dropConnection(conn);
+        return nullptr;
+    }
+    return conn;
+}
+
+} // namespace
+
+NotifyMonitor::NotifyMonitor(const QByteArray &address, const QString &server, QObject *parent)
+    : QObject(parent), m_handoff(std::make_shared<Handoff>()), m_server(server) {
+    if (address.isEmpty()) {
+        m_error = QStringLiteral("no session bus");
+        QMetaObject::invokeMethod(this, [this] { emit failed(m_error); }, Qt::QueuedConnection);
+        return;
+    }
+    dbus_threads_init_default(); // the connection is made on one thread and read on another
+    m_connecting = true;
+    std::thread([handoff = m_handoff, address, server, self = this] {
+        QString error;
+        DBusConnection *conn = connectMonitor(address, server, error);
+        QMutexLocker lock(&handoff->mutex);
+        handoff->done = true;
+        if (handoff->abandoned) {
+            dropConnection(conn);
+            return;
+        }
+        handoff->conn = conn;
+        handoff->error = error;
+        // not abandoned: the destructor waits on this mutex, so self is alive here. A queued call to an object
+        // destroyed before it runs is dropped; the destructor then closes what is left in the handoff
+        QMetaObject::invokeMethod(self, &NotifyMonitor::adopt, Qt::QueuedConnection);
+    }).detach();
+}
+
+void NotifyMonitor::adopt() {
+    DBusConnection *conn = nullptr;
+    {
+        QMutexLocker lock(&m_handoff->mutex);
+        conn = std::exchange(m_handoff->conn, nullptr);
+        m_error = m_handoff->error;
+    }
+    m_connecting = false;
+    int fd = -1;
+    if (!conn || !dbus_connection_get_unix_fd(conn, &fd) || fd < 0) {
+        dropConnection(conn);
+        if (m_error.isEmpty())
+            m_error = QStringLiteral("no monitor connection");
+        emit failed(m_error);
         return;
     }
     m_conn = conn;
     m_notifier = new QSocketNotifier(fd, QSocketNotifier::Read, this);
     connect(m_notifier, &QSocketNotifier::activated, this, &NotifyMonitor::onReadable);
+    emit ready();
     onReadable(); // what arrived together with the BecomeMonitor reply
 }
 
-NotifyMonitor::~NotifyMonitor() { close(); }
+NotifyMonitor::~NotifyMonitor() {
+    {
+        QMutexLocker lock(&m_handoff->mutex);
+        m_handoff->abandoned = true;
+        dropConnection(std::exchange(m_handoff->conn, nullptr)); // finished but never adopted
+    }
+    close();
+}
 
 void NotifyMonitor::close() {
     if (!m_conn)

@@ -29,11 +29,15 @@ QProcessEnvironment launchEnvironment() {
     return captured() ? savedEnvironment() : QProcessEnvironment::systemEnvironment();
 }
 
-bool startDetachedClean(const QString &program, const QStringList &args) {
+bool startDetachedClean(const QString &program, const QStringList &args, const QString &activationToken) {
     QProcess proc;
     proc.setProgram(program);
     proc.setArguments(args);
-    proc.setProcessEnvironment(launchEnvironment());
+    QProcessEnvironment env = launchEnvironment();
+    env.remove(QStringLiteral("XDG_ACTIVATION_TOKEN")); // the island's own start token is spent
+    if (!activationToken.isEmpty())
+        env.insert(QStringLiteral("XDG_ACTIVATION_TOKEN"), activationToken);
+    proc.setProcessEnvironment(env);
     proc.setStandardInputFile(QProcess::nullDevice());
     return proc.startDetached();
 }
@@ -58,7 +62,9 @@ void CleanUrlOpener::open(const QUrl &url) {
         startDetachedClean(QStringLiteral("xdg-open"), {url.toString(QUrl::FullyEncoded)});
 }
 
-bool launchDetached(const QString &command) {
+bool launchDetached(const QString &command) { return launchDetached(command, QString()); }
+
+bool launchDetached(const QString &command, const QString &activationToken) {
     QStringList args = QProcess::splitCommand(command);
     if (args.isEmpty())
         return false;
@@ -67,7 +73,7 @@ bool launchDetached(const QString &command) {
             a.replace(0, 1, QDir::homePath());
     }
     const QString program = args.takeFirst();
-    return startDetachedClean(program, args);
+    return startDetachedClean(program, args, activationToken);
 }
 
 } // namespace island

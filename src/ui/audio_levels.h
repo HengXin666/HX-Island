@@ -76,10 +76,12 @@ private:
     void start();
     void stop();
     // from the PipeWire thread, queued
-    void deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light, bool audible);
-    void setFrame(qreal level, qreal bass, const std::array<float, 3> &light);
+    void deliver(const QList<qreal> &bands, qreal level, qreal bass, const std::array<float, 3> &light, bool audible,
+                 bool fineMoved = true);
+    // false (and no frameChanged) when level, bass and glow are what is shown already, unless force
+    bool setFrame(qreal level, qreal bass, const std::array<float, 3> &light, bool force = false);
     void failed();
-    void deliverFine(const QList<qreal> &fine, qreal pulse, bool hit);
+    bool deliverFine(const QList<qreal> &fine, qreal pulse, bool hit); // true when fine or pulse moved
 
     QHash<QObject *, QString> m_viewers; // viewer -> its song's card id
     PlayerHint m_player;
