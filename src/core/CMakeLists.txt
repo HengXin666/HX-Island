@@ -9,6 +9,7 @@ add_library(islandcore STATIC
     http.h http.cpp
     provider.h provider.cpp
     activation.h activation.cpp
+    window_tasks.h window_tasks.cpp
     provider_hub.h provider_hub.cpp
     active_output.h
     sound_player.h sound_player.cpp
@@ -67,7 +68,8 @@ set_target_properties(islandcore PROPERTIES AUTOMOC ON)
 qt_add_resources(islandcore messengers_fixture
     PREFIX /hx-island
     BASE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures
-    FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/messengers.json)
+    FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/messengers.json
+          ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/windows.json)
 target_compile_features(islandcore PUBLIC cxx_std_20)
 target_include_directories(islandcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. )
 target_link_libraries(islandcore PUBLIC Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::Qml)

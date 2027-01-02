@@ -1,0 +1,10 @@
+{
+    "windows": [
+        { "id": "w-firefox", "title": "HX-Island — GitHub — Mozilla Firefox", "appId": "firefox", "icon": "firefox" },
+        { "id": "w-konsole", "title": "hx@arch: ~/Loli/code", "appId": "org.kde.konsole", "icon": "utilities-terminal", "active": true },
+        { "id": "w-dolphin", "title": "Downloads — Dolphin", "appId": "org.kde.dolphin", "icon": "system-file-manager" },
+        { "id": "w-code", "title": "SideRail.qml — HX-Island — Visual Studio Code", "appId": "code", "icon": "code" },
+        { "id": "w-wechat", "title": "微信", "appId": "wechat", "icon": "wechat", "minimized": true },
+        { "id": "w-krunner", "title": "KRunner", "appId": "org.kde.krunner", "skipTaskbar": true }
+    ]
+}

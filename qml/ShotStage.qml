@@ -13,6 +13,7 @@ Rectangle {
     property QtObject audio: null   // a still frame of a song (AudioLevels.showStill), so the light is in the shots
     property QtObject palette: null
     property QtObject messengers: null // the provider; with --fixtures it serves tests/fixtures/messengers.json (fake)
+    property QtObject windows: null    // WindowTasks; with --fixtures it serves tests/fixtures/windows.json (fake)
     property var settings: ({})
     property int panel: 50
     property int gap: 6
@@ -62,6 +63,7 @@ Rectangle {
     IslandSurface {
         id: island
         messengers: stage.messengers
+        windows: stage.windows
         anchors.horizontalCenter: parent.horizontalCenter
         y: stage.settings.inPanel === false ? stage.panel + stage.gap - pad : 0
         hub: stage.hub
@@ -208,7 +210,12 @@ Rectangle {
         { scene: "agenda-empty", state: "expanded", page: "agenda/today-empty", h: 330, name: "expanded-agenda-empty" },
         { scene: "focus-break", state: "compact", h: 130, name: "compact-focus-break" },
         { scene: "focus-break", state: "expanded", page: "agenda/focus-break", h: 300, name: "expanded-focus-break" },
-        { scene: "meeting-long", state: "focus", h: 360, name: "meeting-long", interrupt: true }
+        { scene: "meeting-long", state: "focus", h: 360, name: "meeting-long", interrupt: true },
+        // the left rail, the message rail's mirror (设置 › 外观 › 左侧栏): 运行中的程序 (the foreground window lit) and the
+        // picked data tiles, with the message rail on the right
+        { scene: "media", state: "expanded", h: 330, name: "expanded-rails-switcher", msg: ["wechat:1", "wechat:2", "qq:1"], leftRail: "switcher" },
+        { scene: "perf-full", state: "expanded", page: "top/full", h: 330, name: "expanded-rails-widgets", msg: ["wechat:1", "qq:1"], leftRail: "widgets",
+          leftWidgets: ["cpu", "net", "battery", "weather", "agenda", "quota"] }
     ]
 
     function shotList() {
@@ -226,6 +233,8 @@ Rectangle {
         shotController.card = shot.interrupt ? hub.top : ({})
         island.forcedState = shot.state
         island.forcedPage = shot.page || ""
+        island.leftRailForced = shot.leftRail || "off" // the older shots stay as they were
+        island.leftWidgetsForced = shot.leftWidgets || null
         island.hintTime = shot.state === "hint" ? "00:32" : ""
         if (shot.msg)
             setUnread(shot.msg)

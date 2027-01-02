@@ -254,10 +254,20 @@ Item {
         : hiddenIdle ? Qt.rect(width / 2 - 80, 0, 160, 4) // the screen's top edge only: the panel stays clickable
         // from the screen's top edge down, so the pointer that opened it from the edge keeps it open
         : split ? Qt.rect(shell.x, 0, bubble.x + bubble.width - shell.x, shell.y + shell.height)
-        : msgAppear > 0.02 ? Qt.rect(Math.min(shell.x, msgRail.x), 0, Math.max(shell.x + shell.width, msgRail.x + msgRail.width) - Math.min(shell.x, msgRail.x),
-                                     Math.max(shell.y + Math.max(shell.height, open ? openPeakH : 0), msgRail.y + msgRail.height))
+        : msgAppear > 0.02 || leftAppear > 0.02 ? railsRect()
         : Qt.rect(shell.x, 0, shell.width, shell.y + Math.max(shell.height, open ? openPeakH : 0))
 
+    // the open island with the side rails that are showing
+    function railsRect() {
+        let x0 = shell.x, x1 = shell.x + shell.width, y1 = shell.y + Math.max(shell.height, open ? openPeakH : 0)
+        for (const r of [msgAppear > 0.02 ? msgRail : null, leftAppear > 0.02 ? leftRail : null])
+            if (r) {
+                x0 = Math.min(x0, r.x)
+                x1 = Math.max(x1, r.x + r.width)
+                y1 = Math.max(y1, r.y + r.height)
+            }
+        return Qt.rect(x0, 0, x1 - x0, y1)
+    }
     implicitWidth: 700 // screen_manager.h kIslandWidth: the widest page (640) + room for the tray menu
     implicitHeight: 640
 
@@ -389,6 +399,56 @@ Item {
     // 岛仔's messenger_appear: the rail beside the open page fades in from .7 of the open progress
     readonly property real msgAppear: (shown === "expanded" || closing) && msgRailOn && msgInstances.length > 0
                                       ? A.smoothstep(0, 1, Math.max(0, Math.min(1, (shell.progress - 0.7) / 0.3))) : 0
+    // the left rail (设置 › 外观 › 左侧栏, left_rail.mode / left_rail.widgets): the mirror of the message rail, on the
+    // same open progress. 运行中的程序 reads `windows` (src/core/window_tasks.h), null in an ISLAND_FAKE_HUB build
+    property QtObject windows: null
+    property string leftRailForced: "" // shots: switcher | widgets | off
+    readonly property string leftRailMode: leftRailForced !== "" ? leftRailForced : String(pref("left_rail.mode", "switcher"))
+    property var leftWidgetsForced: null // shots: the tiles
+    readonly property var leftWidgetKeys: leftWidgetsForced || pref("left_rail.widgets", ["cpu", "net", "battery"]) || []
+    readonly property var winList: windows && windows.windows ? windows.windows : []
+    readonly property var leftTiles: leftRailMode !== "widgets" ? [] : leftWidgetKeys.map(k => root.leftTile(String(k))).filter(t => !!t)
+    readonly property var leftEntries: leftRailMode === "widgets" ? leftTiles : leftRailMode === "switcher" ? winList : []
+    // x of the rail's left edge: UNREAD_GAP 8 left of the open page; only while the message rail stays on the right
+    readonly property real leftRailX: width / 2 - pageWS.pos / 2 - 8 - leftRail.fullW
+    readonly property bool leftRailFits: leftRailX >= 0 && (msgAppear <= 0.02 || msgRailX > width / 2)
+    readonly property real leftAppear: (shown === "expanded" || closing) && leftRailMode !== "off" && leftEntries.length > 0 && leftRailFits
+                                       ? A.smoothstep(0, 1, Math.max(0, Math.min(1, (shell.progress - 0.7) / 0.3))) : 0
+    function activateWindow(id) {
+        if (windows)
+            windows.activate(id)
+    }
+    // rates like "1.2 MB/s" to "1.2M" for a 60 px tile
+    function shortRate(r) { return String(r || "").replace(/\s*([KMGT]?)i?B\/s$/i, "$1").replace(/^0(\.0)?$/, "0") }
+    // one data tile of the left rail from the island's cards (the resident bar's and the pages' providers); null
+    // while that provider has nothing to show
+    function leftTile(k) {
+        if (k === "cpu" && perfCard)
+            return { key: k, label: "CPU", value: perfCard.detail.cpu >= 0 ? perfCard.detail.cpu + "%" : "–",
+                     sub: perfCard.detail.mem >= 0 ? "内存 " + perfCard.detail.mem + "%" : "" }
+        if (k === "net") {
+            const c = cardById["net/total"]
+            return c && c.detail ? { key: k, label: "网速", value: "↓" + shortRate(c.detail.down), sub: "↑" + shortRate(c.detail.up) } : null
+        }
+        if (k === "battery" && batteryCard) {
+            const pct = Math.round(batteryCard.progress * 100)
+            return { key: k, label: "电量", value: pct + "%", sub: batteryCard.detail && batteryCard.detail.charging ? "充电中" : "" }
+        }
+        if (k === "weather" && weatherPill)
+            return { key: k, label: "天气", value: String(weatherPill.value), sub: String(weatherPill.title || "") }
+        if (k === "agenda") {
+            const c = cards.find(x => x && x.provider === "agenda" && x.kind === "agenda")
+            if (!c || !c.value)
+                return null
+            const v = String(c.value), sp = v.indexOf(" ")
+            return { key: k, label: "日程", value: sp > 0 ? v.slice(0, sp) : v, sub: sp > 0 ? v.slice(sp + 1) : "" }
+        }
+        if (k === "quota" && quotaRings.length) {
+            const q = quotaRings[0]
+            return { key: k, label: "额度", value: Math.round(Math.min.apply(null, q.remaining)) + "%", sub: q.provider }
+        }
+        return null
+    }
     function pref(key, fallback) {
         if (!prefs)
             return fallback
@@ -523,34 +583,50 @@ Item {
         const right = width / 2 + pageWS.pos / 2 + 8
         return right + 40 <= width ? right : width / 2 - pageWS.pos / 2 - 8 - 40
     }
-    DzOutline {
-        id: railBody
-        objectName: "messengerRailBody"
+    // a side rail's black body: the island's own (DzOutline, its shadow on the GPU path), round all round, growing
+    // out of the rail's centre with its appear
+    component RailBody: DzOutline {
+        required property Item rail
+        required property real appear
         anchors.fill: parent
         z: -0.5
-        visible: root.msgAppear > 0.02
-        opacity: root.msgAppear
-        shapeX: msgRail.x + msgRail.width * (1 - root.msgAppear) / 2
-        shapeY: msgRail.y + msgRail.height * (1 - root.msgAppear) / 2
-        shapeW: Math.max(1, msgRail.width * root.msgAppear)
-        shapeH: Math.max(1, msgRail.height * root.msgAppear)
+        visible: appear > 0.02
+        opacity: appear
+        shapeX: rail.x + rail.width * (1 - appear) / 2
+        shapeY: rail.y + rail.height * (1 - appear) / 2
+        shapeW: Math.max(1, rail.width * appear)
+        shapeH: Math.max(1, rail.height * appear)
         restH: 0
         pageH: shapeH
         pill: true
         fill: root.bodyFill
     }
+    RailBody { id: railBody; objectName: "messengerRailBody"; rail: msgRail; appear: root.msgAppear }
     MessengerRail {
         id: msgRail
         objectName: "messengerRail"
         visible: root.msgAppear > 0.02
         x: root.msgRailX
         y: shell.y + (root.capsule ? 0 : gap) // unread_top_inset: the notch only
-        width: fullW
-        height: fullH
         instances: root.msgInstances
         pageH: pageHS.pos + (root.capsule ? gap : 0)
         appear: root.msgAppear
-        onActivate: id => root.activateMessenger(id)
+        onActivateId: id => root.activateMessenger(id)
+    }
+    // the mirror on the left: 运行中的程序 or the picked data tiles (LeftRail), same gap, top, body and spring
+    RailBody { id: leftRailBody; objectName: "leftRailBody"; rail: leftRail; appear: root.leftAppear }
+    LeftRail {
+        id: leftRail
+        objectName: "leftRail"
+        visible: root.leftAppear > 0.02
+        x: root.leftRailX
+        y: shell.y + (root.capsule ? 0 : gap)
+        mode: root.leftRailMode
+        windows: root.winList
+        tiles: root.leftTiles
+        pageH: pageHS.pos + (root.capsule ? gap : 0)
+        appear: root.leftAppear
+        onActivateWindow: id => root.activateWindow(id)
     }
     // the shape's size on 岛仔's springs (daozai src/app.rs:1351-1354, 5419-5530): w/h open on OPEN_W/OPEN_H (x rate^2),
     // swell on SWELL_K while the pointer dwells, close on the critically damped CLOSE; page_height / page_width spring

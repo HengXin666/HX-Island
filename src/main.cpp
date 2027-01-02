@@ -19,6 +19,7 @@
 #include "ui/island_config.h"
 #include "ui/layer_shell.h"
 #include "ui/xdg_activation.h"
+#include "ui/plasma_windows.h"
 #include "ui/edge_light_window.h"
 #include "ui/memory_report.h"
 #include "ui/page_focus.h"
@@ -31,6 +32,7 @@
 #include "core/bootstrap.h"
 #include "core/provider.h"
 #include "providers/messengers_provider.h"
+#include "core/window_tasks.h"
 #include "providers/notify_provider.h"
 #include "core/tray_host.h"
 #include "ui/fixture_tray.h"
@@ -317,6 +319,16 @@ int main(int argc, char *argv[]) {
     messengers = MessengersProvider::create(opt.fixtures, &engine);
 #endif
     engine.rootContext()->setContextProperty(QStringLiteral("messengers"), messengers);
+    // the left rail's 运行中的程序 (core/window_tasks.h): the fixture with --fixtures or HX_ISLAND_FAKE_WINDOWS=1, else
+    // KWin's window list read over org_kde_plasma_window_management (ui/plasma_windows.h); null without islandcore
+    QObject *windows = nullptr;
+#ifdef ISLAND_REAL_HUB
+    {
+        auto *tasks = WindowTasks::create(opt.fixtures, &engine);
+        installPlasmaWindows(&app, tasks);
+        windows = tasks;
+    }
+#endif
     // screenshots never read or write the user's pin
     const QString pagerFile = opt.shooting() ? QDir::temp().filePath(QStringLiteral("hx-island-shots-pager.conf")) : QString();
     if (!pagerFile.isEmpty())
@@ -341,6 +353,8 @@ int main(int argc, char *argv[]) {
     // HX_ISLAND_FAKE_MESSENGERS=1) as its own property; without islandcore it stays null and the 消息 UI hides
     if (messengers)
         props.insert(QStringLiteral("messengers"), QVariant::fromValue(messengers));
+    if (windows)
+        props.insert(QStringLiteral("windows"), QVariant::fromValue(windows));
 
     if (opt.shooting()) {
         audio->showStill(0.55, 0.5, {0.75f, 0.45f, 0.35f}); // screenshots have no output to listen to: a mid-loud song
