@@ -157,6 +157,9 @@ private slots:
         QVERIFY(!hours[3].toMap().contains("temp"));
         QCOMPARE(hours[8].toMap().value("icon").toString(), weatherIcon(f->hours[8].code, true));
         QCOMPARE(hours[0].toMap().value("at").toLongLong(), f->hours[0].at);
+        // the code and day/night 岛仔's coloured icons are picked by (WeatherIcon, dzweather.js kind)
+        QCOMPARE(hours[8].toMap().value("code").toInt(), f->hours[8].code);
+        QCOMPARE(hours[0].toMap().value("day").toBool(), false);
         QVERIFY(forecastUrl(QStringLiteral("http://x"), {QStringLiteral("x"), 1, 1, QString(), 0})
                     .query().contains(QStringLiteral("temperature_2m,is_day")));
     }

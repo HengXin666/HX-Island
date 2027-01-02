@@ -29,6 +29,7 @@ import "island.js" as Island
 import "dzanim.js" as A
 import "dzbar.js" as DzBar
 import "dzclock.js" as Clock
+import "dzweather.js" as DzWeather
 
 Item {
     id: root
@@ -200,6 +201,13 @@ Item {
     readonly property var weatherPill: {
         const c = cardById["weather/now"]
         return c && c.detail && c.detail.pill && c.value ? c : null
+    }
+    // 岛仔's icon kind for the pill (weather.rs kind(code, day)); a card without a code falls back to its glyph
+    readonly property string weatherKind: {
+        const n = weatherPill && weatherPill.detail && weatherPill.detail.now
+        if (n && n.code !== undefined && n.code !== null)
+            return DzWeather.kind(n.code, n.day !== undefined ? !!n.day : !/moon/.test(weatherPill.icon || ""))
+        return DzWeather.kindOfGlyph(weatherPill ? weatherPill.icon : "")
     }
 
     readonly property bool hinting: forcedState === "" && mode !== "expanded" && !focusCard && !main && introHint
@@ -539,7 +547,7 @@ Item {
                      ? { pct: Math.round(root.batteryCard.progress * 100), charging: !!(root.batteryCard.detail && root.batteryCard.detail.charging) } : null
             pet: root.general.pet === true // 吉祥物 not done on Linux (BASELINE §5): off unless set (#54 u1)
             clock: root.showItem("show_clock") ? root.clockNow : ""
-            weather: root.showItem("show_weather") && root.weatherPill ? { icon: root.weatherPill.icon, text: root.weatherPill.value, stale: !!(root.weatherPill.detail && root.weatherPill.detail.failed) } : null
+            weather: root.showItem("show_weather") && root.weatherPill ? { icon: root.weatherPill.icon, kind: root.weatherKind, text: root.weatherPill.value, stale: !!(root.weatherPill.detail && root.weatherPill.detail.failed) } : null
             quotas: root.showItem("show_quota") && !root.bellOn ? root.quotaRings : []
             music: root.musicCard && !root.bellOn ? { playing: !!root.musicCard.active } : null
             timer: root.focusLeft >= 0 ? { left: root.focusLeft, total: root.focusTotal, rest: root.focusRest } : null
@@ -558,7 +566,7 @@ Item {
             spacing: 8
             Text { text: "灵动岛"; color: "#ffffff"; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Text { text: root.hintTime; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
-            CardIcon { visible: !!root.weatherPill; icon: root.weatherPill ? root.weatherPill.icon : ""; size: 15; glyphScale: 1; anchors.verticalCenter: parent.verticalCenter }
+            WeatherIcon { visible: !!root.weatherPill; kind: root.weatherKind; size: 15; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: !!root.weatherPill; text: root.weatherPill ? root.weatherPill.value : ""; color: Qt.rgba(1, 1, 1, 0.85); font.pixelSize: Theme.fontSmall; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
         }
         Item { // compact: face / art, the activity's glyph + short label, its live part; never drawn past the pill

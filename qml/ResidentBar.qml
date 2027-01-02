@@ -13,13 +13,14 @@ import QtQuick
 import QtQuick.Shapes
 import HxUi
 import "dzbar.js" as DzBar
+import "dzweather.js" as DzWeather
 
 Item {
     id: bar
     property var battery: null     // { pct (0-100 or -1 unknown), charging }
     property bool pet: false
     property string clock: ""      // "" hides the clock
-    property var weather: null     // { icon, text ("9°"), stale }
+    property var weather: null     // { icon, kind (dzweather.js), text ("9°"), stale }
     property var quotas: []        // [{ provider, remaining: [0-100, ...] (one or two windows) }]
     property var music: null       // { playing }
     property var timer: null       // { left (s), total (s), rest (bool) }
@@ -206,8 +207,8 @@ Item {
         anchors.fill: parent
         visible: !!bar.weather && bar.on(DzBar.WEATHER)
         readonly property real lx: bar.cx(DzBar.WEATHER) - bar.layout.widths[DzBar.WEATHER] / 2
-        CardIcon {
-            icon: bar.weather ? bar.weather.icon : ""; size: 15; glyphScale: 1
+        WeatherIcon { // 岛仔's coloured icon (weather_ui.rs icon, PILL_ICON 15)
+            kind: bar.weather ? (bar.weather.kind || DzWeather.kindOfGlyph(bar.weather.icon)) : "cloud"; size: 15
             x: parent.lx; y: 21 - tempTm.tightBoundingRect.height / 2 - 15 / 2 - (tempTm.tightBoundingRect.y + tempTm.tightBoundingRect.height)
         }
         BText {
