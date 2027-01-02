@@ -447,11 +447,7 @@ Item {
         interactive: root.overflowing
         flickableDirection: Flickable.VerticalFlick
         boundsBehavior: Flickable.StopAtBounds
-        Repeater { // one host per page visited (or pre-incubated), kept for as long as the island is open
-            id: pageHost
-            model: ListModel { id: pageCache } // append / remove only: a Repeater over a JS array rebuilt every host
-            delegate: pageDelegate
-        }
+        // the page hosts (pageDelegate below) live in here, made by keep(): one per page visited or made ahead
     }
     // the outgoing page (daozai src/app.rs:6045-6062): it stays where it was and fades out on smoothstep 0..0.20 s while
     // the new page slides and fades in. The copy follows the page while nothing turns and freezes the moment a turn
@@ -504,27 +500,24 @@ Item {
             return "s:" + slot
         return kind !== "" ? "k:" + kind : ""
     }
-    function hostAt(key) {
-        for (let i = 0; i < pageCache.count; ++i)
-            if (pageCache.get(i).key === key)
-                return i
-        return -1
-    }
+    // key -> host, made synchronously with createObject (a Repeater made its delegates later when nested in the
+    // island's own incubation, so the page shown was missing)
+    property var hosts: ({})
     function keep(key, slot, kind, pid) {
-        let i = hostAt(key)
-        if (i < 0) {
+        let h = hosts[key]
+        if (!h) {
             if (slot >= 0 && slot < 98 && !keptSlots[slot]) {
                 const k = Object.assign({}, keptSlots)
                 k[slot] = true
                 keptSlots = k
             }
-            pageCache.append({ key: key, slot: slot, kind: kind })
-            i = pageCache.count - 1
-            const h = pageHost.itemAt(i)
-            h.pid = pid
+            h = pageDelegate.createObject(body.contentItem, { key: key, slot: slot, kind: kind, pid: pid })
+            if (!h)
+                return null
             h.freeze()
+            hosts[key] = h
         }
-        return pageHost.itemAt(i)
+        return h
     }
     // show the page of shownId: the host it had, else a new one; the host left keeps its card (a focus page goes)
     function activate() {
@@ -537,8 +530,10 @@ Item {
         const old = activeHost
         if (old) {
             old.freeze()
-            if (old.key.indexOf("focus:") === 0)
-                pageCache.remove(old.index)
+            if (old.key.indexOf("focus:") === 0) {
+                delete hosts[old.key]
+                old.destroy()
+            }
         }
         const h = key === "" ? null : keep(key, focusCard ? 99 : shownSlot, kind, shownId)
         if (h) {
@@ -563,7 +558,7 @@ Item {
             const s = slotFor(id)
             const k = id === "tray" ? "tray" : Island.template(cardById[id] || null)
             const key = pageKey(s, k, false)
-            if (key !== "" && hostAt(key) < 0)
+            if (key !== "" && !hosts[key])
                 keep(key, s, k, id)
         }
     }
@@ -577,9 +572,8 @@ Item {
             required property string key
             required property int slot
             required property string kind
-            required property int index
             readonly property bool isActive: key === root.activeKey
-            property string pid: ""         // the ring id it shows (or last showed)
+            required property string pid    // the ring id it shows (or last showed)
             property string shownKind: kind // the template shown (置物架 | 剪贴板 tab)
             property var held: null
             property var heldOtp: null
